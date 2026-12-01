@@ -2204,15 +2204,46 @@ function faAtribuirOferta(PDO $pdo, int $offerId, int $adminId): array
 /**
  * RESOLVE A FREE AGENCY DA LIGA INTEIRA — o "Resolver FA" e o fechamento.
  *
- * Cada jogador em aberto vai pro melhor lance que passar nas regras do
- * "Aprovar" (moedas, limite de 3 contratações, cap na ELITE), na ordem
+ * Cada jogador vai pro melhor lance que passar nas regras do "Aprovar"
+ * (moedas, limite de 3 contratações, elenco cheio, cap na ELITE), na ordem
  * oficial de faOrdenarPropostas. Lance barrado é recusado e o próximo é
  * tentado. Jogador sem lance válido — ou sem lance nenhum — fica recusado,
- * com os lances dele: a FA fechou e não há mais o que decidir. Nada é
- * apagado, tudo fica no histórico.
+ * com os lances dele. Nada é apagado, tudo fica no histórico.
  *
- * Os jogadores de maior lance são resolvidos primeiro: um time com uma vaga
- * sobrando leva o que ele mais quis pagar, não o que calhou de vir antes.
+ * ── A ORDEM, E POR QUE ELA MUDOU (01/12/2026) ────────────────────────
+ *
+ * Antes isto era uma fila só: os jogadores eram resolvidos do MAIOR LANCE
+ * pro menor, e cada time ia gastando o que tinha conforme a fila chegava
+ * nele. O efeito era o time perder o alvo que mais queria por causa do
+ * lance DE OUTRO time.
+ *
+ * Aconteceu na ELITE em 30/11/2026. O Louisville Shuffle tinha 11M e três
+ * alvos: Kiki (9M, P1), Leavell (2M, P1) e Gerald (2M, P3). O Gerald subiu
+ * na fila porque o Colorado Goats ofereceu 4M nele — então o Shuffle levou
+ * Kiki + Gerald, zerou a folha, e o Leavell, que ele marcou como P1 e onde
+ * era o ÚNICO interessado, ficou sem ninguém. Mesma coisa no Atlanta
+ * Slimmers: gastou os 4M de espaço em dois P2 e perdeu Detlef e Catledge,
+ * os dois P1, os dois sem concorrência. Sete jogadores da rodada ficaram
+ * sem time tendo lance na mesa.
+ *
+ * Agora são RODADAS, e a prioridade do time decide o que ele faz com o
+ * dinheiro dele:
+ *
+ *   1. cada jogador em aberto fica com o melhor lance de quem ainda tem
+ *      como assinar (a disputa entre times não mudou: manda o lance, e
+ *      faOrdenarPropostas desempata);
+ *   2. cada time olha o que está segurando, põe na SUA ordem de prioridade
+ *      e gasta até onde dá — o que não couber ele solta;
+ *   3. o que foi confirmado assina de verdade; o que foi solto volta pro
+ *      próximo da fila daquele jogador, e roda de novo.
+ *
+ * No exemplo acima o Shuffle passa a segurar Kiki e Leavell (os dois P1,
+ * 11M exatos) e solta o Gerald, que vai pro Goats ou pro Archers — que é o
+ * que os dois GMs esperavam.
+ *
+ * Quem decide se a assinatura vale continua sendo faAtribuirOferta, contra
+ * o banco. Aqui só se decide a ORDEM; se a conta não fechar na hora de
+ * assinar, o lance cai e a rodada seguinte reaproveita o jogador.
  *
  * @return array{contratados:string[], sem_vencedor:string[], recusados:string[],
  *               recusados_det:array[], detalhes:array[]}
@@ -2240,8 +2271,11 @@ function faResolverLiga(PDO $pdo, string $league, int $adminId): array
             ];
         }
     }
-    $maior = fn($p) => $p['ofertas'] ? max(array_column($p['ofertas'], 'amount')) : -1;
-    uasort($pedidos, fn($a, $b) => $maior($b) <=> $maior($a));
+
+    // A ordem da disputa de cada jogador é calculada uma vez: ela não muda
+    // durante a resolução, só quem ainda está de pé é que muda.
+    $disputa = [];
+    foreach ($pedidos as $rid => $p) $disputa[$rid] = faOrdenarPropostas($pdo, $p['ofertas'], $league);
 
     $aindaPendente = $pdo->prepare("SELECT status FROM fa_request_offers WHERE id = ?");
     $recusarOferta = $pdo->prepare("UPDATE fa_request_offers SET status = 'rejected' WHERE id = ? AND status = 'pending'");
@@ -2249,32 +2283,164 @@ function faResolverLiga(PDO $pdo, string $league, int $adminId): array
     $fecharPedido  = $pdo->prepare("UPDATE fa_requests SET status = 'rejected', resolved_at = NOW() WHERE id = ? AND status = 'open'");
 
     $contratados = []; $semVencedor = []; $recusados = []; $recusadosDet = []; $detalhes = [];
-    foreach ($pedidos as $rid => $p) {
-        $levou = false;
-        foreach (faOrdenarPropostas($pdo, $p['ofertas'], $league) as $o) {
-            // Uma contratação anterior pode ter cancelado este lance (sem cap).
-            $aindaPendente->execute([$o['id']]);
-            if ($aindaPendente->fetchColumn() !== 'pending') continue;
+    $solto  = [];                       // "rid:time" => o time não persegue mais este jogador
+    $abertos = array_keys($pedidos);
 
+    $guarda = 0;
+    while ($abertos && $guarda++ < 500) {
+        /* 1) QUEM ESTÁ SEGURANDO CADA JOGADOR.
+              O melhor lance entre os que ainda têm como assinar. A
+              capacidade é lida do banco a cada rodada, então já vem com as
+              contratações da rodada anterior descontadas. */
+        $capacidade = [];
+        $segurando = [];
+        $semNinguem = [];
+        foreach ($abertos as $rid) {
+            $escolhido = null;
+            foreach ($disputa[$rid] as $o) {
+                $tid = (int)$o['team_id'];
+                if (isset($solto[$rid . ':' . $tid])) continue;
+                $aindaPendente->execute([$o['id']]);
+                if ($aindaPendente->fetchColumn() !== 'pending') continue;
+                $capacidade[$tid] ??= faCapacidadeDoTime($pdo, $tid);
+                if (!faCapacidadeCobre($capacidade[$tid], $o)) continue;
+                $escolhido = $o;
+                break;
+            }
+            if ($escolhido === null) $semNinguem[] = $rid;
+            else $segurando[$rid] = $escolhido;
+        }
+
+        /* Sem nenhum lance de pé, o jogador fecha sem vencedor. Não é o
+           mesmo que "ninguém quis": pode ser que todo mundo que quis já
+           tenha enchido o elenco ou a folha. */
+        foreach ($semNinguem as $rid) {
+            $recusarResto->execute([$rid]);
+            $fecharPedido->execute([$rid]);
+            $semVencedor[] = $pedidos[$rid]['nome'];
+        }
+        $abertos = array_values(array_diff($abertos, $semNinguem));
+        if (!$segurando) break;
+
+        /* 2) CADA TIME GASTA O QUE TEM NA ORDEM DELE.
+              É aqui que a prioridade manda: P1 primeiro, e entre iguais o
+              lance maior, e depois o mais antigo. O que não couber é solto
+              — e solto é definitivo, senão a rodada seguinte devolveria o
+              mesmo jogador pro mesmo time e o laço nunca fecharia. */
+        $porTime = [];
+        foreach ($segurando as $rid => $o) $porTime[(int)$o['team_id']][] = $rid;
+
+        $aConfirmar = []; $soltouAlgo = false;
+        foreach ($porTime as $tid => $rids) {
+            usort($rids, function ($a, $b) use ($segurando) {
+                $oa = $segurando[$a]; $ob = $segurando[$b];
+                if ($oa['priority'] !== $ob['priority']) return $oa['priority'] <=> $ob['priority'];
+                if ($oa['amount']   !== $ob['amount'])   return $ob['amount']   <=> $oa['amount'];
+                return strcmp((string)$oa['created_at'], (string)$ob['created_at']);
+            });
+            $cap = $capacidade[$tid];
+            foreach ($rids as $rid) {
+                $o = $segurando[$rid];
+                if (faCapacidadeCobre($cap, $o)) {
+                    $aConfirmar[$rid] = $o;
+                    $cap = faCapacidadeGasta($cap, $o);
+                } else {
+                    $solto[$rid . ':' . $tid] = true;
+                    $soltouAlgo = true;
+                }
+            }
+        }
+
+        // 3) O que coube assina de verdade — e aí as regras valem contra o banco.
+        $assinouAlgo = false;
+        foreach ($aConfirmar as $rid => $o) {
             $r = faAtribuirOferta($pdo, (int)$o['id'], $adminId);
-            if ($r['ok']) { $contratados[] = $r['message']; $detalhes[] = $r; $levou = true; break; }
-            $recusarOferta->execute([$o['id']]);
-            /* O motivo vai ESTRUTURADO além da frase pronta: o anúncio no
+            if ($r['ok']) {
+                $contratados[] = $r['message'];
+                $detalhes[] = $r;
+                $abertos = array_values(array_diff($abertos, [$rid]));
+                $assinouAlgo = true;
+                continue;
+            }
+            /* Não coube na hora H (uma assinatura desta mesma rodada comeu o
+               espaço, por exemplo). O lance cai, o jogador continua aberto e
+               a próxima rodada entrega ele pro próximo da fila.
+
+               O motivo vai ESTRUTURADO além da frase pronta: o anúncio no
                Gameplay monta a linha do jeito dele, e a mensagem de erro já
                começa com o nome do time — concatenar as duas repetia o nome
                duas vezes na mesma linha. */
-            $recusados[] = "{$p['nome']} — {$o['team_name']}: {$r['erro']}";
-            $recusadosDet[] = ['jogador' => $p['nome'], 'time' => $o['team_name'],
+            $recusarOferta->execute([$o['id']]);
+            $solto[$rid . ':' . (int)$o['team_id']] = true;
+            $soltouAlgo = true;
+            $recusados[] = "{$pedidos[$rid]['nome']} — {$o['team_name']}: {$r['erro']}";
+            $recusadosDet[] = ['jogador' => $pedidos[$rid]['nome'], 'time' => $o['team_name'],
                                'valor' => (int)$o['amount'], 'motivo' => $r['erro']];
         }
-        if (!$levou) {
-            $recusarResto->execute([$rid]);
-            $fecharPedido->execute([$rid]);
-            $semVencedor[] = $p['nome'];
-        }
+
+        if (!$assinouAlgo && !$soltouAlgo) break;   // estável: ninguém assina nem solta
     }
+
+    /* Sobrou aberto com o laço travado (não deve acontecer, mas se
+       acontecer o jogador não pode ficar 'open' pra sempre). */
+    foreach ($abertos as $rid) {
+        $recusarResto->execute([$rid]);
+        $fecharPedido->execute([$rid]);
+        $semVencedor[] = $pedidos[$rid]['nome'];
+    }
+
     return ['contratados' => $contratados, 'sem_vencedor' => $semVencedor, 'recusados' => $recusados,
             'recusados_det' => $recusadosDet, 'detalhes' => $detalhes];
+}
+
+/**
+ * O QUE UM TIME AINDA PODE ASSINAR NESTA FREE AGENCY.
+ *
+ * Lido do banco, não acumulado em memória: entre uma rodada e outra o time
+ * pode ter assinado alguém, e é o banco que sabe.
+ *
+ * São três tetos ao mesmo tempo — as 3 contratações da FA, o tamanho do
+ * elenco e o dinheiro (espaço na folha na ELITE, moedas fora dela). O
+ * terceiro é só uma ESTIMATIVA pra decidir ordem: quem decide de verdade é
+ * faAtribuirOferta, contra o banco, na hora de assinar.
+ *
+ * @return array{vagas:int, dinheiro:int, cap:bool}
+ */
+function faCapacidadeDoTime(PDO $pdo, int $teamId): array
+{
+    $assinaturas = max(0, 3 - getTeamFaWins($pdo, $teamId));
+
+    $st = $pdo->prepare('SELECT COUNT(*) FROM players WHERE team_id = ?');
+    $st->execute([$teamId]);
+    $noElenco = max(0, ELENCO_MAX - (int)$st->fetchColumn());
+
+    $ehCap = faCapAplica($pdo, $teamId);
+    if ($ehCap) {
+        $dinheiro = faEspacoNoCap($pdo, $teamId);
+        // Sem conseguir ler o espaço, não inventa limite: deixa passar e
+        // quem barra é a conferência real do faAtribuirOferta.
+        if ($dinheiro === null) $dinheiro = PHP_INT_MAX;
+    } else {
+        $st = $pdo->prepare('SELECT COALESCE(moedas,0) FROM teams WHERE id = ?');
+        $st->execute([$teamId]);
+        $dinheiro = (int)$st->fetchColumn();
+    }
+
+    return ['vagas' => min($assinaturas, $noElenco), 'dinheiro' => (int)$dinheiro, 'cap' => $ehCap];
+}
+
+/** Esse lance cabe no que sobrou? */
+function faCapacidadeCobre(array $cap, array $oferta): bool
+{
+    return $cap['vagas'] > 0 && $cap['dinheiro'] >= (int)$oferta['amount'];
+}
+
+/** O que sobra depois de gastar com esse lance. */
+function faCapacidadeGasta(array $cap, array $oferta): array
+{
+    $cap['vagas']--;
+    $cap['dinheiro'] -= (int)$oferta['amount'];
+    return $cap;
 }
 
 /**
