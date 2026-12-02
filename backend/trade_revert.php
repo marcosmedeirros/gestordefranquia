@@ -443,6 +443,70 @@ function trRevMarcarCancelada(PDO $pdo, string $tipo, int $id, string $log): voi
 }
 
 /**
+ * A MARCA DE "JÁ FOI TROCADO" SAI JUNTO COM A TROCA DESFEITA.
+ *
+ * `players.was_traded` é o que derruba a lealdade, e ela ganha de qualquer
+ * marcação manual: markLoyaltyEligibility() desconsidera o loyal_override
+ * quando a flag está ligada (@see backend/helpers.php). A reversão devolvia
+ * o jogador ao time de origem e deixava a marca para trás — então uma troca
+ * que oficialmente NÃO aconteceu tirava a tag de Leal do jogador para
+ * sempre, e com ela o Cap + de quem tivesse 90 ou mais.
+ *
+ * Apareceu no Detroit Spirit (RISE, 02/12/2026): o Carlos Boozer e o Nenê
+ * voltaram da troca vetada #20644 sem a tag, com o loyal_override=1 intacto
+ * e sem nenhuma outra troca na vida. Não era um caso isolado — nas 19
+ * reversões já feitas, TODOS os jogadores tinham ficado marcados.
+ *
+ * SÓ LIMPA QUEM NÃO TEM OUTRA TROCA DE PÉ. Zerar a marca de todo mundo
+ * devolveria lealdade a quem foi trocado de verdade em outra ocasião: é o
+ * caso do Rajon Rondo, que tem duas trocas aceitas além da revertida. Como
+ * isto roda depois de trRevMarcarCancelada, as trocas desta reversão já
+ * estão 'cancelled' e não contam a si mesmas — o que também faz a cascata
+ * sair certa, já que nenhuma das arrastadas segura a marca da outra.
+ *
+ * @return int[] os jogadores que recuperaram a lealdade.
+ */
+function trRevLimparMarcaDeTroca(PDO $pdo, array $playerIds): array
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $playerIds))));
+    if (!$ids) return [];
+
+    try {
+        $ph  = implode(',', array_fill(0, count($ids), '?'));
+        $par = $ids;
+
+        /* "Sobrou alguma troca executada com ele?" Se sobrou, a marca é dela
+           e fica onde está. As duas tabelas, porque a múltipla também move
+           jogador — e foi por ela que o Rondo ficou trocado de verdade. */
+        $sql = "SELECT ti.player_id
+                  FROM trade_items ti JOIN trades t ON t.id = ti.trade_id
+                 WHERE ti.player_id IN ($ph) AND t.status = 'accepted'";
+        if (trRevTemMulti($pdo)) {
+            $sql .= " UNION SELECT mi.player_id
+                        FROM multi_trade_items mi JOIN multi_trades mt ON mt.id = mi.trade_id
+                       WHERE mi.player_id IN ($ph) AND mt.status = 'accepted'";
+            $par = array_merge($ids, $ids);
+        }
+        $st = $pdo->prepare($sql);
+        $st->execute($par);
+        $aindaTrocados = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+        $limpar = array_values(array_diff($ids, $aindaTrocados));
+        if (!$limpar) return [];
+
+        $ph2 = implode(',', array_fill(0, count($limpar), '?'));
+        $pdo->prepare("UPDATE players SET was_traded = 0 WHERE id IN ($ph2)")->execute($limpar);
+        return $limpar;
+    } catch (Throwable $e) {
+        /* A reversão em si já deu certo: o jogador está no time certo. Perder
+           a tag é um defeito menor que derrubar a transação inteira e deixar
+           os elencos pela metade. */
+        error_log('[trade-revert] limpar was_traded: ' . $e->getMessage());
+        return [];
+    }
+}
+
+/**
  * A LIGA PRECISA SABER — e não só os dois times.
  *
  * Trade com gente boa é assunto de todo mundo: o grupo comenta, monta tabela na
@@ -708,6 +772,18 @@ function trRevExecutar(PDO $pdo, string $tipo, int $id, bool $devolverBase, ?str
                     'bloqueios' => $erros, 'plano' => $plano];
         }
 
+        /* A marca de trocado sai agora, no fim: aqui TODAS as trocas desta
+           reversão já estão canceladas, então nenhuma conta como "a outra
+           troca" da outra e segura a lealdade sem motivo.
+           @see trRevLimparMarcaDeTroca */
+        $idsDevolvidos = [];
+        foreach ($feitas as $f) {
+            foreach (trRevItens($pdo, $f['tipo'], (int)$f['id']) as $it) {
+                if (!empty($it['player_id'])) $idsDevolvidos[] = (int)$it['player_id'];
+            }
+        }
+        $lealdadeDevolvida = trRevLimparMarcaDeTroca($pdo, $idsDevolvidos);
+
         /* O LOTE, pra poder desfazer isto depois. Reverter por engano acontece,
            e sem registro refazer seria remontar cada troca à mão — vezes
            quantas a cascata derrubou. */
@@ -721,7 +797,8 @@ function trRevExecutar(PDO $pdo, string $tipo, int $id, bool $devolverBase, ?str
         }
 
         if ($minhaTransacao) $pdo->commit();
-        return ['ok' => true, 'feitas' => $feitas, 'plano' => $plano, 'lote' => $lote];
+        return ['ok' => true, 'feitas' => $feitas, 'plano' => $plano, 'lote' => $lote,
+                'lealdade_devolvida' => count($lealdadeDevolvida)];
 
     } catch (Throwable $e) {
         if ($minhaTransacao && $pdo->inTransaction()) $pdo->rollBack();
