@@ -255,10 +255,45 @@ if ($method === 'GET') {
                                  LEFT JOIN users ua ON ua.id = h.user_id_anterior
                                  ORDER BY h.id DESC LIMIT 15")->fetchAll(PDO::FETCH_ASSOC);
 
+            /* ── CONTAS SEM TIME ──────────────────────────────────────────
+               Pedido do Marcos (02/12/2026): "consigo usar uma conta de um
+               usuário sem time, pra assumir um novo time".
+
+               Gente que criou conta e ficou na fila esperando vaga, e gente
+               que já foi GM, saiu, e a conta continuou de pé. Sem esta lista,
+               a única forma de pôr essa pessoa num time era criar OUTRA conta
+               com outro e-mail — e aí ela perdia o login que já tinha, e a
+               liga ficava com duas contas da mesma pessoa.
+
+               Não é promoção: não vem de liga nenhuma, então não existe
+               degrau pra subir. Por isso sai numa lista à parte, e a tela
+               chama de "assumir", não de "promover".
+
+               Mais recentes primeiro, porque quem acabou de se cadastrar é
+               quase sempre quem está esperando a vaga. A data de entrada e o
+               "já teve time" vão junto: é o que separa o cadastro de ontem de
+               uma conta parada desde janeiro, e o estreante de quem está
+               voltando. */
+            $semTime = $pdo->query("SELECT u.id AS user_id, u.name AS gm, u.email, u.league,
+                                           DATE_FORMAT(u.created_at, '%d/%m/%Y') AS entrou,
+                                           (SELECT COUNT(*) FROM team_gm_historico h
+                                             WHERE h.user_id_anterior = u.id) AS ja_teve
+                                      FROM users u
+                                 LEFT JOIN teams t ON t.user_id = u.id
+                                     WHERE t.id IS NULL
+                                  ORDER BY u.created_at DESC, u.id DESC")
+                            ->fetchAll(PDO::FETCH_ASSOC);
+            foreach ($semTime as &$s) {
+                $s['user_id'] = (int)$s['user_id'];
+                $s['ja_teve'] = (int)$s['ja_teve'] > 0;
+            }
+            unset($s);
+
             // A lista completa de quem tem cadeira vai junto: é dela que sai o
             // seletor de "alguém saiu", que precisa existir mesmo quando não
             // há vaga aberta nenhuma.
-            echo json_encode(['success' => true, 'vagas' => $vagas, 'times_com_gm' => $gms, 'historico' => $hist],
+            echo json_encode(['success' => true, 'vagas' => $vagas, 'times_com_gm' => $gms,
+                              'sem_time' => $semTime, 'historico' => $hist],
                              JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -4793,10 +4828,16 @@ if ($method === 'POST') {
                         ]);
                 }
 
+                /* Quem não vinha de time nenhum não foi "promovido da —": a
+                   conta já existia e estava livre. O histórico é lido pra
+                   responder "como essa pessoa chegou aqui", e as duas
+                   respostas são diferentes. */
                 $pdo->prepare("INSERT INTO team_gm_historico (team_id, league, user_id_anterior, user_id_novo, motivo, admin_id)
                                VALUES (?,?,NULL,?,?,?)")
                     ->execute([$teamId, $destino['league'], $userId,
-                               'promovido da ' . ($quemSobe['league'] ?: '—'), (int)$user['id']]);
+                               $quemSobe['league']
+                                   ? 'promovido da ' . $quemSobe['league']
+                                   : 'assumiu (conta sem time)', (int)$user['id']]);
 
                 /* 4. OS TÍTULOS VÃO COM ELE.
                       O Hall credita por (time, liga), então sem isto o que ele

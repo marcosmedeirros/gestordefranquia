@@ -6630,6 +6630,19 @@ function _cadeiraCard(v) {
              Nenhum GM em liga abaixo desta — a cadeira só pode receber alguém novo.
            </div>`}
 
+      ${/* ── CONTA QUE JÁ EXISTE E ESTÁ SEM TIME ──────────────────────
+            Pedido do Marcos (02/12/2026). É o caso do GM que se cadastrou
+            e ficou na fila, e do que saiu e a conta ficou de pé. Sem isto,
+            pôr essa pessoa num time só dava criando OUTRA conta com outro
+            e-mail — ela perdia o login que já tinha, e a liga passava a ter
+            duas contas da mesma pessoa.
+
+            Fica separado de "quem sobe" porque não é promoção: não vem de
+            liga nenhuma, então não existe degrau. E fica separado do "GM
+            novo" porque ali nasce uma conta, e aqui não nasce nada — a
+            conta é a que ela já usa pra entrar. */''}
+      ${_cadeiraSemTimeHtml(v)}
+
       <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px">
         <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">Ou põe um GM novo direto nesta cadeira:</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -6642,6 +6655,68 @@ function _cadeiraCard(v) {
       </div>
     </div>
   </div>`;
+}
+
+/**
+ * O bloco das contas que já existem e estão sem time.
+ *
+ * Duas populações, e o rótulo diz qual é qual: quem se cadastrou e nunca
+ * pegou time, e quem já foi GM, saiu, e a conta continuou de pé. A data de
+ * cadastro vai no rótulo porque é o que separa quem está esperando a vaga
+ * agora de uma conta parada desde janeiro — e as duas aparecem iguais sem ela.
+ *
+ * Não tem campo de cidade/nome/escudo aqui, de propósito: quem vem de conta
+ * sem time não tem identidade pra trazer nem pra trocar. Assume a cadeira
+ * como ela está, e o time se renomeia depois pelo admin do time, se for o caso.
+ */
+function _cadeiraSemTimeHtml(v) {
+  const livres = (window._cadeiras?.sem_time) || [];
+  if (!livres.length) return '';
+
+  const veteranos = livres.filter(u => u.ja_teve);
+  const estreantes = livres.filter(u => !u.ja_teve);
+  const opcao = u => `<option value="${u.user_id}">${escapeHtml(u.gm)} — ${escapeHtml(u.email || '')} · desde ${escapeHtml(u.entrou || '?')}</option>`;
+
+  return `
+      <div style="border-top:1px solid var(--border);margin-top:14px;padding-top:12px">
+        <div style="font-size:12px;color:var(--text-3);margin-bottom:8px">
+          Ou uma conta que já existe e está sem time (${livres.length}) — ela assume esta cadeira com o login que já tem:
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="form-select form-select-sm" id="cadSemTime_${v.id}" style="max-width:420px">
+            <option value="">Escolha a conta…</option>
+            ${veteranos.length ? `<optgroup label="Já foi GM">${veteranos.map(opcao).join('')}</optgroup>` : ''}
+            ${estreantes.length ? `<optgroup label="Nunca teve time">${estreantes.map(opcao).join('')}</optgroup>` : ''}
+          </select>
+          <button class="btn-ghost" style="color:#22c55e;border-color:rgba(34,197,94,.35)" onclick="_cadeiraSemTimeAssumir(${v.id})">
+            <i class="bi bi-box-arrow-in-right me-1"></i>Assumir a cadeira
+          </button>
+        </div>
+      </div>`;
+}
+
+/**
+ * A conta sem time assume a cadeira.
+ *
+ * Mesmo endpoint da promoção (@see promover_gm), porque o que acontece é o
+ * mesmo: a pessoa passa a ser dona daquele time e a liga dela acompanha. A
+ * diferença é que não há cadeira de baixo pra abrir — e por isso não há
+ * identidade pra levar nem vaga nova aparecendo na volta.
+ */
+async function _cadeiraSemTimeAssumir(teamId) {
+  const sel = document.getElementById(`cadSemTime_${teamId}`);
+  const userId = Number(sel?.value || 0);
+  if (!userId) { showAlert('warning', 'Escolha a conta que vai assumir.'); return; }
+  const txt = sel.options[sel.selectedIndex].textContent.trim();
+  if (!confirm(`${txt}\n\nassume esta cadeira?\n\nEla entra com o e-mail e a senha que já usa. O time fica como está — elenco, picks e folha no lugar.`)) return;
+  try {
+    const r = await api('admin.php?action=promover_gm', {
+      method: 'POST',
+      body: JSON.stringify({ team_id: teamId, user_id: userId, levar_identidade: false }),
+    });
+    showAlert('success', r.message);
+    showCadeiras();
+  } catch (e) { showAlert('danger', e.error || 'Erro'); }
 }
 
 async function _cadeiraLiberar() {
