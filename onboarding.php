@@ -1,9 +1,41 @@
 <?php
 require_once __DIR__ . '/backend/auth.php';
+require_once __DIR__ . '/backend/db.php';
 require_once __DIR__ . '/backend/helpers.php';
 requireAuth();
 
 $user = getUserSession();
+$pdo = db();
+
+/**
+ * QUEM JÁ TEM TIME NÃO TEM O QUE FAZER AQUI.
+ *
+ * Esta tela era um beco sem saída. O dashboard manda pra cá quem está sem
+ * time, e nada mandava de volta: o GM que recebia uma cadeira do admin
+ * enquanto estava com esta página aberta continuava preso nela, e a única
+ * saída visível era o botão "Concluir" — que criava um SEGUNDO time, vazio,
+ * em vez de abrir o que ele acabou de receber. Aconteceu com o Daniel Dias
+ * em 02/12/2026, quando ele assumiu o New Orleans Bukais.
+ *
+ * O desvio é aqui e também no create do api/team.php: a tela resolve o caso
+ * normal, e a API resolve o F5 na hora errada e a aba velha. @see $jaTemTime
+ */
+try {
+    $stTime = $pdo->prepare('SELECT id FROM teams WHERE user_id = ? LIMIT 1');
+    $stTime->execute([(int) ($user['id'] ?? 0)]);
+    if ($stTime->fetchColumn()) {
+        header('Location: /dashboard.php');
+        exit;
+    }
+} catch (Throwable $e) {
+    // Banco fora do ar não pode trancar a tela: segue pro onboarding normal.
+    error_log('[onboarding] checagem de time: ' . $e->getMessage());
+}
+
+/* A liga vem do banco, não da sessão. A sessão guarda a liga do login, e
+   quem muda de liga (ou acabou de receber uma cadeira) via a antiga aqui,
+   num campo travado, sem entender por quê. */
+$user['league'] = ligaAtualDoUsuario($pdo, $user);
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -346,6 +378,7 @@ $user = getUserSession();
                         <div class="field">
                             <label class="field-label">Liga</label>
                             <input type="text" class="form-control" value="<?= htmlspecialchars($user['league']) ?>" readonly>
+                            <p class="field-hint">Quem define sua liga é a administração da FBA — por isso o campo é fixo. Se estiver errada, fale com um admin antes de concluir.</p>
                         </div>
 
                     </div>

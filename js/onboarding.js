@@ -68,10 +68,18 @@ async function saveTeamAndFinish() {
         });
         
         currentTeamId = result.team_id;
-        
+
         // Redireciona para dashboard
         window.location.href = '/dashboard.php';
     } catch (err) {
+        /* "Você já tem time" não é erro pra mostrar e deixar a pessoa parada
+           nesta tela — é o sinal de que ela recebeu uma cadeira enquanto o
+           onboarding estava aberto. O lugar dela é o painel. */
+        if (err && err.ja_tem_time) {
+            alert(err.error);
+            window.location.href = '/dashboard.php';
+            return;
+        }
         alert(err.error || 'Erro ao criar time');
     }
 }

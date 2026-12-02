@@ -1221,6 +1221,29 @@ if ($method === 'POST') {
         jsonResponse(401, ['error' => 'Sessão expirada ou usuário não autenticado.']);
     }
 
+    /**
+     * UM GM, UM TIME.
+     *
+     * Este create não checava nada, e o onboarding é a única tela que o
+     * chama. Quem já tinha time e caísse no onboarding — porque recebeu uma
+     * cadeira do admin com a página aberta, ou porque voltou numa aba velha —
+     * ganhava um SEGUNDO time ao clicar em Concluir: vazio, sem elenco, na
+     * liga da sessão. E aí `timeDaTela` faz LIMIT 1 sem ordem, então o app
+     * podia passar a mostrar o time vazio e deixar o de verdade invisível
+     * pro dono. O onboarding já desvia quem tem time; isto fecha o resto —
+     * o F5 na hora errada, a aba velha e qualquer chamada direta.
+     */
+    $jaTemTime = $pdo->prepare("SELECT id, TRIM(CONCAT(COALESCE(city,''),' ',COALESCE(name,''))) AS nome
+                                  FROM teams WHERE user_id = ? LIMIT 1");
+    $jaTemTime->execute([$userId]);
+    if ($time = $jaTemTime->fetch(PDO::FETCH_ASSOC)) {
+        jsonResponse(409, [
+            'error' => 'Você já tem time: ' . trim((string) $time['nome']) . '. Abra o painel pra ver seu elenco.',
+            'team_id' => (int) $time['id'],
+            'ja_tem_time' => true,
+        ]);
+    }
+
     // Obter league do usuário
     $userStmt = $pdo->prepare('SELECT league FROM users WHERE id = ? LIMIT 1');
     $userStmt->execute([$userId]);
@@ -1228,7 +1251,9 @@ if ($method === 'POST') {
     if (!$userRow) {
         jsonResponse(404, ['error' => 'Usuário não encontrado.']);
     }
-    $league = $sessionUser['league'] ?? $userRow['league'];
+    /* A liga do BANCO manda. A da sessão é a do login, e quem mudou de liga
+       (ou acabou de receber uma cadeira) criaria o time na liga antiga. */
+    $league = $userRow['league'] ?: ($sessionUser['league'] ?? null);
 
     // Mascote é opcional no onboarding; permitir vazio
     if ($name === '' || $city === '') {
