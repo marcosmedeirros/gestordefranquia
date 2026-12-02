@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/backend/auth.php';
 require_once __DIR__ . '/backend/db.php';
+require_once __DIR__ . '/backend/team_punishments.php'; // sqlSoPunicoes(): aviso não é punição
 requireAuth();
 $user = getUserSession();
 $pdo = db();
@@ -229,13 +230,28 @@ try {
 } catch (Exception) {}
 
 
-// ── Times que mais tomaram punições ──────────────────────────────
+/* ── Times que mais tomaram punições ──────────────────────────────
+   SEM O AVISO DE TRADE NÃO RESPONDIDA (pedido do Marcos, 02/12/2026).
+
+   O AVISO_TRADE é automático: o sistema anota sozinho toda proposta que
+   passa de 24h sem resposta, e por isso sai às centenas. Eram 364 dos 441
+   registros — 82% do ranking. Na prática esta tela não mostrava quem é
+   punido na liga, mostrava quem demora pra responder trade, e um time
+   podia liderar "Mais punições" sem ter tomado pena nenhuma.
+
+   O aviso tem contador próprio (o FBA SERASA, na tela de times), que é
+   onde ele significa alguma coisa.
+
+   A régua é a mesma de teams.php, api/team-stats.php e do feed:
+   sqlSoPunicoes(), em backend/team_punishments.php. Esta tela era a
+   última que contava por fora. */
 $punicoesMap = [];
 try {
     $punRaw = $pdo->query("
         SELECT t.league, CONCAT(t.city,' ',t.name) AS name, COUNT(tp.id) AS count
         FROM teams t
-        LEFT JOIN team_punishments tp ON tp.team_id = t.id AND tp.reverted_at IS NULL
+        LEFT JOIN team_punishments tp ON tp.team_id = t.id AND tp.reverted_at IS NULL"
+            . sqlSoPunicoes() . "
         GROUP BY t.league, t.id, t.city, t.name ORDER BY count DESC
     ")->fetchAll(PDO::FETCH_ASSOC);
     foreach ($punRaw as $r) $punicoesMap[$r['league']][] = ['name'=>$r['name'],'count'=>(int)$r['count']];
@@ -1099,7 +1115,7 @@ renderSection('trades-recusadas', '❌', 'color-mix(in srgb, var(--red) 10%, tra
     ], $myTeamName);
 
 renderSection('punicoes', '⚠️', 'color-mix(in srgb, var(--red) 12%, transparent)', 'Punições Recebidas',
-    'Times que mais receberam punições ativas na liga',
+    'Times que mais receberam punições ativas na liga (avisos de trade não contam)',
     $punicoesMap, $leagues, [
         'label_hi' => '⚠️ Mais punições', 'label_lo' => '✅ Menos punições',
         'color_hi' => 'hi', 'color_lo' => 'green',
