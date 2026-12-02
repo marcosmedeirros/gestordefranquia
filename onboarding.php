@@ -32,10 +32,23 @@ try {
     error_log('[onboarding] checagem de time: ' . $e->getMessage());
 }
 
-/* A liga vem do banco, não da sessão. A sessão guarda a liga do login, e
-   quem muda de liga (ou acabou de receber uma cadeira) via a antiga aqui,
-   num campo travado, sem entender por quê. */
-$user['league'] = ligaAtualDoUsuario($pdo, $user);
+/* A liga vem do banco, não da sessão: a sessão guarda a do login, e quem
+   mudou de liga depois via a antiga aqui, num campo travado, sem entender
+   por quê.
+
+   Direto de `users.league`, e não de ligaAtualDoUsuario(): aquela tira a
+   liga do TIME, e quem chega nesta tela não tem time — ela devolveria a
+   sessão de novo, que é justamente o valor que não serve. Importa porque o
+   create do api/team.php usa `users.league`: mostrar outra coisa aqui faria
+   o time nascer numa liga diferente da que a pessoa leu na tela. */
+try {
+    $stLiga = $pdo->prepare('SELECT league FROM users WHERE id = ? LIMIT 1');
+    $stLiga->execute([(int) ($user['id'] ?? 0)]);
+    $ligaBanco = (string) ($stLiga->fetchColumn() ?: '');
+    if ($ligaBanco !== '') $user['league'] = strtoupper($ligaBanco);
+} catch (Throwable $e) {
+    error_log('[onboarding] liga: ' . $e->getMessage());
+}
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
