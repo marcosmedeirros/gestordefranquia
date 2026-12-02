@@ -1511,13 +1511,22 @@ const TRADES_LOCKED_MSG = 'Trocas bloqueadas no momento — aguardando a atualiz
  */
 function bloqueioPorElencoDesatualizado(PDO $pdo, array $teamIds, ?string $league): ?string
 {
-    /* DESLIGADA (pedido do grupo, 20/11/2026): "deixa trocar mesmo que as
-       stats ou letras não estejam". Elenco desatualizado não barra mais troca
-       — nem a trava de stats/letras, nem a atualização pós-draft. A cobrança
-       continua nas pendências/painel, só não impede negociar. O código abaixo
-       fica para religar, se um dia quiserem de volta. */
-    return null;
-
+    /* RELIGADA em 02/12/2026, depois de consertar o que a derrubou.
+     *
+     * Ela foi desligada em 20/11 porque barrava quem JÁ TINHA atualizado, e
+     * aí não havia o que fazer pra se livrar. Eram duas coisas:
+     *
+     *   · a conta de letras só enxergava VALOR QUE MUDOU. Quem abria a tela,
+     *     conferia as letras que já estavam certas e salvava não mexia em
+     *     hash nenhum, e seguia bloqueado;
+     *   · jogador que chegou depois da foto da progression (draft, FA,
+     *     troca) não tinha linha na foto e era invisível pra conta — o GM
+     *     que montou o elenco do zero ficava com zero atualizados.
+     *
+     * As duas estão consertadas em backend/trava_elenco.php: salvar o elenco
+     * depois da progression já conta, jogador novo conta, e nunca se pede
+     * mais jogadores do que o time tem.
+     */
     if (!$league) return null;
 
     /* A TRAVA POR ELENCO (backend/trava_elenco.php), 05/11/2026: estatísticas

@@ -236,16 +236,72 @@ function travaElencoContaStats(PDO $pdo, int $teamId, int $seasonId): int
 /**
  * Quantos jogadores do time tiveram LETRA (ou OVR) mexida desde a foto da
  * progression. Sem foto daquela temporada a resposta é 0 — e quem chama
- * precisa saber distinguir isso de "ninguém atualizou" (@see travaElencoDosDoisPontos).
+ * precisa saber distinguir isso de "ninguém atualizou" (@see travaElencoPontos).
+ *
+ * QUEM NÃO ESTÁ NA FOTO CONTA. O LEFT JOIN é de propósito: jogador que
+ * chegou depois do clique — draft, Free Agency, troca — não tem linha na
+ * foto, e com INNER JOIN ele era invisível pra conta. O GM que montou o
+ * elenco do zero depois da progression ficava com zero atualizados, fazendo
+ * tudo certo.
  */
 function travaElencoContaLetras(PDO $pdo, int $teamId, int $seasonId): int
 {
     if ($teamId <= 0 || $seasonId <= 0) return 0;
     $st = $pdo->prepare("SELECT COUNT(*) FROM players p
-                           JOIN elenco_progressao_base b ON b.player_id = p.id AND b.season_id = ?
-                          WHERE p.team_id = ? AND " . TRAVA_ELENCO_HASH_SQL . " <> b.hash");
+                      LEFT JOIN elenco_progressao_base b ON b.player_id = p.id AND b.season_id = ?
+                          WHERE p.team_id = ?
+                            AND (b.player_id IS NULL OR " . TRAVA_ELENCO_HASH_SQL . " <> b.hash)");
     $st->execute([$seasonId, $teamId]);
     return (int)$st->fetchColumn();
+}
+
+/**
+ * O GM SALVOU O ELENCO DEPOIS DA PROGRESSION?
+ *
+ * Esta é a saída que faltava. A conta por hash só enxerga VALOR QUE MUDOU —
+ * então quem abriu a tela, conferiu as letras que já estavam certas e
+ * salvou não mexeu em hash nenhum e continuava bloqueado, sem ter o que
+ * fazer pra se livrar. "Atualizei e não me deixa trocar" era isso.
+ *
+ * `roster_updated_at` é carimbado por TODO caminho de edição de elenco
+ * (salvar atributos, estatísticas, editar jogador, CSV, foto no WhatsApp).
+ * @see marcarElencoAtualizado, em backend/helpers.php
+ *
+ * Falha em silêncio como o resto do arquivo: sem o carimbo, vale a conta.
+ */
+function travaElencoSalvouDepoisDaFoto(PDO $pdo, int $teamId, array $cfg): bool
+{
+    if ($teamId <= 0 || empty($cfg['progressao_em'])) return false;
+    try {
+        $st = $pdo->prepare("SELECT 1 FROM teams
+                              WHERE id = ? AND roster_updated_at IS NOT NULL
+                                AND roster_updated_at >= ? LIMIT 1");
+        $st->execute([$teamId, (string)$cfg['progressao_em']]);
+        return (bool)$st->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('[trava-elenco] carimbo: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Quantos jogadores dá pra cobrar deste time, no máximo.
+ *
+ * Nunca se pede mais do que o time tem. Um elenco de 4 jogadores não tem
+ * como entregar 6 atualizados: cobrar 6 ali é bloqueio permanente, e a
+ * trava existe pra cobrar quem está parado, não pra prender quem não tem
+ * o que fazer.
+ */
+function travaElencoTeto(PDO $pdo, int $teamId, int $precisa): int
+{
+    if ($teamId <= 0) return $precisa;
+    try {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM players WHERE team_id = ?');
+        $st->execute([$teamId]);
+        return max(1, min($precisa, (int)$st->fetchColumn()));
+    } catch (Throwable $e) {
+        return $precisa;
+    }
 }
 
 /**
@@ -293,19 +349,27 @@ function travaElencoContexto(PDO $pdo, string $liga, ?array $cfg = null): array
  * @return array{stats:array{tem:int,ok:bool,cobra:bool,temporada:?int},
  *               letras:array{tem:int,ok:bool,cobra:bool}}
  */
-function travaElencoPontos(PDO $pdo, int $teamId, array $ctx): array
+function travaElencoPontos(PDO $pdo, int $teamId, array $ctx, ?array $cfg = null): array
 {
-    $precisa = (int)$ctx['precisa'];
     $cobraS  = (int)$ctx['season_stats']  > 0;
     $cobraL  = (int)$ctx['season_letras'] > 0;
+
+    // Nunca se pede mais jogadores do que o time tem.
+    $precisa = travaElencoTeto($pdo, $teamId, (int)$ctx['precisa']);
 
     $temS = $cobraS ? travaElencoContaStats($pdo, $teamId, (int)$ctx['season_stats'])   : 0;
     $temL = $cobraL ? travaElencoContaLetras($pdo, $teamId, (int)$ctx['season_letras']) : 0;
 
+    /* Salvou o elenco depois da progression vale como atualizado, mesmo sem
+       nenhum valor ter mudado — é a saída pra quem confere e salva. */
+    $salvou = $cobraL && travaElencoSalvouDepoisDaFoto($pdo, $teamId, $cfg ?? []);
+
     return [
         'stats'  => ['tem' => $temS, 'ok' => !$cobraS || $temS >= $precisa,
-                     'cobra' => $cobraS, 'temporada' => $ctx['temporada'] ?? null],
-        'letras' => ['tem' => $temL, 'ok' => !$cobraL || $temL >= $precisa, 'cobra' => $cobraL],
+                     'cobra' => $cobraS, 'temporada' => $ctx['temporada'] ?? null,
+                     'precisa' => $precisa],
+        'letras' => ['tem' => $temL, 'ok' => !$cobraL || $temL >= $precisa || $salvou,
+                     'cobra' => $cobraL, 'precisa' => $precisa, 'salvou' => $salvou],
     ];
 }
 
@@ -327,9 +391,12 @@ function travaElencoEstadoDoTime(PDO $pdo, int $teamId, string $liga, ?array $cf
     if (!$base['ativa'] || $teamId <= 0) return $base;
 
     $ctx = travaElencoContexto($pdo, $liga, $cfg);
-    $p   = travaElencoPontos($pdo, $teamId, $ctx);
+    $p   = travaElencoPontos($pdo, $teamId, $ctx, $cfg);
 
-    $base['precisa']   = $ctx['precisa'];
+    // O mínimo que VALE pra este time — já rebaixado quando o elenco é menor
+    // que o da regra. Dizer "6" pra quem precisa de 4 manda a pessoa procurar
+    // dois jogadores que não existem.
+    $base['precisa']   = (int)($p['stats']['precisa'] ?? $ctx['precisa']);
     $base['stats']     = $p['stats'];
     $base['letras']    = $p['letras'];
     $base['temporada'] = $p['stats']['temporada'];
@@ -357,13 +424,15 @@ function travaElencoMensagem(string $nomeTime, array $e): string
 
     if (empty($e['stats']['ok'])) {
         $tem = (int)($e['stats']['tem'] ?? 0);
+        $alvo = (int)($e['stats']['precisa'] ?? $precisa);
         $t   = !empty($e['stats']['temporada']) ? " da T{$e['stats']['temporada']}" : '';
-        $faltas[] = "lançar as estatísticas{$t} ({$tem} de {$precisa}, faltam " . max(0, $precisa - $tem) . ')';
+        $faltas[] = "lançar as estatísticas{$t} ({$tem} de {$alvo}, faltam " . max(0, $alvo - $tem) . ')';
     }
     if (empty($e['letras']['ok'])) {
         $tem = (int)($e['letras']['tem'] ?? 0);
-        $faltas[] = "atualizar as letras depois da progression ({$tem} de {$precisa}, faltam "
-                  . max(0, $precisa - $tem) . ')';
+        $alvo = (int)($e['letras']['precisa'] ?? $precisa);
+        $faltas[] = "atualizar as letras depois da progression ({$tem} de {$alvo}, faltam "
+                  . max(0, $alvo - $tem) . ')';
     }
 
     /* Nenhum dos dois nomeado: estado antigo ou inesperado. Melhor uma frase
@@ -421,7 +490,8 @@ function travaElencoBloqueio(PDO $pdo, array $teamIds, ?string $liga): ?string
 function travaElencoDosDoisPontos(PDO $pdo, string $liga): array
 {
     $liga = strtoupper(trim($liga));
-    $ctx  = travaElencoContexto($pdo, $liga);
+    $cfg  = travaElencoConfig($pdo, $liga);
+    $ctx  = travaElencoContexto($pdo, $liga, $cfg);
 
     $st = $pdo->prepare("SELECT id, TRIM(CONCAT(COALESCE(city,''),' ',COALESCE(name,''))) AS nome
                            FROM teams WHERE league = ? AND user_id IS NOT NULL ORDER BY nome");
@@ -429,7 +499,7 @@ function travaElencoDosDoisPontos(PDO $pdo, string $liga): array
 
     $out = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
-        $p = travaElencoPontos($pdo, (int)$t['id'], $ctx);
+        $p = travaElencoPontos($pdo, (int)$t['id'], $ctx, $cfg);
         $out[] = [
             'id' => (int)$t['id'], 'nome' => (string)$t['nome'], 'precisa' => (int)$ctx['precisa'],
             'stats'  => $p['stats'],
@@ -462,7 +532,7 @@ function travaElencoTimesDaLiga(PDO $pdo, string $liga): array
 
     $out = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
-        $p = travaElencoPontos($pdo, (int)$t['id'], $ctx);
+        $p = travaElencoPontos($pdo, (int)$t["id"], $ctx, $cfgAvaliar);
         $modo = !$p['stats']['ok'] ? 'estatisticas' : (!$p['letras']['ok'] ? 'letras' : null);
         $out[] = [
             'id' => (int)$t['id'], 'nome' => (string)$t['nome'],
