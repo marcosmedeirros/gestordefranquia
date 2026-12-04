@@ -561,7 +561,7 @@
       [n(eu.pontos), 'PONTOS'],
       [n(eu.trocas), 'TROCAS'],
       [String(eu.titulos), eu.titulos === 1 ? 'TÍTULO' : 'TÍTULOS'],
-      [String(eu.picks), 'PICKS'],
+      [n(eu.bot_pedidos), 'COMANDOS NO BOT'],
       [dur(eu.seg).replace(/ h /, 'h ').replace(/ min/, 'min'), 'DE JOGO']
     ];
     var cw = (L - M * 2) / 3, y0 = 400, ch = 158;
