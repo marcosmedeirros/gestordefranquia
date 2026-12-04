@@ -1659,10 +1659,30 @@ function wcPicks(PDO $pdo, string $termo, ?array $jaResolvido = null, ?string $l
        Corte 0 significa que o sistema não sabe onde a liga está (sem sessão de
        draft na sprint ativa); aí mostra tudo, que é melhor que esconder. */
     $corte = anoDeCorteDasPicks($pdo, (string)($t['league'] ?? ''));
+
+    /* A CLASSE QUE ESTÁ NA MESA TAMBÉM SAI (pedido do Marcos, 04/12/2026).
+       O corte compartilhado deixa a classe em disputa na lista DE PROPÓSITO:
+       na Trade Machine ela é negociável enquanto o draft roda, e é isso que
+       aquele corte descreve. Aqui a pergunta é outra — "o que o time tem" —,
+       e a escolha que está sendo feita agora não é mais um ativo: pick usada
+       não é apagada da tabela, então metade da classe já virou jogador e a
+       lista mostrava as duas metades igual, com o GM perguntando por pick que
+       não existe mais. É a mesma régua do modal de picks do teams.php. */
+    $anoEmDraft = 0;
+    try {
+        $aberto = draftAbertoDaLiga($pdo, (string)($t['league'] ?? ''));
+        $anoEmDraft = $aberto ? (int)$aberto['ano'] : 0;
+        if ($anoEmDraft > 0 && $anoEmDraft + 1 > $corte) $corte = $anoEmDraft + 1;
+    } catch (Throwable $e) {
+        error_log('[whatsapp-cmd] classe em draft: ' . $e->getMessage());
+    }
+
     if ($corte > 0) {
         $picks = array_values(array_filter($picks, fn($p) => (int)$p['season_year'] >= $corte));
         if (!$picks) {
-            return wcNomeDoTime($t) . ' não tem picks futuras — as que ele tinha já foram usadas no draft.';
+            return wcNomeDoTime($t) . ($anoEmDraft > 0
+                ? ' não tem pick nenhuma além da classe de ' . $anoEmDraft . ', que está no draft agora.'
+                : ' não tem picks futuras — as que ele tinha já foram usadas no draft.');
         }
     }
 
