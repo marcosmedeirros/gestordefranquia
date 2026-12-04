@@ -1,24 +1,39 @@
 /* ──────────────────────────────────────────────────────────────────────────
    RETROSPECTIVA DO ANO — o popup.
-   Pega api/retrospectiva.php e monta os cartões. Não escreve nada em lugar
-   nenhum: só lê, desenha, e no fim oferece um texto pronto pra copiar.
+   Pega api/retro-ano.php e monta os cartões. Não escreve em lugar nenhum: só
+   lê, desenha, e no fim gera uma imagem pronta pra mandar.
 
-   A ORDEM DOS CARTÕES É DE PROPÓSITO: a retrospectiva é DELE. Os cartões
-   pessoais vêm primeiro e são a maioria; os da liga entram depois, e sempre
-   comparados com o número dele ("você entrou com X dos Y"). Trocar essa ordem
-   transforma a coisa num relatório da liga, que é o que ela NÃO é.
+   ── TRÊS REGRAS QUE O MARCOS PEDIU, E QUE MANDAM NO ARQUIVO INTEIRO ────────
+
+   1. A RETROSPECTIVA É DELE. Cartão pessoal vem primeiro e é a maioria; o da
+      liga entra depois e sempre comparado com o número dele. Inverter isso
+      transforma a coisa num relatório da liga, que é o que ela NÃO é.
+
+   2. NADA DE TEXTINHO EXPLICATIVO EMBAIXO DO CARTÃO PESSOAL. "A sua melhor
+      temporada rendeu 14 pontos. O teto de uma temporada é 5 pela campanha,
+      10 pelo playoff e o prêmio" — isso é manual de regra, não retrospectiva.
+      O número já diz. Só sobrevive o rodapé que carrega DADO DA LIGA, porque
+      aí ele não está explicando: está comparando ("você entrou com 1.343 das
+      113.646 partidas"). É por isso que a função card() só aceita `liga` no
+      rodapé, e não um `nota` solto.
+
+   3. LISTA É TOP 6, SEM ROLAGEM. Cartão que rola não é cartão, é página. Seis
+      linhas cabem em tela de celular com o título e o rodapé.
    ────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
 
   var dados = null, atual = 0, total = 0;
   var fundo, deck, pontos, conta, btAnt, btProx;
+  var observador = null;
 
   /* Até quando a rolagem é NOSSA e o ouvinte de scroll tem que ficar quieto.
      Sem isto, apertar a seta duas vezes rápido não anda dois cartões: a
      rolagem suave ainda está no meio do caminho, o ouvinte lê uma posição
      intermediária e devolve `atual` pra trás, engolindo a segunda tecla. */
   var nossaRolagemAte = 0;
+
+  var TOPO = 6;   // o teto de toda lista (ver regra 3)
 
   /* ── formatação ──────────────────────────────────────────────────────── */
   function n(v) { return Number(v || 0).toLocaleString('pt-BR'); }
@@ -38,47 +53,64 @@
     return s + ' s';
   }
 
-  /* O relógio de um jogo na lista. Um jogo de um-por-dia não tem hora
-     nenhuma gravada, e um jogo jogado UMA vez só não tem intervalo pra medir:
-     nos dois casos escrever "0 s" seria mentira, então não escreve. */
+  /* O relógio de um jogo na lista. Um jogo de um-por-dia não tem hora gravada,
+     e um jogo jogado UMA vez só não tem intervalo pra medir: nos dois casos
+     escrever "0 s" seria mentira, então não escreve. */
   function tempoDoJogo(j) {
     if (j.diario) return 'uma por dia';
     if (!j.seg) return 'sem medida';
     return dur(j.seg);
   }
 
-  function mes(mm) {
+  function mesNome(mm) {
     var nomes = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
                  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
     return nomes[parseInt(mm, 10) - 1] || '';
   }
 
+  function pct(parte, todo) {
+    if (!todo) return '0';
+    var v = parte / todo * 100;
+    return (v >= 10 ? v.toFixed(0) : v.toFixed(1)).replace('.', ',');
+  }
+
   /* ── pedaços de cartão ───────────────────────────────────────────────── */
+
+  /* o.num aceita número puro (anima contando) ou texto já formatado.
+     o.liga é o rodapé — e, por decisão, SÓ ele (ver regra 2). */
   function card(o) {
+    /* Número puro vira contagem animada (data-alvo); texto já formatado como
+       "10 h 39 min" entra como está — contar aquilo daria "1039". */
+    var cru = (typeof o.num === 'number' && isFinite(o.num)) ? o.num : null;
+    var txt = cru !== null ? n(cru) : (o.num == null ? '' : o.num);
     var num = o.num == null ? '' :
-      '<div class="retro-num">' + o.num +
+      '<div class="retro-num an" style="--d:140ms"' +
+      (cru !== null ? ' data-alvo="' + cru + '"' : '') + '>' +
+      '<span class="n">' + txt + '</span>' +
       (o.numSub ? '<small>' + o.numSub + '</small>' : '') + '</div>';
-    return '<article class="retro-card' + (o.liga ? ' liga' : '') + '">' +
+
+    return '<article class="retro-card' + (o.daLiga ? ' liga' : '') + '">' +
       '<div class="retro-faixa" aria-hidden="true"></div>' +
       '<div class="retro-conteudo">' +
-      '<span class="retro-tag' + (o.liga ? ' cinza' : '') + '"><i>' + o.tag + '</i></span>' +
-      (o.olho ? '<p class="retro-olho">' + o.olho + '</p>' : '') +
+      '<span class="retro-tag' + (o.daLiga ? ' cinza' : '') + ' an" style="--d:0ms"><i>' +
+        (o.daLiga ? 'A liga' : 'Você') + '</i></span>' +
+      (o.olho ? '<p class="retro-olho an" style="--d:70ms">' + o.olho + '</p>' : '') +
       num +
-      (o.h1 ? '<h2 class="retro-h1">' + o.h1 + '</h2>' : '') +
-      (o.h2 ? '<h3 class="retro-h2">' + o.h2 + '</h3>' : '') +
-      (o.corpo || '') +
-      (o.nota ? '<p class="retro-nota">' + o.nota + '</p>' : '') +
+      (o.h1 ? '<h2 class="retro-h1 an" style="--d:200ms">' + o.h1 + '</h2>' : '') +
+      (o.h2 ? '<h3 class="retro-h2 an" style="--d:200ms">' + o.h2 + '</h3>' : '') +
+      (o.corpo ? '<div class="an" style="--d:260ms">' + o.corpo + '</div>' : '') +
+      (o.liga ? '<p class="retro-liga an" style="--d:330ms">' + o.liga + '</p>' : '') +
       '</div></article>';
   }
 
-  /* Lista com barra proporcional atrás do número. */
-  function rank(itens, limite) {
-    itens = itens.slice(0, limite || 7);
+  /* Lista com barra proporcional atrás do número. Sempre no teto de TOPO. */
+  function rank(itens) {
+    itens = itens.slice(0, TOPO);
     if (!itens.length) return '';
     var maior = Math.max.apply(null, itens.map(function (x) { return Number(x[2]) || 0; })) || 1;
     return '<ul class="retro-lista">' + itens.map(function (it, i) {
       var largura = ((Number(it[2]) || 0) / maior * 100).toFixed(1);
-      return '<li class="' + (i ? '' : 'top') + '">' +
+      return '<li class="' + (i ? '' : 'top') + '" style="--d:' + (i * 55) + 'ms">' +
         '<span class="fundo" style="width:' + largura + '%"></span>' +
         '<span class="pos">' + (i + 1) + '</span>' +
         '<span class="quem">' + esc(it[0]) + (it[1] ? '<em>' + esc(it[1]) + '</em>' : '') + '</span>' +
@@ -87,13 +119,15 @@
   }
 
   function grade(itens) {
-    return '<div class="retro-grade">' + itens.map(function (it) {
-      return '<div><strong>' + (typeof it[0] === 'number' ? n(it[0]) : it[0]) +
+    return '<div class="retro-grade">' + itens.map(function (it, i) {
+      return '<div style="--d:' + (i * 55) + 'ms"><strong>' +
+        (typeof it[0] === 'number' ? n(it[0]) : it[0]) +
         '</strong><span>' + esc(it[1]) + '</span></div>';
     }).join('') + '</div>';
   }
 
-  /* O gráfico da pontuação, uma linha por temporada, cortada por sprint. */
+  /* O gráfico da pontuação, uma linha por temporada, cortada por sprint.
+     A linha se desenha da esquerda pra direita quando o cartão entra. */
   function spark(sprints) {
     var chaves = Object.keys(sprints || {}).sort(function (a, b) { return a - b; });
     var serie = [], cortes = [];
@@ -103,9 +137,9 @@
     });
     if (serie.length < 2) return '';
 
-    var L = 400, A = 80, passo = L / (serie.length - 1);
+    var L = 400, A = 86, passo = L / (serie.length - 1);
     var maior = Math.max.apply(null, serie) || 1;
-    var pt = function (v, i) { return [i * passo, A - 8 - (v / maior) * (A - 20)]; };
+    var pt = function (v, i) { return [i * passo, A - 8 - (v / maior) * (A - 22)]; };
     var d = serie.map(function (v, i) {
       var p = pt(v, i);
       return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1);
@@ -119,54 +153,23 @@
     return '<div class="retro-spark">' +
       '<svg viewBox="0 0 ' + L + ' ' + A + '" preserveAspectRatio="none" role="img" ' +
       'aria-label="Pontuação temporada a temporada, pico de ' + maior + ' pontos">' +
-      '<path d="' + d + ' L' + ((serie.length - 1) * passo).toFixed(1) + ' ' + A + ' L0 ' + A +
-      ' Z" fill="rgba(252,0,37,.17)"/>' + divisores +
-      '<path d="' + d + '" fill="none" stroke="#fc0025" stroke-width="2.6" stroke-linejoin="round"/>' +
-      '<circle cx="' + pico[0].toFixed(1) + '" cy="' + pico[1].toFixed(1) + '" r="4.5" fill="#ff3d59"/>' +
-      '</svg><div class="retro-spark-eixo">' +
-      '<span>' + (chaves.length > 1 ? 'Sprint ' + chaves[0] : 'primeira temporada') + '</span>' +
+      '<path class="area" d="' + d + ' L' + ((serie.length - 1) * passo).toFixed(1) + ' ' + A +
+      ' L0 ' + A + ' Z" fill="rgba(252,0,37,.17)"/>' + divisores +
+      '<path class="linha" d="' + d + '" fill="none" stroke="#fc0025" stroke-width="2.6" ' +
+      'stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<circle class="pico" cx="' + pico[0].toFixed(1) + '" cy="' + pico[1].toFixed(1) +
+      '" r="4.5" fill="#ff3d59"/></svg>' +
+      '<div class="retro-spark-eixo"><span>' +
+      (chaves.length > 1 ? 'Sprint ' + chaves[0] : 'T1') + '</span>' +
       '<span>pico de ' + maior + ' pts</span>' +
       (chaves.length > 1 ? '<span>Sprint ' + chaves[chaves.length - 1] + '</span>' : '') +
       '</div></div>';
   }
 
-  /* ── o texto de copiar ───────────────────────────────────────────────── */
-  function textoDeCompartilhar(eu, lg) {
-    var L = [];
-    var maisJogado = eu.jogos[0];
-    var maisTempo = eu.jogos.slice().sort(function (a, b) { return b.seg - a.seg; })[0];
-
-    L.push('RETROSPECTIVA FBA ' + (lg.ano || 2026) + ' — ' + eu.gm);
-    L.push(eu.time + ' · ' + eu.liga);
-    L.push('');
-    L.push(eu.temporadas + ' temporadas jogadas · ' + n(eu.pontos) + ' pontos (melhor: ' + eu.melhor + ')');
-    L.push(eu.titulos + (eu.titulos === 1 ? ' título' : ' títulos') +
-           ' · ' + eu.vices + (eu.vices === 1 ? ' vice' : ' vices') +
-           ' · ' + eu.mvps + ' MVP' + (eu.mvps === 1 ? '' : 's'));
-    L.push(n(eu.trocas) + ' trocas fechadas, com ' + eu.diferentes + ' dos ' + eu.times_na_liga + ' times da liga');
-    if (eu.parceiros.length) {
-      L.push('Parceiro de mesa: ' + eu.parceiros[0].time + ' (' + eu.parceiros[0].n + ' trocas)');
-    }
-    L.push('Elenco: ' + eu.elenco + ' jogadores, OVR médio ' +
-           String(eu.ovr_medio).replace('.', ',') +
-           (eu.estrela ? ' · ' + eu.estrela + ' (' + eu.estrela_ovr + ')' : ''));
-    L.push(eu.picks + ' picks na mão');
-    L.push('');
-    L.push(dur(eu.seg) + ' no menu Games · ' + n(eu.jogadas) + ' partidas em ' + eu.jogos.length + ' jogos');
-    if (maisJogado) L.push('Mais jogado: ' + maisJogado.nome + ' (' + n(maisJogado.jogadas) + ' partidas)');
-    if (maisTempo && maisTempo.seg) L.push('Mais tempo: ' + maisTempo.nome + ' (' + dur(maisTempo.seg) + ')');
-    if (eu.copero_gols) L.push('Copero: ' + n(eu.copero_gols) + ' gols em ' + eu.copero_carreiras + ' carreiras');
-    L.push('');
-    L.push('A liga em ' + (lg.ano || 2026) + ': ' + n(lg.gms) + ' GMs, ' + n(lg.fechadas) +
-           ' trocas, ' + dur(lg.seg_games) + ' de Games.');
-    L.push('fbabrasil.com.br');
-    return L.join('\n');
-  }
-
   /* ── os cartões ──────────────────────────────────────────────────────── */
   function montar(eu, lg) {
-    var cards = [];
-    var primeiro = esc(String(eu.gm).split(' ')[0]);
+    var c = [];
+    var ano = lg.ano || 2026;
     var fav = eu.jogos[0];
     var favNaLiga = null;
     if (fav) {
@@ -184,283 +187,374 @@
     }
 
     /* 1 — capa */
-    cards.push(card({
-      tag: String(lg.ano || 2026),
-      olho: 'Fantasy Basketball Association',
+    c.push(card({
+      olho: 'Fantasy Basketball Association · ' + ano,
       h1: 'A sua<br>retrospectiva',
-      corpo: '<p class="retro-nota" style="font-size:16px"><b>' + esc(eu.gm) + '</b> ' +
+      corpo: '<p class="retro-capa"><b>' + esc(eu.gm) + '</b> ' +
              '<span class="retro-chip"><i>' + esc(eu.liga) + '</i></span><br>' +
-             esc(eu.time) + ' — GM desde ' + esc(eu.entrou) + '.</p>',
-      nota: 'Arraste pro lado, use as setas do teclado ou os botões embaixo. ' +
-            'No último cartão tem um resumo pronto pra copiar.'
+             esc(eu.time) + ' — GM desde ' + esc(eu.entrou) + '.</p>' +
+             '<p class="retro-dica">Arraste pro lado, use as setas ou os botões embaixo.</p>'
     }));
 
     /* 2 — quando chegou */
-    cards.push(card({
-      tag: 'Você', olho: 'Quando você chegou',
-      num: n(eu.temporadas), numSub: 'temporadas que você jogou',
-      h2: 'Você entrou em ' + mes(eu.entrou_mes) + ' e jogou ' +
-          Object.keys(eu.sprints).length +
-          (Object.keys(eu.sprints).length === 1 ? ' sprint' : ' sprints'),
-      nota: 'A FBA fechou o ano com <b>' + n(lg.gms) + ' GMs</b>, ' + n(lg.times) +
-            ' times e ' + n(lg.temporadas) + ' temporadas no sistema. Você está aqui desde ' +
-            esc(eu.entrou) + '.'
+    c.push(card({
+      olho: 'Você entrou em ' + mesNome(eu.entrou_mes),
+      num: eu.temporadas, numSub: 'temporadas que você jogou',
+      liga: 'A FBA fechou o ano com <b>' + n(lg.gms) + ' GMs</b> em ' + n(lg.times) +
+            ' times, e ' + n(lg.temporadas) + ' temporadas rodadas nas quatro ligas.'
     }));
 
     /* 3 — pontuação */
-    var graf = spark(eu.sprints);
-    cards.push(card({
-      tag: 'Você', olho: 'Sua pontuação, temporada a temporada',
-      num: n(eu.pontos), numSub: 'pontos somados no ranking',
-      corpo: graf,
-      nota: 'A sua melhor temporada rendeu <b>' + eu.melhor + ' pontos</b>. ' +
-            'O teto de uma temporada é 5 pela campanha, 10 pelo playoff e o prêmio.'
+    c.push(card({
+      olho: 'Sua pontuação, temporada a temporada',
+      num: eu.pontos, numSub: 'pontos somados no ranking',
+      corpo: spark(eu.sprints)
     }));
 
     /* 4 — títulos */
-    cards.push(card({
-      tag: 'Você', olho: eu.titulos ? 'A sua estante' : 'A sua estante, por enquanto',
-      num: n(eu.titulos), numSub: eu.titulos === 1 ? 'título' : 'títulos',
-      h2: eu.titulos
-        ? [eu.vices ? n(eu.vices) + (eu.vices === 1 ? ' final perdida' : ' finais perdidas') : '',
-           eu.mvps ? n(eu.mvps) + ' MVP' + (eu.mvps === 1 ? '' : 's') + ' saíram do seu elenco' : ''
-          ].filter(Boolean).join(' · ')
-        : (eu.vices ? n(eu.vices) + (eu.vices === 1 ? ' final perdida' : ' finais perdidas') +
-                      ' — a taça passou perto' : 'O ano foi de montar elenco, não de erguer taça.'),
-      nota: meuCampeao
-        ? 'Na ' + esc(eu.liga) + ', quem mais levantou taça em ' + (lg.ano || 2026) +
-          ' foi o <b>' + esc(meuCampeao.time) + '</b>, de ' + esc(meuCampeao.gm) +
-          ', com ' + meuCampeao.n + '.'
-        : 'A liga registrou ' + n(lg.registradas) + ' temporadas no histórico.'
+    c.push(card({
+      olho: eu.titulos ? 'A sua estante' : 'A sua estante, por enquanto',
+      num: eu.titulos, numSub: eu.titulos === 1 ? 'título' : 'títulos',
+      corpo: grade([
+        [eu.vices, eu.vices === 1 ? 'final perdida' : 'finais perdidas'],
+        [eu.conf_primeiro, 'vezes em 1º'],
+        [eu.premios, 'prêmios no elenco'],
+        [eu.melhor, 'pts na melhor temporada']
+      ]),
+      liga: meuCampeao
+        ? 'Na ' + esc(eu.liga) + ', quem mais levantou taça foi o <b>' + esc(meuCampeao.time) +
+          '</b>, de ' + esc(meuCampeao.gm) + ', com ' + meuCampeao.n + '.'
+        : n(lg.registradas) + ' temporadas entraram no histórico da liga.'
     }));
 
     /* 5 — mercado */
-    cards.push(card({
-      tag: 'Você', olho: 'O seu mercado',
-      num: n(eu.trocas), numSub: 'trocas que você fechou',
-      h2: n(eu.propostas) + (eu.propostas === 1 ? ' proposta saiu' : ' propostas saíram') + ' da sua mão',
-      nota: 'Você fechou negócio com <b>' + eu.diferentes + ' dos ' + eu.times_na_liga +
-            ' times</b> da ' + esc(eu.liga) + '. A liga inteira fechou ' + n(lg.fechadas) +
-            ' trocas no ano, de ' + n(lg.propostas) + ' propostas.'
+    c.push(card({
+      olho: 'O seu mercado',
+      num: eu.trocas, numSub: 'trocas que você fechou',
+      corpo: grade([
+        [eu.propostas, 'propostas enviadas'],
+        [eu.pecas, 'peças negociadas'],
+        [eu.diferentes, 'times diferentes'],
+        [eu.times_na_liga, 'times na liga']
+      ]),
+      liga: 'A liga fechou ' + n(lg.fechadas) + ' trocas e moveu ' + n(lg.pecas) +
+            ' peças no ano. Você respondeu por <b>' + pct(eu.trocas, lg.fechadas) + '%</b> delas.'
     }));
 
     /* 6 — parceiro de mesa */
     if (eu.parceiros.length) {
-      cards.push(card({
-        tag: 'Você', olho: 'O seu parceiro de mesa',
+      c.push(card({
+        olho: 'O seu parceiro de mesa',
         h1: esc(eu.parceiros[0].time),
-        corpo: rank(eu.parceiros.map(function (p) { return [p.time, p.gm, p.n]; }), 5),
-        nota: 'Os times com quem você mais fechou negócio. ' + esc(eu.parceiros[0].gm) +
-              ' atendeu o telefone ' + eu.parceiros[0].n + ' vezes.'
+        corpo: rank(eu.parceiros.map(function (p) { return [p.time, p.gm, p.n]; })),
+        liga: lg.mais_trocado
+          ? 'O jogador mais trocado da FBA foi <b>' + esc(lg.mais_trocado.nome) + '</b>, que mudou de camisa ' +
+            lg.mais_trocado.n + ' vezes.' : ''
       }));
     }
 
-    /* 7 — elenco */
-    cards.push(card({
-      tag: 'Você', olho: 'O seu elenco hoje',
-      num: eu.estrela_ovr ? String(eu.estrela_ovr) : n(eu.elenco),
-      numSub: eu.estrela ? esc(eu.estrela) + ' — a sua maior estrela' : 'jogadores no elenco',
+    /* 7 — O MELHOR TIME QUE VOCÊ TEVE (no lugar da estrela de hoje) */
+    if (eu.premiados.length) {
+      c.push(card({
+        olho: 'O melhor time que você teve',
+        h2: eu.artilheiro
+          ? esc(eu.artilheiro.jogador) + ' fez ' +
+            String(eu.artilheiro.pts).replace('.', ',') + ' pts por jogo na T' + eu.artilheiro.temp
+          : 'Quem ganhou prêmio vestindo a sua camisa',
+        corpo: rank(eu.premiados.map(function (p) {
+          return [p.jogador, p.premios.join(' · '), p.n];
+        })),
+        liga: 'A FBA distribuiu ' + n(lg.premios) + ' prêmios individuais no ano, em ' +
+              n(lg.registradas) + ' temporadas.'
+      }));
+    }
+
+    /* 8 — elenco de hoje */
+    c.push(card({
+      olho: 'O seu elenco hoje',
+      num: eu.elenco, numSub: 'jogadores no plantel',
       corpo: grade([
-        [eu.elenco, 'jogadores'],
         [eu.ovr_medio != null ? String(eu.ovr_medio).replace('.', ',') : '—', 'OVR médio'],
+        [eu.estrela_ovr || '—', 'maior OVR'],
         [eu.picks, 'picks na mão'],
-        [eu.mvps, 'MVPs no elenco']
+        [eu.draft_escolhas, 'escolhas no draft']
       ]),
-      nota: 'Você tem ' + eu.picks + ' picks guardadas pro futuro' +
-            (eu.estrela ? ' — e ' + esc(eu.estrela) + ' é o nome mais forte do seu vestiário.' : '.')
+      liga: n(lg.jogadores) + ' jogadores estão em elencos da FBA, e a liga fez ' +
+            n(lg.escolhas) + ' escolhas de draft em ' + n(lg.vagas_draft) + ' vagas.'
     }));
 
-    /* 8 — caixa e ficha */
-    cards.push(card({
-      tag: 'Você', olho: 'O seu caixa e a sua ficha',
-      num: n(eu.moedas_ganhas), numSub: 'moedas que você ganhou',
+    /* 9 — moedas */
+    c.push(card({
+      olho: 'As suas moedas',
+      num: eu.moedas_ganhas, numSub: 'moedas que entraram no ano',
       corpo: grade([
         [eu.moedas_gastas, 'moedas gastas'],
-        [eu.moedas_ganhas - eu.moedas_gastas, 'saldo'],
-        [eu.punicoes, 'punições'],
-        [eu.fba_points, 'FBA Points']
+        [eu.moedas_pico, 'pico na conta'],
+        [eu.fba_points, 'FBA Points'],
+        [eu.punicoes, 'punições']
       ]),
-      nota: eu.punicoes === 0
-        ? 'Ano limpo: nenhuma punição de regulamento.' +
-          (eu.avisos ? ' Você levou ' + n(eu.avisos) + ' aviso' + (eu.avisos === 1 ? '' : 's') +
-                       ' de trade não respondida, que não contam no ranking.' : '')
-        : n(eu.punicoes) + (eu.punicoes === 1 ? ' punição' : ' punições') +
-          ' de regulamento no ano, e ' + n(eu.avisos) + ' avisos.'
+      liga: 'A liga distribuiu ' + n(lg.moedas_dadas) + ' moedas e viu ' + n(lg.moedas_gastas) +
+            ' saírem. Você ficou com <b>' + pct(eu.moedas_ganhas, lg.moedas_dadas) + '%</b> do que foi dado.'
     }));
 
-    /* 9 — horas no Games */
-    cards.push(card({
-      tag: 'Você', olho: 'O seu tempo no menu Games',
-      num: dur(eu.seg), numSub: 'de jogo em ' + (lg.ano || 2026),
+    /* 10 — a mesa de trabalho: leilão, FA, queridômetro */
+    c.push(card({
+      olho: 'O resto da sua mesa',
+      num: eu.leilao + eu.querido_deu, numSub: 'lances e votos que você deu',
+      corpo: grade([
+        [eu.leilao, 'propostas no leilão'],
+        [eu.querido_deu, 'votos que você deu'],
+        [eu.querido_recebeu, 'votos que recebeu'],
+        [eu.avisos, 'avisos de trade']
+      ]),
+      liga: 'A FBA registrou ' + n(lg.leiloes) + ' propostas de leilão, ' + n(lg.fa) +
+            ' ofertas de free agency e ' + n(lg.querido) + ' votos no queridômetro.'
+    }));
+
+    /* 11 — horas no Games */
+    c.push(card({
+      olho: 'O seu tempo no menu Games',
+      num: dur(eu.seg), numSub: 'de jogo em ' + ano,
       corpo: grade([
         [eu.jogadas, 'partidas jogadas'],
         [eu.jogos.length, 'jogos diferentes'],
         [eu.jogadas ? dur(eu.seg / eu.jogadas) : '—', 'por partida'],
-        [lg.seg_games ? (eu.seg / lg.seg_games * 100).toFixed(1).replace('.', ',') + '%' : '—',
-         'do tempo da liga']
+        [pct(eu.seg, lg.seg_games) + '%', 'do tempo da liga']
       ]),
-      nota: 'A FBA inteira passou <b>' + dur(lg.seg_games) + '</b> no menu Games, em ' +
+      liga: 'A FBA passou <b>' + dur(lg.seg_games) + '</b> no menu Games, em ' +
             n(lg.jogadas_games) + ' partidas. Você entrou com ' + n(eu.jogadas) + ' delas.'
     }));
 
-    /* 10 — ranking pessoal dos jogos */
-    cards.push(card({
-      tag: 'Você', olho: 'Os seus jogos mais jogados',
+    /* 12 — ranking pessoal dos jogos */
+    c.push(card({
+      olho: 'Os seus jogos mais jogados',
       h2: 'O ranking é seu, e só seu',
-      corpo: rank(eu.jogos.map(function (j) { return [j.nome, tempoDoJogo(j), j.jogadas]; }), 8),
-      nota: 'Você abriu <b>' + eu.jogos.length + ' dos ' + lg.jogos_no_menu + ' jogos</b> do menu. ' +
-            'O número é de partidas; embaixo do nome, o tempo que você passou nele.'
+      corpo: rank(eu.jogos.map(function (j) { return [j.nome, tempoDoJogo(j), j.jogadas]; })),
+      liga: 'Você abriu <b>' + eu.jogos.length + ' dos ' + lg.jogos_no_menu +
+            ' jogos</b> do menu. ' + lg.gms_que_jogaram + ' dos ' + lg.gms + ' GMs jogaram algum.'
     }));
 
-    /* 11 — o vício do ano */
+    /* 13 — o vício do ano */
     if (fav) {
-      var fatia = favNaLiga && favNaLiga.jogadas ? (fav.jogadas / favNaLiga.jogadas * 100) : 0;
-      var fatiaTxt = fatia >= 1 ? fatia.toFixed(1).replace('.', ',') + '%' : 'menos de 1%';
-      cards.push(card({
-        tag: 'Você', olho: 'O seu vício do ano',
+      c.push(card({
+        olho: 'O seu vício do ano',
         h1: esc(fav.nome),
-        num: n(fav.jogadas), numSub: 'partidas só nesse',
+        num: fav.jogadas, numSub: 'partidas só nesse',
         corpo: grade([
           [fav.seg ? dur(fav.seg) : (fav.diario ? 'uma por dia' : '—'), 'tempo nele'],
-          [fatia ? fatiaTxt : '—', 'de tudo que a liga jogou nele'],
-          [favNaLiga ? favNaLiga.jogadas : '—', 'partidas na liga toda']
+          [favNaLiga ? favNaLiga.jogadas : '—', 'partidas na liga'],
+          [favNaLiga ? pct(fav.jogadas, favNaLiga.jogadas) + '%' : '—', 'é seu']
         ]),
-        nota: fatia
-          ? primeiro + ', você sozinho respondeu por ' + fatiaTxt +
-            ' de todas as partidas de ' + esc(fav.nome) + ' da FBA em ' + (lg.ano || 2026) + '.'
-          : 'O jogo que você mais abriu no ano.'
+        liga: favNaLiga
+          ? '<b>' + esc(fav.nome) + '</b> teve ' + n(favNaLiga.jogadas) + ' partidas na FBA, de ' +
+            favNaLiga.gms + ' GMs diferentes.' : ''
       }));
     }
 
-    /* 12 — o que comeu mais tempo (só se for outro jogo) */
+    /* 14 — o que comeu mais tempo, se for outro */
     if (maisTempo && maisTempo.seg && fav && maisTempo.nome !== fav.nome) {
-      cards.push(card({
-        tag: 'Você', olho: 'O que comeu mais do seu tempo',
+      c.push(card({
+        olho: 'O que comeu mais do seu tempo',
         h1: esc(maisTempo.nome),
-        num: dur(maisTempo.seg), numSub: 'só nesse jogo',
-        nota: 'Não foi o que você abriu mais vezes — foi <b>' + esc(maisTempo.nome) +
-              '</b>, em ' + n(maisTempo.jogadas) + ' partidas de ' +
-              dur(maisTempo.seg / maisTempo.jogadas) + ' cada. ' +
-              esc(fav.nome) + ' você abriu mais, mas é partida curta.'
+        num: dur(maisTempo.seg), numSub: 'em ' + n(maisTempo.jogadas) + ' partidas',
+        corpo: grade([
+          [dur(maisTempo.seg / maisTempo.jogadas), 'por partida'],
+          [n(fav.jogadas), 'partidas do ' + esc(fav.nome)],
+          [fav.seg ? dur(fav.seg) : '—', 'tempo no ' + esc(fav.nome)]
+        ])
       }));
     }
 
-    /* 13 — rotina diária */
-    cards.push(card({
-      tag: 'Você', olho: 'A sua rotina de todo dia',
-      num: n(somaDiarios), numSub: 'partidas dos jogos diários',
-      corpo: diarios.length
-        ? rank(diarios.map(function (j) { return [j.nome, 'uma por dia', j.jogadas]; }), 6)
-        : '<p class="retro-nota">Você quase não entrou nos jogos de todo dia em ' +
-          (lg.ano || 2026) + '.</p>',
-      nota: somaDiarios >= 200
-        ? 'Termo, Bomba, Quem sou eu, Quiz: você <b>não perdeu quase nenhum dia</b>. ' +
-          'Esse é o tipo de número que ninguém alcança de última hora.'
-        : 'Termo, Bomba, Quem sou eu, Memória e Quiz do dia abrem um desafio novo por dia. ' +
-          'Dá pra pegar a sequência em ' + ((lg.ano || 2026) + 1) + '.'
-    }));
-
-    /* 14 — fora da quadra */
-    cards.push(card({
-      tag: 'Você', olho: eu.copero_gols ? 'A sua carreira no Copero' : 'Fora da quadra',
-      num: eu.copero_gols ? n(eu.copero_gols) : n(eu.series + eu.votos_copa),
-      numSub: eu.copero_gols ? 'gols nas suas carreiras' : 'coisas suas no Clube e na Copa',
-      corpo: grade([
-        [eu.copero_titulos, 'títulos no Copero'],
-        [eu.copero_carreiras, 'carreiras criadas'],
-        [eu.series, 'séries no Clube'],
-        [eu.votos_copa, 'votos na Copa']
-      ]),
-      nota: eu.materias
-        ? 'E você assinou <b>' + eu.materias + ' matéria' + (eu.materias === 1 ? '' : 's') +
-          '</b> no The Pathetic, com ' + n(eu.materias_views) + ' leituras.'
-        : 'A liga marcou ' + n(lg.copero_gols) + ' gols no Copero e deu ' +
-          n(lg.votos_copa) + ' votos na Copa.'
-    }));
+    /* 15 — rotina diária */
+    if (diarios.length) {
+      c.push(card({
+        olho: 'A sua rotina de todo dia',
+        num: somaDiarios, numSub: 'partidas dos jogos diários',
+        corpo: rank(diarios.map(function (j) { return [j.nome, 'uma por dia', j.jogadas]; }))
+      }));
+    }
 
     /* ── a liga, como régua ──────────────────────────────────────────── */
 
-    /* 15 — o mercado da liga */
-    cards.push(card({
-      tag: 'A liga', liga: 1, olho: 'O mercado da FBA em ' + (lg.ano || 2026),
-      num: n(lg.fechadas), numSub: 'trocas fechadas na liga',
+    /* 16 — a FBA em números */
+    c.push(card({
+      daLiga: 1, olho: 'A FBA em ' + ano,
+      num: lg.temporadas, numSub: 'temporadas rodadas no ano',
       corpo: grade([
-        [lg.propostas, 'propostas'],
-        [lg.gms, 'GMs'],
-        [lg.times, 'times'],
-        [lg.sprints, 'sprints']
+        [lg.gms, 'GMs'], [lg.times, 'times'], [lg.sprints, 'sprints'],
+        [lg.jogadores, 'jogadores'], [lg.premios, 'prêmios'], [lg.drafts, 'drafts']
       ]),
-      nota: 'Você respondeu por <b>' + n(eu.trocas) + '</b> dessas trocas — ' +
-            (lg.fechadas ? (eu.trocas / lg.fechadas * 100).toFixed(1).replace('.', ',') : '0') +
-            '% do mercado da liga inteira.'
+      liga: n(lg.linhas_stats) + ' linhas de estatística de jogador foram gravadas no ano, e ' +
+            n(lg.registradas) + ' temporadas entraram no histórico.'
     }));
 
-    /* 16 — o menu Games da liga */
-    cards.push(card({
-      tag: 'A liga', liga: 1, olho: 'O menu Games em ' + (lg.ano || 2026),
+    /* 17 — quem mexeu o mercado */
+    if (lg.mercadores.length) {
+      c.push(card({
+        daLiga: 1, olho: 'Quem mais mexeu o mercado',
+        h2: n(lg.fechadas) + ' trocas, ' + n(lg.pecas) + ' peças',
+        corpo: rank(lg.mercadores.map(function (m) { return [m.time, m.gm, Number(m.n)]; })),
+        liga: 'Você fechou <b>' + n(eu.trocas) + '</b> — ' +
+              pct(eu.trocas, lg.fechadas) + '% do mercado da FBA.'
+      }));
+    }
+
+    /* 18 — menu Games da liga */
+    c.push(card({
+      daLiga: 1, olho: 'O menu Games da FBA',
       num: dur(lg.seg_games), numSub: 'de jogo somadas por todo mundo',
-      corpo: grade([
-        [lg.jogadas_games, 'partidas'],
-        [lg.jogos_no_menu, 'jogos no menu'],
-        [lg.gms_que_jogaram, 'GMs que jogaram'],
-        [lg.copero_jogos, 'partidas simuladas no Copero']
-      ]),
-      nota: 'São ' + dur(lg.seg_games / Math.max(lg.gms_que_jogaram, 1)) +
-            ' por GM, em média. ' + lg.gms_que_jogaram + ' dos ' + lg.gms +
-            ' cadastrados abriram algum jogo no ano.'
+      corpo: rank(lg.jogos.map(function (j) { return [j.nome, tempoDoJogo(j), j.jogadas]; })),
+      liga: n(lg.jogadas_games) + ' partidas em ' + lg.jogos_no_menu + ' jogos, de ' +
+            lg.gms_que_jogaram + ' GMs. Dá ' + dur(lg.seg_games / Math.max(lg.gms_que_jogaram, 1)) +
+            ' por cabeça.'
     }));
 
-    /* 17 — ranking de jogos da liga */
-    cards.push(card({
-      tag: 'A liga', liga: 1, olho: 'Os jogos mais jogados da FBA',
-      h2: 'O que o grupo abriu em ' + (lg.ano || 2026),
-      corpo: rank(lg.jogos.map(function (j) { return [j.nome, tempoDoJogo(j), j.jogadas]; }), 8),
-      nota: 'Partidas no número; o tempo vem embaixo do nome. Os dois rankings não são o ' +
-            'mesmo: o jogo que todo mundo abre não é o que come mais hora.'
-    }));
-
-    /* 18 — campeões */
+    /* 19 — campeões */
     if (lg.campeoes.length) {
-      cards.push(card({
-        tag: 'A liga', liga: 1, olho: 'Os campeões de ' + (lg.ano || 2026),
+      c.push(card({
+        daLiga: 1, olho: 'Os campeões de ' + ano,
         h2: 'Quem mais levantou taça em cada liga',
-        corpo: '<ul class="retro-lista">' + lg.campeoes.map(function (c) {
-          return '<li class="' + (c.liga === eu.liga ? 'top' : '') + '">' +
-            '<span class="retro-chip' + (c.liga === eu.liga ? '' : ' vazio') + '"><i>' +
-            esc(c.liga) + '</i></span>' +
-            '<span class="quem">' + esc(c.time) + '<em>' + esc(c.gm) + '</em></span>' +
-            '<span class="val">' + c.n + '</span></li>';
-        }).join('') + '</ul>',
-        nota: n(lg.registradas) + ' temporadas registradas, ' + n(lg.premios) +
-              ' prêmios individuais e ' + lg.drafts + ' drafts concluídos no ano.'
+        corpo: '<ul class="retro-lista">' + lg.campeoes.map(function (cm, i) {
+          return '<li class="' + (cm.liga === eu.liga ? 'top' : '') + '" style="--d:' + (i * 55) + 'ms">' +
+            '<span class="retro-chip' + (cm.liga === eu.liga ? '' : ' vazio') + '"><i>' +
+            esc(cm.liga) + '</i></span>' +
+            '<span class="quem">' + esc(cm.time) + '<em>' + esc(cm.gm) + '</em></span>' +
+            '<span class="val">' + cm.n + '</span></li>';
+        }).join('') + '</ul>'
       }));
     }
 
-    /* 19 — o grupo do WhatsApp */
+    /* 20 — o grupo do WhatsApp */
     if (lg.msgs) {
-      cards.push(card({
-        tag: 'A liga', liga: 1, olho: 'O grupo do WhatsApp',
-        num: n(lg.msgs), numSub: 'mensagens que o bot mandou',
-        corpo: rank(lg.top_comandos.map(function (c) { return ['/' + c.comando, '', Number(c.n)]; }), 6),
-        nota: n(Math.round(lg.msgs / Math.max(lg.dias_bot, 1))) + ' mensagens por dia, ' +
-              lg.dias_bot + ' dias seguidos, ' + n(lg.comandos) + ' comandos atendidos. ' +
-              'O bot não guarda quem pediu cada um, então esse ranking é da liga, não seu.'
+      c.push(card({
+        daLiga: 1, olho: 'O grupo do WhatsApp',
+        num: lg.msgs, numSub: 'mensagens que o bot mandou',
+        corpo: rank(lg.top_comandos.map(function (cm) { return ['/' + cm.comando, '', Number(cm.n)]; })),
+        liga: n(Math.round(lg.msgs / Math.max(lg.dias_bot, 1))) + ' mensagens por dia, ' +
+              lg.dias_bot + ' dias seguidos, ' + n(lg.comandos) + ' comandos atendidos.'
       }));
     }
 
-    /* 20 — o fecho, com o texto de copiar */
-    cards.push(card({
-      tag: 'Você', olho: 'O seu ano em uma linha',
-      h1: n(eu.trocas) + ' trocas.<br>' + n(eu.titulos) +
-          (eu.titulos === 1 ? ' título.' : ' títulos.') + '<br>' + dur(eu.seg) + ' de jogo.',
-      corpo: '<div class="retro-share" id="retroShare"></div>' +
-             '<button type="button" class="retro-copiar" id="retroCopiar">' +
-             '<i class="bi bi-clipboard"></i> Copiar pra mandar</button>',
-      nota: 'O texto acima é o resumo do seu ano. O botão copia ele inteiro, pronto pra colar ' +
-            'no grupo.'
+    /* 21 — o fecho: a imagem de compartilhar */
+    c.push(card({
+      olho: 'O seu ano em uma imagem',
+      h1: n(eu.trocas) + ' trocas.<br>' + n(eu.pontos) + ' pontos.<br>' + dur(eu.seg) + ' de jogo.',
+      corpo: '<div class="retro-img"><canvas id="retroCanvas" width="1080" height="1350"></canvas></div>' +
+             '<div class="retro-acoes">' +
+             '<button type="button" class="retro-bt" id="retroBaixar">' +
+             '<i class="bi bi-download"></i> Baixar</button>' +
+             '<button type="button" class="retro-bt fantasma" id="retroCopiarImg">' +
+             '<i class="bi bi-clipboard"></i> Copiar imagem</button></div>'
     }));
 
-    return cards.join('');
+    return c.join('');
+  }
+
+  /* ──────────────────────────────────────────────────────────────────────
+     A IMAGEM DE COMPARTILHAR
+     1080x1350 (o formato de story), desenhada no canvas com a identidade da
+     logo: vermelho, preto, e o losango enviesado. Vai como PNG.
+     ────────────────────────────────────────────────────────────────────── */
+  function desenharImagem(cv, eu, lg) {
+    var x = cv.getContext('2d');
+    var L = cv.width, A = cv.height, M = 84;          // M = margem
+    var VERM = '#fc0025', CLARO = '#ff3d59', BRANCO = '#fff', CINZA = '#8b8b93';
+    var F = function (p, t) { return (t || 800) + ' ' + p + 'px Montserrat, system-ui, sans-serif'; };
+
+    x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, L, A);
+
+    /* O losango da logo, cortando o fundo. */
+    x.save();
+    x.translate(L * 0.66, 0);
+    x.transform(1, 0, Math.tan(-12 * Math.PI / 180), 1, 0, 0);
+    var g = x.createLinearGradient(0, 0, 0, A);
+    g.addColorStop(0, 'rgba(252,0,37,.26)'); g.addColorStop(1, 'rgba(252,0,37,.04)');
+    x.fillStyle = g; x.fillRect(0, -40, 460, A + 80);
+    x.fillStyle = 'rgba(252,0,37,.55)'; x.fillRect(0, -40, 7, A + 80);
+    x.restore();
+
+    /* Cabeçalho: o losango pequeno + o nome. */
+    x.save();
+    x.transform(1, 0, Math.tan(-12 * Math.PI / 180), 1, M, 0);
+    x.fillStyle = VERM; x.fillRect(0, 74, 30, 46);
+    x.restore();
+    x.fillStyle = BRANCO; x.font = F(27, 800);
+    x.fillText('RETROSPECTIVA', M + 50, 108);
+    x.fillStyle = CINZA;
+    x.fillText('FBA ' + (lg.ano || 2026), M + 50 + x.measureText('RETROSPECTIVA').width + 14, 108);
+
+    /* Nome e time. */
+    x.fillStyle = BRANCO; x.font = F(76, 900);
+    var nome = String(eu.gm);
+    if (x.measureText(nome).width > L - M * 2) { x.font = F(58, 900); }
+    x.fillText(nome, M, 268);
+
+    x.fillStyle = CLARO; x.font = F(31, 700);
+    x.fillText(String(eu.time), M, 322);
+    x.fillStyle = CINZA; x.font = F(25, 600);
+    x.fillText(eu.liga + ' · GM desde ' + eu.entrou, M, 366);
+
+    /* A grade dos seis números. */
+    var itens = [
+      [String(eu.temporadas), 'TEMPORADAS'],
+      [n(eu.pontos), 'PONTOS'],
+      [n(eu.trocas), 'TROCAS'],
+      [String(eu.titulos), eu.titulos === 1 ? 'TÍTULO' : 'TÍTULOS'],
+      [String(eu.picks), 'PICKS'],
+      [dur(eu.seg).replace(' min', 'min').replace(' h ', 'h '), 'DE JOGO']
+    ];
+    var cw = (L - M * 2) / 3, y0 = 452, ch = 174;
+    itens.forEach(function (it, i) {
+      var cx = M + (i % 3) * cw, cy = y0 + Math.floor(i / 3) * ch;
+      x.fillStyle = '#141414'; x.fillRect(cx, cy, cw - 10, ch - 14);
+      x.fillStyle = CLARO; x.font = F(50, 900);
+      var v = it[0];
+      if (x.measureText(v).width > cw - 34) x.font = F(34, 900);
+      x.fillText(v, cx + 18, cy + 78);
+      x.fillStyle = CINZA; x.font = F(19, 700);
+      x.fillText(it[1], cx + 18, cy + 116);
+    });
+
+    /* O melhor time que ele teve. */
+    var yl = y0 + ch * 2 + 38;
+    x.fillStyle = CINZA; x.font = F(21, 700);
+    x.fillText('O MELHOR TIME QUE VOCÊ TEVE', M, yl);
+    yl += 20;
+    (eu.premiados || []).slice(0, 4).forEach(function (p, i) {
+      var ly = yl + i * 72;
+      x.fillStyle = i ? '#141414' : '#1a1a1a';
+      x.fillRect(M, ly, L - M * 2, 62);
+      x.fillStyle = i ? '#2a2a2a' : VERM;
+      x.fillRect(M, ly, 5, 62);
+      x.fillStyle = BRANCO; x.font = F(28, 700);
+      x.fillText(p.jogador, M + 26, ly + 29);
+      x.fillStyle = CINZA; x.font = F(18, 500);
+      x.fillText(p.premios.join(' · ').slice(0, 54), M + 26, ly + 52);
+      x.fillStyle = i ? BRANCO : CLARO; x.font = F(32, 900);
+      var q = p.n + 'x';
+      x.fillText(q, L - M - x.measureText(q).width - 18, ly + 40);
+    });
+
+    /* O que ele fez no menu Games. */
+    var yg = yl + Math.min((eu.premiados || []).length, 4) * 72 + 40;
+    var fav = eu.jogos[0];
+    x.fillStyle = CINZA; x.font = F(21, 700);
+    x.fillText('NO MENU GAMES', M, yg);
+    x.fillStyle = BRANCO; x.font = F(34, 800);
+    x.fillText(dur(eu.seg) + ' · ' + n(eu.jogadas) + ' partidas em ' + eu.jogos.length + ' jogos',
+               M, yg + 46);
+    if (fav) {
+      x.fillStyle = CLARO; x.font = F(27, 700);
+      x.fillText('Mais jogado: ' + fav.nome + ' (' + n(fav.jogadas) + ')', M, yg + 88);
+    }
+
+    /* Rodapé. */
+    x.fillStyle = VERM; x.fillRect(0, A - 78, L, 78);
+    x.fillStyle = BRANCO; x.font = F(26, 800);
+    x.fillText('fbabrasil.com.br', M, A - 30);
+    x.font = F(22, 600);
+    var dir = n(lg.gms) + ' GMs · ' + n(lg.fechadas) + ' trocas · ' + dur(lg.seg_games);
+    x.fillText(dir, L - M - x.measureText(dir).width, A - 30);
   }
 
   /* ── navegação ───────────────────────────────────────────────────────── */
@@ -492,6 +586,97 @@
     document.body.classList.remove('retro-travado');
   }
 
+  /* ── animação ────────────────────────────────────────────────────────── */
+
+  /* Cada cartão só ganha vida quando chega na tela: a classe `vivo` solta as
+     animações do CSS, e os números grandes contam até o valor. Fazer isso na
+     montagem gastaria a animação de 21 cartões de uma vez, e a pessoa só veria
+     a do primeiro. */
+  function animar() {
+    var parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (observador) observador.disconnect();
+
+    if (parado) {
+      Array.prototype.forEach.call(deck.children, function (el) { el.classList.add('vivo'); });
+      return;
+    }
+
+    observador = new IntersectionObserver(function (ents) {
+      ents.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var cartao = e.target;
+        if (cartao.classList.contains('vivo')) return;
+        cartao.classList.add('vivo');
+        var alvo = cartao.querySelector('.retro-num[data-alvo]');
+        if (alvo) contar(alvo);
+      });
+    }, { root: deck, threshold: 0.55 });
+
+    Array.prototype.forEach.call(deck.children, function (el) { observador.observe(el); });
+  }
+
+  function contar(el) {
+    var fim = Number(el.dataset.alvo), span = el.querySelector('.n');
+    if (!span || !isFinite(fim) || fim < 10) return;
+    var t0 = performance.now(), ms = 900;
+    (function passo(t) {
+      var k = Math.min((t - t0) / ms, 1);
+      span.textContent = n(Math.round(fim * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) requestAnimationFrame(passo);
+    })(performance.now());
+  }
+
+  /* ── a imagem: desenhar, baixar, copiar ──────────────────────────────── */
+  function ligarImagem(eu, lg) {
+    var cv = document.getElementById('retroCanvas');
+    if (!cv) return;
+
+    var desenha = function () {
+      try { desenharImagem(cv, eu, lg); }
+      catch (e) { if (window.console) console.error('[retrospectiva] imagem:', e); }
+    };
+    // As fontes do site chegam depois do HTML; desenhar antes delas sai com a
+    // fonte do sistema e o texto encolhe na hora que a boa carrega.
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(desenha);
+    else desenha();
+    desenha();
+
+    var nomeArq = 'retrospectiva-fba-' + (lg.ano || 2026) + '-' +
+      String(eu.gm).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.png';
+
+    var baixar = document.getElementById('retroBaixar');
+    if (baixar) baixar.addEventListener('click', function () {
+      var a = document.createElement('a');
+      a.download = nomeArq;
+      a.href = cv.toDataURL('image/png');
+      a.click();
+      feito(baixar, '<i class="bi bi-check-lg"></i> Baixado', '<i class="bi bi-download"></i> Baixar');
+    });
+
+    var copiar = document.getElementById('retroCopiarImg');
+    if (copiar) copiar.addEventListener('click', function () {
+      var volta = '<i class="bi bi-clipboard"></i> Copiar imagem';
+      if (!cv.toBlob || !navigator.clipboard || !window.ClipboardItem) {
+        feito(copiar, '<i class="bi bi-download"></i> Use o Baixar', volta);
+        return;
+      }
+      cv.toBlob(function (b) {
+        if (!b) { feito(copiar, '<i class="bi bi-x-lg"></i> Não deu', volta); return; }
+        navigator.clipboard.write([new window.ClipboardItem({ 'image/png': b })]).then(
+          function () { feito(copiar, '<i class="bi bi-check-lg"></i> Copiada', volta); },
+          function () { feito(copiar, '<i class="bi bi-download"></i> Use o Baixar', volta); }
+        );
+      }, 'image/png');
+    });
+  }
+
+  function feito(bt, agora, depois) {
+    bt.classList.add('feito');
+    bt.innerHTML = agora;
+    setTimeout(function () { bt.classList.remove('feito'); bt.innerHTML = depois; }, 2400);
+  }
+
   /* ── montagem ────────────────────────────────────────────────────────── */
   function desenhar() {
     deck.innerHTML = montar(dados.eu, dados.liga);
@@ -504,49 +689,12 @@
     deck.scrollLeft = 0;
     atual = 0;
     marcar();
-
-    // O texto de compartilhar entra como texto, não como HTML: ele leva nome de
-    // GM e de time, que são digitados por gente.
-    var alvo = document.getElementById('retroShare');
-    var txt = textoDeCompartilhar(dados.eu, dados.liga);
-    if (alvo) alvo.textContent = txt;
-
-    var bt = document.getElementById('retroCopiar');
-    if (bt) {
-      bt.addEventListener('click', function () {
-        var pronto = function () {
-          bt.classList.add('feito');
-          bt.innerHTML = '<i class="bi bi-check-lg"></i> Copiado';
-          setTimeout(function () {
-            bt.classList.remove('feito');
-            bt.innerHTML = '<i class="bi bi-clipboard"></i> Copiar pra mandar';
-          }, 2200);
-        };
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(pronto, selecionar);
-        } else {
-          selecionar();
-        }
-      });
-    }
-
-    // Plano B de quem não tem clipboard (http, navegador antigo): seleciona o
-    // texto pra pessoa copiar na mão, em vez de só falhar calada.
-    function selecionar() {
-      var el = document.getElementById('retroShare');
-      if (!el) return;
-      var r = document.createRange();
-      r.selectNodeContents(el);
-      var s = window.getSelection();
-      s.removeAllRanges();
-      s.addRange(r);
-      bt.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Selecionado — use Ctrl+C';
-    }
+    animar();
+    ligarImagem(dados.eu, dados.liga);
   }
 
   function erro(msg) {
-    deck.innerHTML = '<div class="retro-erro"><i class="bi bi-emoji-frown"></i>' +
-      esc(msg) + '</div>';
+    deck.innerHTML = '<div class="retro-erro"><i class="bi bi-emoji-frown"></i>' + esc(msg) + '</div>';
     total = 1; atual = 0;
     pontos.innerHTML = '';
     conta.textContent = '';
@@ -559,8 +707,8 @@
 
     if (dados) { desenhar(); return; }
 
-    deck.innerHTML = '<div class="retro-erro">' +
-      '<i class="bi bi-hourglass-split"></i>Montando a sua retrospectiva…</div>';
+    deck.innerHTML = '<div class="retro-erro"><i class="bi bi-hourglass-split"></i>' +
+      'Montando a sua retrospectiva…</div>';
     if (bt) bt.disabled = true;
 
     fetch('/api/retro-ano.php', { credentials: 'same-origin' })
@@ -590,8 +738,8 @@
     var abridor = document.getElementById('retroAbrir');
     if (abridor) abridor.addEventListener('click', function () { abrir(abridor); });
 
-    var x = document.getElementById('retroFechar');
-    if (x) x.addEventListener('click', fechar);
+    var fx = document.getElementById('retroFechar');
+    if (fx) fx.addEventListener('click', fechar);
 
     btAnt.addEventListener('click', function () { ir(atual - 1); });
     btProx.addEventListener('click', function () { ir(atual + 1); });

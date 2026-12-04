@@ -198,6 +198,67 @@ function retroParceiros(PDO $pdo, int $tid, int $limite = 5): array
     return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 
+/** O nome de cada prêmio, pra tela não mostrar "all_def_1". */
+const RETRO_PREMIOS = [
+    'mvp'         => 'MVP',
+    'finals_mvp'  => 'MVP das Finais',
+    'dpoy'        => 'Melhor Defensor',
+    'roy'         => 'Calouro do Ano',
+    'mip'         => 'Mais Evoluído',
+    '6th_man'     => 'Sexto Homem',
+    'all_nba_1'   => 'All-NBA 1º Time',
+    'all_nba_2'   => 'All-NBA 2º Time',
+    'all_nba_3'   => 'All-NBA 3º Time',
+    'all_def_1'   => 'All-Defensive 1º Time',
+    'all_def_2'   => 'All-Defensive 2º Time',
+];
+
+/**
+ * O MELHOR TIME QUE ELE TEVE — os jogadores que ganharam prêmio vestindo a
+ * camisa dele, do que mais ganhou pro que menos.
+ *
+ * Isto existe no lugar de "a sua maior estrela", que era o maior OVR do elenco
+ * de HOJE: um número que fala do mercado desta semana, não do ano. Quem passou
+ * pelo time e ganhou prêmio é o que sobra de uma temporada inteira, e é isso
+ * que uma retrospectiva tem que contar.
+ */
+function retroPremiados(PDO $pdo, int $tid, int $limite = 6): array
+{
+    $st = $pdo->prepare("SELECT sa.player_name AS jogador, sa.award_type AS premio
+                           FROM season_awards sa
+                          WHERE sa.team_id = ? AND sa.player_name IS NOT NULL AND sa.player_name <> ''
+                       ORDER BY sa.id");
+    $st->execute([$tid]);
+
+    $porJogador = [];
+    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+        $nome = $r['jogador'];
+        if (!isset($porJogador[$nome])) $porJogador[$nome] = ['jogador' => $nome, 'n' => 0, 'premios' => []];
+        $porJogador[$nome]['n']++;
+        $rot = RETRO_PREMIOS[$r['premio']] ?? $r['premio'];
+        if (!in_array($rot, $porJogador[$nome]['premios'], true)) {
+            $porJogador[$nome]['premios'][] = $rot;
+        }
+    }
+    $lista = array_values($porJogador);
+    usort($lista, fn($a, $b) => $b['n'] <=> $a['n'] ?: strcmp($a['jogador'], $b['jogador']));
+    return array_slice($lista, 0, $limite);
+}
+
+/** O maior pontuador por jogo que já vestiu a camisa do time. */
+function retroArtilheiro(PDO $pdo, int $tid): ?array
+{
+    $st = $pdo->prepare("SELECT p.name AS jogador, pss.pts_pg AS pts, pss.season_number AS temp
+                           FROM player_season_stats pss
+                           JOIN players p ON p.id = pss.player_id
+                          WHERE pss.team_id = ? AND pss.pts_pg IS NOT NULL
+                       ORDER BY pss.pts_pg DESC LIMIT 1");
+    $st->execute([$tid]);
+    $r = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$r) return null;
+    return ['jogador' => $r['jogador'], 'pts' => (float)$r['pts'], 'temp' => (int)$r['temp']];
+}
+
 /** Pontuação temporada a temporada, separada por sprint. */
 function retroPontosPorSprint(PDO $pdo, int $tid): array
 {
@@ -256,6 +317,24 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
                WHERE l.team_id = t.id AND l.amount > 0) AS moedas_ganhas,
              (SELECT COALESCE(ABS(SUM(l.amount)),0) FROM team_coins_log l
                WHERE l.team_id = t.id AND l.amount < 0) AS moedas_gastas,
+             /* O pico vem de balance_after, o saldo que o proprio log gravou na
+                hora. Nao da pra fazer ganhas-gastas e chamar de saldo: o log
+                esta fora de sincronia com teams.moedas (ha gasto que nao foi
+                registrado), e aquela conta dava numero negativo que nunca
+                existiu na conta de ninguem. */
+             (SELECT COALESCE(MAX(l.balance_after),0) FROM team_coins_log l
+               WHERE l.team_id = t.id) AS moedas_pico,
+             (SELECT COALESCE(t.moedas,0)) AS moedas_agora,
+             (SELECT COUNT(*) FROM trade_items ti JOIN trades tr ON tr.id = ti.trade_id
+               WHERE tr.status='accepted' AND (tr.from_team_id = t.id OR tr.to_team_id = t.id)) AS pecas,
+             (SELECT COUNT(*) FROM draft_order dor
+               WHERE dor.team_id = t.id AND dor.picked_player_id IS NOT NULL) AS draft_escolhas,
+             (SELECT COUNT(*) FROM leilao_propostas lp WHERE lp.team_id = t.id) AS leilao,
+             (SELECT COUNT(*) FROM querido_votos qv WHERE qv.voter_team_id = t.id) AS querido_deu,
+             (SELECT COUNT(*) FROM querido_votos qv WHERE qv.voted_team_id = t.id) AS querido_recebeu,
+             (SELECT COALESCE(SUM(ss.position = 1),0) FROM season_standings ss
+               WHERE ss.team_id = t.id) AS conf_primeiro,
+             (SELECT COUNT(*) FROM season_awards sa WHERE sa.team_id = t.id) AS premios,
              (SELECT COUNT(*) FROM pathetic_noticias nn WHERE nn.autor_id = u.id AND nn.publicada = 1) AS materias,
              (SELECT COALESCE(SUM(nn.views),0) FROM pathetic_noticias nn
                WHERE nn.autor_id = u.id AND nn.publicada = 1) AS materias_views,
@@ -274,7 +353,9 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
 
     $tid = (int)$g['tid'];
     foreach (['trocas','propostas','titulos','vices','mvps','pontos','melhor','punicoes','avisos',
-              'elenco','estrela_ovr','picks','moedas_ganhas','moedas_gastas','materias',
+              'elenco','estrela_ovr','picks','moedas_ganhas','moedas_gastas','moedas_pico',
+              'moedas_agora','pecas','draft_escolhas','leilao','querido_deu','querido_recebeu',
+              'conf_primeiro','premios','materias',
               'materias_views','series','votos_copa','fba_points','copero_carreiras',
               'copero_gols','copero_titulos','times_na_liga'] as $k) {
         $g[$k] = (int)$g[$k];
@@ -285,6 +366,8 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
         fn($p) => ['time' => $p['time'], 'gm' => $p['gm'], 'n' => (int)$p['n']],
         retroParceiros($pdo, $tid)
     );
+    $g['premiados'] = retroPremiados($pdo, $tid);
+    $g['artilheiro'] = retroArtilheiro($pdo, $tid);
 
     // Com quantos times diferentes ele fechou troca (o 1x1 é o que tem as duas
     // pontas identificadas; a multi não diz quem negociou com quem).
@@ -348,6 +431,45 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
     $d['copero_jogos'] = $um("SELECT COALESCE(SUM(jogos),0) FROM copero_carreiras");
     $d['copero_gols']  = $um("SELECT COALESCE(SUM(gols),0) FROM copero_carreiras");
     $d['votos_copa']   = $um("SELECT COUNT(*) FROM copa_votos");
+
+    // O resto da FBA que não é troca nem jogo: o que a liga moveu no ano.
+    $d['pecas']        = $um("SELECT COUNT(*) FROM trade_items ti JOIN trades tr ON tr.id=ti.trade_id
+                               WHERE tr.status='accepted'")
+                       + $um("SELECT COUNT(*) FROM multi_trade_items mti JOIN multi_trades mt
+                                ON mt.id=mti.trade_id WHERE mt.status='accepted'");
+    $d['vagas_draft']  = $um("SELECT COUNT(*) FROM draft_order");
+    $d['escolhas']     = $um("SELECT COUNT(*) FROM draft_order WHERE picked_player_id IS NOT NULL");
+    $d['leiloes']      = $um("SELECT COUNT(*) FROM leilao_propostas");
+    $d['fa']           = $um("SELECT COUNT(*) FROM fa_request_offers");
+    $d['querido']      = $um("SELECT COUNT(*) FROM querido_votos");
+    $d['jogadores']    = $um("SELECT COUNT(*) FROM players");
+    $d['linhas_stats'] = $um("SELECT COUNT(*) FROM player_season_log");
+    $d['moedas_dadas'] = $um("SELECT COALESCE(SUM(amount),0) FROM team_coins_log WHERE amount>0");
+    $d['moedas_gastas']= $um("SELECT COALESCE(ABS(SUM(amount)),0) FROM team_coins_log WHERE amount<0");
+
+    // O jogador mais trocado do ano — o que mais mudou de camisa.
+    try {
+        $r = $pdo->query("SELECT p.name AS nome, COUNT(*) AS n
+                            FROM trade_items ti
+                            JOIN trades tr ON tr.id = ti.trade_id
+                            JOIN players p ON p.id = ti.player_id
+                           WHERE tr.status='accepted' AND ti.player_id IS NOT NULL
+                        GROUP BY p.id, p.name ORDER BY n DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $d['mais_trocado'] = $r ? ['nome' => $r['nome'], 'n' => (int)$r['n']] : null;
+    } catch (Throwable $e) { $d['mais_trocado'] = null; }
+
+    // O GM que mais mexeu no mercado.
+    try {
+        $d['mercadores'] = $pdo->query("
+            WITH par AS (
+              SELECT from_team_id AS tid FROM trades WHERE status='accepted'
+              UNION ALL SELECT to_team_id FROM trades WHERE status='accepted'
+            )
+            SELECT CONCAT(t.city,' ',t.name) AS time, COALESCE(u.name,'sem GM') AS gm, COUNT(*) AS n
+              FROM par JOIN teams t ON t.id = par.tid
+              LEFT JOIN users u ON u.id = t.user_id
+          GROUP BY t.id, time, gm ORDER BY n DESC LIMIT 6")->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $e) { $d['mercadores'] = []; }
 
     try {
         $d['top_comandos'] = $pdo->query("SELECT comando, COUNT(*) AS n FROM whatsapp_fila

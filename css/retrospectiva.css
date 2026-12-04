@@ -3,11 +3,18 @@
    Tudo com prefixo .retro- pra não encostar no styles.css.
 
    A identidade é a da logo da FBA: vermelho #fc0025, preto, branco, e o corte
-   enviesado do losango. Esse viés (--retro-vies) é o motivo da coisa toda —
-   a faixa de trás do card, as etiquetas e os chips usam o mesmo ângulo.
+   enviesado do losango. Esse viés (--retro-vies) é o motivo da coisa toda — a
+   faixa de trás do card, as etiquetas e os chips usam o mesmo ângulo.
 
    O popup é escuro sempre, nos dois temas do site: a retrospectiva é um lugar
    fechado, e trocar de cor no meio quebraria o efeito.
+
+   ── SEM ROLAGEM DENTRO DO CARTÃO ──────────────────────────────────────────
+   Cartão que rola não é cartão, é página — e a barra de rolagem do site é
+   roxa, que briga com o vermelho. Por isso: lista no teto de 6 itens (isso é
+   no JS), espaçamento curto aqui, e a barra escondida. O overflow continua
+   `auto` como rede de segurança pra janela muito baixa: é melhor poder rolar
+   um cartão apertado do que cortar o texto.
    ────────────────────────────────────────────────────────────────────────── */
 
 :root {
@@ -82,15 +89,15 @@
   color: var(--retro-texto);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
-.retro-fundo.aberto { display: flex; }
+.retro-fundo.aberto { display: flex; animation: retro-entra .3s ease both; }
 body.retro-travado { overflow: hidden; }
+@keyframes retro-entra { from { opacity: 0; } to { opacity: 1; } }
 
 .retro-topo {
-  display: flex; align-items: center; gap: 11px;
+  display: flex; align-items: center; gap: 11px; flex: none;
   padding: 10px max(14px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--retro-borda);
   background: var(--retro-preto2);
-  flex: none;
 }
 .retro-marca { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .retro-losango {
@@ -138,10 +145,36 @@ body.retro-travado { overflow: hidden; }
 }
 .retro-conteudo {
   position: relative; z-index: 1;
-  width: 100%; max-width: 620px; height: 100%; overflow-y: auto;
-  padding: clamp(14px, 3vh, 34px) max(16px, env(safe-area-inset-left, 0px));
-  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  width: 100%; max-width: 600px; height: 100%; overflow-y: auto;
+  padding: clamp(12px, 2.4vh, 28px) max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; justify-content: center; gap: 10px;
+  scrollbar-width: none;                 /* a barra roxa do site não entra aqui */
 }
+.retro-conteudo::-webkit-scrollbar { display: none; }
+
+/* ── Animação de entrada ─────────────────────────────────────────────────
+   Cada peça sobe e aparece, uma atrás da outra (--d é o atraso de cada uma).
+   Só dispara quando o cartão recebe .vivo, do IntersectionObserver no JS. */
+.retro-card .an,
+.retro-card .retro-lista li,
+.retro-card .retro-grade div { opacity: 0; transform: translateY(14px); }
+.retro-card.vivo .an,
+.retro-card.vivo .retro-lista li,
+.retro-card.vivo .retro-grade div {
+  animation: retro-sobe .52s cubic-bezier(.22, .68, .3, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+@keyframes retro-sobe {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+/* A barra de dentro da lista cresce depois que a linha chegou. */
+.retro-card .retro-lista .fundo { transform: scaleX(0); transform-origin: left; }
+.retro-card.vivo .retro-lista .fundo {
+  animation: retro-barra .65s cubic-bezier(.22, .68, .3, 1) both;
+  animation-delay: calc(var(--d, 0ms) + 180ms);
+}
+@keyframes retro-barra { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
 .retro-tag {
   align-self: flex-start;
@@ -158,24 +191,33 @@ body.retro-travado { overflow: hidden; }
 }
 .retro-num {
   font-weight: 900; font-variant-numeric: tabular-nums;
-  font-size: clamp(46px, 14vw, 104px); line-height: .86; letter-spacing: -.045em;
+  font-size: clamp(44px, 13vw, 96px); line-height: .86; letter-spacing: -.045em;
   color: var(--retro-claro); margin: 2px 0;
 }
 .retro-num small {
-  display: block; margin-top: 10px;
+  display: block; margin-top: 9px;
   font-size: .21em; font-weight: 700; letter-spacing: .13em; text-transform: uppercase;
   color: var(--retro-texto3);
 }
 .retro-h1 {
   margin: 0; font-weight: 900; letter-spacing: -.028em; line-height: .98;
-  font-size: clamp(28px, 7.6vw, 48px);
+  font-size: clamp(26px, 7vw, 44px);
 }
 .retro-h2 {
-  margin: 0; font-weight: 800; letter-spacing: -.012em; line-height: 1.1;
-  font-size: clamp(18px, 4.6vw, 26px);
+  margin: 0; font-weight: 800; letter-spacing: -.012em; line-height: 1.12;
+  font-size: clamp(17px, 4.2vw, 24px);
 }
-.retro-nota { margin: 0; color: var(--retro-texto2); font-size: 14.5px; max-width: 48ch; }
-.retro-nota b { color: #fff; font-weight: 700; }
+.retro-capa { margin: 0; color: var(--retro-texto2); font-size: 16px; }
+.retro-capa b { color: #fff; font-weight: 700; }
+.retro-dica { margin: 6px 0 0; color: var(--retro-texto3); font-size: 13px; }
+
+/* O rodapé que carrega dado da liga — o único texto corrido que sobrevive. */
+.retro-liga {
+  margin: 2px 0 0; color: var(--retro-texto2); font-size: 13.5px; line-height: 1.45;
+  max-width: 50ch; padding-left: 10px;
+  border-left: 2px solid var(--retro-borda);
+}
+.retro-liga b { color: #fff; font-weight: 700; }
 
 .retro-chip {
   display: inline-block;
@@ -189,7 +231,7 @@ body.retro-travado { overflow: hidden; }
 /* listas e rankings */
 .retro-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
 .retro-lista li {
-  display: flex; align-items: center; gap: 10px; padding: 8px 11px;
+  display: flex; align-items: center; gap: 10px; padding: 7px 11px;
   background: var(--retro-painel); border-left: 3px solid var(--retro-borda);
   font-variant-numeric: tabular-nums; position: relative; overflow: hidden;
 }
@@ -200,46 +242,56 @@ body.retro-travado { overflow: hidden; }
 .retro-lista .quem { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; }
 .retro-lista .quem em {
   display: block; font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--retro-texto3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .retro-lista .val { font-weight: 900; font-size: 15.5px; color: #fff; }
 .retro-lista li.top .val { color: var(--retro-claro); }
 
-.retro-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 1px; }
-.retro-grade div { background: var(--retro-painel); padding: 10px 11px; }
+.retro-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 1px; }
+.retro-grade div { background: var(--retro-painel); padding: 9px 11px; }
 .retro-grade strong {
-  display: block; font-weight: 900; font-size: 21px; line-height: 1.08; color: #fff;
+  display: block; font-weight: 900; font-size: 20px; line-height: 1.1; color: #fff;
   font-variant-numeric: tabular-nums;
 }
 .retro-grade span {
-  font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--retro-texto3);
+  font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--retro-texto3);
 }
 
-.retro-spark { background: var(--retro-painel); padding: 12px 11px 8px; }
-.retro-spark svg { width: 100%; height: 80px; display: block; }
+.retro-spark { background: var(--retro-painel); padding: 11px 11px 7px; }
+.retro-spark svg { width: 100%; height: 76px; display: block; }
 .retro-spark-eixo {
-  display: flex; justify-content: space-between; margin-top: 6px;
+  display: flex; justify-content: space-between; margin-top: 5px;
   font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--retro-texto3);
 }
+/* A linha do gráfico se desenha da esquerda pra direita. */
+.retro-card .retro-spark .linha { stroke-dasharray: 1200; stroke-dashoffset: 1200; }
+.retro-card .retro-spark .area,
+.retro-card .retro-spark .pico { opacity: 0; }
+.retro-card.vivo .retro-spark .linha { animation: retro-traco 1.1s ease .3s both; }
+.retro-card.vivo .retro-spark .area { animation: retro-surge .6s ease .9s both; }
+.retro-card.vivo .retro-spark .pico { animation: retro-surge .4s ease 1.25s both; }
+@keyframes retro-traco { to { stroke-dashoffset: 0; } }
+@keyframes retro-surge { to { opacity: 1; } }
 
-/* ── A tela final, de copiar ─────────────────────────────────────────────── */
-.retro-share {
+/* ── A tela final: a imagem ──────────────────────────────────────────────── */
+.retro-img {
   background: var(--retro-painel); border: 1px solid var(--retro-borda);
-  border-left: 3px solid var(--retro-vermelho);
-  padding: 14px 15px; border-radius: 0 8px 8px 0;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 12.5px; line-height: 1.6; color: var(--retro-texto2);
-  white-space: pre-wrap; word-break: break-word;
-  max-height: 46vh; overflow-y: auto;
+  padding: 8px; border-radius: 6px;
+  display: flex; justify-content: center;
 }
-.retro-share b { color: #fff; }
-.retro-copiar {
-  align-self: flex-start;
+.retro-img canvas {
+  display: block; width: 100%; height: auto; max-width: 290px; border-radius: 3px;
+}
+.retro-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+.retro-bt {
   display: inline-flex; align-items: center; gap: 8px;
-  background: var(--retro-vermelho); color: #fff; border: 0;
-  font-weight: 800; font-size: 14px; padding: 12px 22px; border-radius: 9px; cursor: pointer;
+  background: var(--retro-vermelho); color: #fff; border: 1px solid var(--retro-vermelho);
+  font-weight: 800; font-size: 13.5px; padding: 11px 20px; border-radius: 9px; cursor: pointer;
 }
-.retro-copiar:hover { background: var(--retro-claro); }
-.retro-copiar.feito { background: #1f7a3d; }
+.retro-bt:hover { background: var(--retro-claro); border-color: var(--retro-claro); }
+.retro-bt.fantasma { background: transparent; border-color: var(--retro-borda); color: var(--retro-texto); }
+.retro-bt.fantasma:hover { border-color: var(--retro-vermelho); color: var(--retro-claro); background: transparent; }
+.retro-bt.feito { background: #1f7a3d; border-color: #1f7a3d; color: #fff; }
 
 /* ── Rodapé ──────────────────────────────────────────────────────────────── */
 .retro-pe {
@@ -255,7 +307,7 @@ body.retro-travado { overflow: hidden; }
 .retro-pe button:hover:not(:disabled) { border-color: var(--retro-vermelho); color: var(--retro-claro); }
 .retro-pe button:disabled { opacity: .3; cursor: default; }
 .retro-pontos { flex: 1; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
-.retro-pontos i { width: 13px; height: 3px; background: var(--retro-borda); }
+.retro-pontos i { width: 13px; height: 3px; background: var(--retro-borda); transition: background .2s; }
 .retro-pontos i.on { background: var(--retro-vermelho); }
 .retro-conta {
   font-weight: 900; font-size: 11.5px; color: var(--retro-texto3);
@@ -270,10 +322,21 @@ body.retro-travado { overflow: hidden; }
   .retro-banner::before { right: -14%; width: 150px; }
   .retro-banner-bt { width: 100%; justify-content: center; }
   .retro-card .retro-faixa { width: 74%; transform: translateX(-50%) skewX(var(--retro-vies)); }
-  .retro-pontos i { width: 9px; }
-  .retro-share { font-size: 11.5px; max-height: 40vh; }
+  .retro-conteudo { gap: 9px; }
+  .retro-pontos i { width: 8px; }
+  .retro-img canvas { max-width: 215px; }
+  .retro-bt { flex: 1; justify-content: center; padding: 11px 12px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
   .retro-deck { scroll-behavior: auto; }
   .retro-banner-bt { transition: none; }
+  .retro-fundo.aberto { animation: none; }
+  .retro-card .an,
+  .retro-card .retro-lista li,
+  .retro-card .retro-grade div { opacity: 1; transform: none; animation: none; }
+  .retro-card .retro-lista .fundo { transform: none; animation: none; }
+  .retro-card .retro-spark .linha { stroke-dashoffset: 0; animation: none; }
+  .retro-card .retro-spark .area,
+  .retro-card .retro-spark .pico { opacity: 1; animation: none; }
 }
