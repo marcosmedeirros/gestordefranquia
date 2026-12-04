@@ -19,6 +19,16 @@
 
    3. LISTA É TOP 6, SEM ROLAGEM. Cartão que rola não é cartão, é página. Seis
       linhas cabem em tela de celular com o título e o rodapé.
+
+   ── O QUE SAIU E NÃO VOLTA SEM DADO NOVO ───────────────────────────────────
+
+   Não existe mais cartão de MOEDA DO GAMES nem de FBA POINTS. As colunas
+   games_usuarios.pontos e .fba_points são SALDO (o código soma e subtrai nas
+   duas), não total do ano, e não há log de moeda do Games pra reconstruir:
+   somando o que cada jogo credita sobra menos da metade do saldo real. Total
+   geral do ano não existe no banco, então o cartão foi retirado em vez de
+   mostrar número inventado. A moeda da LIGA (team_coins_log) é outra coisa —
+   essa tem log e dá total de verdade, se um dia ele pedir.
    ────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
@@ -57,6 +67,7 @@
      e um jogo jogado UMA vez só não tem intervalo pra medir: nos dois casos
      escrever "0 s" seria mentira, então não escreve. */
   function tempoDoJogo(j) {
+    if (j.rotulo) return j.rotulo;        // jogo com regra propria (Apostas)
     if (j.diario) return 'uma por dia';
     if (!j.seg) return 'sem medida';
     return dur(j.seg);
@@ -253,10 +264,10 @@
       }));
     }
 
-    /* 7 — O MELHOR TIME QUE VOCÊ TEVE (no lugar da estrela de hoje) */
+    /* 7 — jogadores destaques do ano (no lugar da estrela de hoje) */
     if (eu.premiados.length) {
       c.push(card({
-        olho: 'O melhor time que você teve',
+        olho: 'Jogadores destaques do seu ano',
         h2: eu.artilheiro
           ? esc(eu.artilheiro.jogador) + ' fez ' +
             String(eu.artilheiro.pts).replace('.', ',') + ' pts por jogo na T' + eu.artilheiro.temp
@@ -269,49 +280,40 @@
       }));
     }
 
-    /* 8 — elenco de hoje */
-    c.push(card({
-      olho: 'O seu elenco hoje',
-      num: eu.elenco, numSub: 'jogadores no plantel',
-      corpo: grade([
-        [eu.ovr_medio != null ? String(eu.ovr_medio).replace('.', ',') : '—', 'OVR médio'],
-        [eu.estrela_ovr || '—', 'maior OVR'],
-        [eu.picks, 'picks na mão'],
-        [eu.draft_escolhas, 'escolhas no draft']
-      ]),
-      liga: n(lg.jogadores) + ' jogadores estão em elencos da FBA, e a liga fez ' +
-            n(lg.escolhas) + ' escolhas de draft em ' + n(lg.vagas_draft) + ' vagas.'
-    }));
+    /* 8 — as apostas.
+       Sem tempo de jogo: palpite é clique avulso, não partida (pedido do
+       Marcos). O que mede a pessoa aqui é a taxa de acerto. */
+    if (eu.palpites) {
+      c.push(card({
+        olho: 'Os seus palpites',
+        num: eu.palpites, numSub: 'palpites no ano',
+        corpo: grade([
+          [eu.acertos, 'acertos'],
+          [pct(eu.acertos, eu.palpites) + '%', 'taxa de acerto'],
+          [eu.palpites - eu.acertos, 'que não entraram'],
+          [pct(eu.palpites, lg.palpites) + '%', 'dos palpites da FBA']
+        ]),
+        liga: 'A FBA deu ' + n(lg.palpites) + ' palpites no ano e acertou ' + n(lg.acertos) +
+              ' deles — <b>' + pct(lg.acertos, lg.palpites) + '%</b> de acerto na liga inteira.'
+      }));
+    }
 
-    /* 9 — moedas */
-    c.push(card({
-      olho: 'As suas moedas',
-      num: eu.moedas_ganhas, numSub: 'moedas que entraram no ano',
-      corpo: grade([
-        [eu.moedas_gastas, 'moedas gastas'],
-        [eu.moedas_pico, 'pico na conta'],
-        [eu.fba_points, 'FBA Points'],
-        [eu.punicoes, 'punições']
-      ]),
-      liga: 'A liga distribuiu ' + n(lg.moedas_dadas) + ' moedas e viu ' + n(lg.moedas_gastas) +
-            ' saírem. Você ficou com <b>' + pct(eu.moedas_ganhas, lg.moedas_dadas) + '%</b> do que foi dado.'
-    }));
-
-    /* 10 — a mesa de trabalho: leilão, FA, queridômetro */
+    /* 9 — a mesa de trabalho: leilão, FA, queridômetro, draft */
     c.push(card({
       olho: 'O resto da sua mesa',
       num: eu.leilao + eu.querido_deu, numSub: 'lances e votos que você deu',
       corpo: grade([
         [eu.leilao, 'propostas no leilão'],
         [eu.querido_deu, 'votos que você deu'],
-        [eu.querido_recebeu, 'votos que recebeu'],
-        [eu.avisos, 'avisos de trade']
+        [eu.picks, 'picks na mão'],
+        [eu.draft_escolhas, 'escolhas no draft']
       ]),
       liga: 'A FBA registrou ' + n(lg.leiloes) + ' propostas de leilão, ' + n(lg.fa) +
-            ' ofertas de free agency e ' + n(lg.querido) + ' votos no queridômetro.'
+            ' ofertas de free agency, ' + n(lg.querido) + ' votos no queridômetro e ' +
+            n(lg.escolhas) + ' escolhas de draft em ' + n(lg.vagas_draft) + ' vagas.'
     }));
 
-    /* 11 — horas no Games */
+    /* 10 — horas no Games */
     c.push(card({
       olho: 'O seu tempo no menu Games',
       num: dur(eu.seg), numSub: 'de jogo em ' + ano,
@@ -325,7 +327,7 @@
             n(lg.jogadas_games) + ' partidas. Você entrou com ' + n(eu.jogadas) + ' delas.'
     }));
 
-    /* 12 — ranking pessoal dos jogos */
+    /* 11 — ranking pessoal dos jogos */
     c.push(card({
       olho: 'Os seus jogos mais jogados',
       h2: 'O ranking é seu, e só seu',
@@ -334,7 +336,7 @@
             ' jogos</b> do menu. ' + lg.gms_que_jogaram + ' dos ' + lg.gms + ' GMs jogaram algum.'
     }));
 
-    /* 13 — o vício do ano */
+    /* 12 — o vício do ano */
     if (fav) {
       c.push(card({
         olho: 'O seu vício do ano',
@@ -351,7 +353,7 @@
       }));
     }
 
-    /* 14 — o que comeu mais tempo, se for outro */
+    /* 13 — o que comeu mais tempo, se for outro */
     if (maisTempo && maisTempo.seg && fav && maisTempo.nome !== fav.nome) {
       c.push(card({
         olho: 'O que comeu mais do seu tempo',
@@ -365,7 +367,7 @@
       }));
     }
 
-    /* 15 — rotina diária */
+    /* 14 — rotina diária */
     if (diarios.length) {
       c.push(card({
         olho: 'A sua rotina de todo dia',
@@ -376,7 +378,7 @@
 
     /* ── a liga, como régua ──────────────────────────────────────────── */
 
-    /* 16 — a FBA em números */
+    /* 15 — a FBA em números */
     c.push(card({
       daLiga: 1, olho: 'A FBA em ' + ano,
       num: lg.temporadas, numSub: 'temporadas rodadas no ano',
@@ -388,7 +390,7 @@
             n(lg.registradas) + ' temporadas entraram no histórico.'
     }));
 
-    /* 17 — quem mexeu o mercado */
+    /* 16 — quem mexeu o mercado */
     if (lg.mercadores.length) {
       c.push(card({
         daLiga: 1, olho: 'Quem mais mexeu o mercado',
@@ -399,7 +401,7 @@
       }));
     }
 
-    /* 18 — menu Games da liga */
+    /* 17 — menu Games da liga */
     c.push(card({
       daLiga: 1, olho: 'O menu Games da FBA',
       num: dur(lg.seg_games), numSub: 'de jogo somadas por todo mundo',
@@ -409,7 +411,7 @@
             ' por cabeça.'
     }));
 
-    /* 19 — campeões */
+    /* 18 — campeões */
     if (lg.campeoes.length) {
       c.push(card({
         daLiga: 1, olho: 'Os campeões de ' + ano,
@@ -424,7 +426,7 @@
       }));
     }
 
-    /* 20 — o grupo do WhatsApp */
+    /* 19 — o grupo do WhatsApp */
     if (lg.msgs) {
       c.push(card({
         daLiga: 1, olho: 'O grupo do WhatsApp',
@@ -435,7 +437,7 @@
       }));
     }
 
-    /* 21 — o fecho: a imagem de compartilhar */
+    /* 20 — o fecho: a imagem de compartilhar */
     c.push(card({
       olho: 'O seu ano em uma imagem',
       h1: n(eu.trocas) + ' trocas.<br>' + n(eu.pontos) + ' pontos.<br>' + dur(eu.seg) + ' de jogo.',
@@ -553,7 +555,7 @@
     /* O melhor time que ele teve. */
     if (QUANTOS) {
       x.fillStyle = CINZA; x.font = F(21, 700);
-      x.fillText('O MELHOR TIME QUE VOCÊ TEVE', M, yRotL);
+      x.fillText('JOGADORES DESTAQUES DO SEU ANO', M, yRotL);
 
       eu.premiados.slice(0, 4).forEach(function (p, i) {
         var ly = yLista + i * ALT_LINHA, alt = ALT_LINHA - 10;

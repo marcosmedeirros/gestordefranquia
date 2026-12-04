@@ -64,7 +64,12 @@ const RETRO_CACHE_HORAS = 24;
  * onde     filtro extra opcional
  */
 const JOGOS_CATALOGO = [
-    ['nome' => 'Apostas',        'tabela' => 'palpites',               'usuario' => 'id_usuario', 'tempo' => 'lag',    'ts' => 'data_palpite'],
+    /* APOSTAS NÃO TEM TEMPO DE JOGO (pedido do Marcos, 04/12/2026). O intervalo
+       entre dois palpites mede a pessoa percorrendo a lista de eventos do dia,
+       não ela jogando: palpite é um clique avulso, não partida. Contar aquilo
+       como hora de jogo inflava o jogo mais usado da liga com tempo que nunca
+       foi de jogo. Fica com partidas e com o que é dele mesmo — acerto. */
+    ['nome' => 'Apostas',        'tabela' => 'palpites',               'usuario' => 'id_usuario', 'tempo' => 'diario', 'rotulo' => 'palpite avulso'],
     ['nome' => 'Flappy',         'tabela' => 'flappy_historico',       'usuario' => 'id_usuario', 'tempo' => 'lag',    'ts' => 'data_jogo'],
     ['nome' => 'Build',          'tabela' => 'build_partidas',         'usuario' => 'id_usuario', 'tempo' => 'direto', 'ini' => 'created_at', 'fim' => 'concluido_em', 'teto' => 3600],
     ['nome' => 'Copero',         'tabela' => 'copero_carreiras',       'usuario' => 'id_usuario', 'tempo' => 'lag',    'ts' => 'encerrada_em', 'onde' => 'encerrada_em IS NOT NULL'],
@@ -174,7 +179,8 @@ function retroJogosDoUsuario(PDO $pdo, int $uid): array
         $r = retroJogo($pdo, $j, $uid);
         if ($r['jogadas'] > 0) {
             $out[] = ['nome' => $j['nome'], 'jogadas' => $r['jogadas'], 'seg' => $r['seg'],
-                      'diario' => $j['tempo'] === 'diario'];
+                      'diario' => $j['tempo'] === 'diario',
+                      'rotulo' => $j['rotulo'] ?? null];
         }
     }
     usort($out, fn($a, $b) => $b['jogadas'] <=> $a['jogadas']);
@@ -340,7 +346,12 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
                WHERE nn.autor_id = u.id AND nn.publicada = 1) AS materias_views,
              (SELECT COUNT(*) FROM series_usuario sx WHERE sx.user_id = u.id) AS series,
              (SELECT COUNT(*) FROM copa_votos cv WHERE cv.user_id = u.id) AS votos_copa,
-             (SELECT COALESCE(g.fba_points,0) FROM games_usuarios g WHERE g.id = u.id) AS fba_points,
+             /* Palpites e acertos. Nao entra valor apostado: todo palpite da
+                FBA vale 1.00 com odd 1.00, entao somar valor e recontar o
+                numero de palpites com outro nome. O que diz alguma coisa e a
+                taxa de acerto. */
+             (SELECT COUNT(*) FROM palpites pa WHERE pa.id_usuario = u.id) AS palpites,
+             (SELECT COALESCE(g.acertos_eventos,0) FROM games_usuarios g WHERE g.id = u.id) AS acertos,
              (SELECT COUNT(*) FROM copero_carreiras cc WHERE cc.id_usuario = u.id) AS copero_carreiras,
              (SELECT COALESCE(SUM(cc.gols),0) FROM copero_carreiras cc WHERE cc.id_usuario = u.id) AS copero_gols,
              (SELECT COALESCE(SUM(cc.titulos),0) FROM copero_carreiras cc WHERE cc.id_usuario = u.id) AS copero_titulos,
@@ -355,8 +366,8 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
     foreach (['trocas','propostas','titulos','vices','mvps','pontos','melhor','punicoes','avisos',
               'elenco','estrela_ovr','picks','moedas_ganhas','moedas_gastas','moedas_pico',
               'moedas_agora','pecas','draft_escolhas','leilao','querido_deu','querido_recebeu',
-              'conf_primeiro','premios','materias',
-              'materias_views','series','votos_copa','fba_points','copero_carreiras',
+              'conf_primeiro','premios','palpites','acertos','materias',
+              'materias_views','series','votos_copa','copero_carreiras',
               'copero_gols','copero_titulos','times_na_liga'] as $k) {
         $g[$k] = (int)$g[$k];
     }
@@ -431,6 +442,8 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
     $d['copero_jogos'] = $um("SELECT COALESCE(SUM(jogos),0) FROM copero_carreiras");
     $d['copero_gols']  = $um("SELECT COALESCE(SUM(gols),0) FROM copero_carreiras");
     $d['votos_copa']   = $um("SELECT COUNT(*) FROM copa_votos");
+    $d['palpites']     = $um("SELECT COUNT(*) FROM palpites");
+    $d['acertos']      = $um("SELECT COALESCE(SUM(acertos_eventos),0) FROM games_usuarios");
 
     // O resto da FBA que não é troca nem jogo: o que a liga moveu no ano.
     $d['pecas']        = $um("SELECT COUNT(*) FROM trade_items ti JOIN trades tr ON tr.id=ti.trade_id
@@ -503,7 +516,8 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
         catch (Throwable $e) { error_log('[retro] ' . $j['nome'] . ': ' . $e->getMessage()); continue; }
         if ($r['jogadas'] > 0) {
             $jogos[] = ['nome' => $j['nome'], 'jogadas' => $r['jogadas'], 'seg' => $r['seg'],
-                        'gms' => $r['gms'], 'diario' => $j['tempo'] === 'diario'];
+                        'gms' => $r['gms'], 'diario' => $j['tempo'] === 'diario',
+                        'rotulo' => $j['rotulo'] ?? null];
         }
     }
     usort($jogos, fn($a, $b) => $b['jogadas'] <=> $a['jogadas']);
