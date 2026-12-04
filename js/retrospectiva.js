@@ -130,7 +130,10 @@
   }
 
   function grade(itens) {
-    return '<div class="retro-grade">' + itens.map(function (it, i) {
+    /* data-n deixa o CSS saber quantas células são. Serve pro celular: com
+       quatro, o auto-fit cabia três numa linha e deixava a quarta órfã
+       embaixo; marcado assim, vira 2x2 e o rótulo para de quebrar. */
+    return '<div class="retro-grade" data-n="' + itens.length + '">' + itens.map(function (it, i) {
       return '<div style="--d:' + (i * 55) + 'ms"><strong>' +
         (typeof it[0] === 'number' ? n(it[0]) : it[0]) +
         '</strong><span>' + esc(it[1]) + '</span></div>';
@@ -290,7 +293,7 @@
         corpo: grade([
           [eu.acertos, 'acertos'],
           [pct(eu.acertos, eu.palpites) + '%', 'taxa de acerto'],
-          [eu.palpites - eu.acertos, 'que não entraram'],
+          [eu.palpites - eu.acertos, 'palpites errados'],
           [pct(eu.palpites, lg.palpites) + '%', 'dos palpites da FBA']
         ]),
         liga: 'A FBA deu ' + n(lg.palpites) + ' palpites no ano e acertou ' + n(lg.acertos) +
