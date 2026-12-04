@@ -319,6 +319,8 @@ body.retro-travado { overflow: hidden; }
 
 .retro-erro { padding: 40px 20px; text-align: center; color: var(--retro-texto2); margin: auto; }
 .retro-erro i { font-size: 34px; color: var(--retro-vermelho); display: block; margin-bottom: 12px; }
+.retro-erro .retro-bt { margin-top: 16px; }
+.retro-erro .retro-bt i { font-size: inherit; color: inherit; display: inline; margin: 0 6px 0 0; }
 
 @media (max-width: 520px) {
   .retro-banner { padding: 15px 16px; gap: 13px; }

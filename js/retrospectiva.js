@@ -701,9 +701,15 @@
   function somPara() {
     if (!somEl) return;
     clearInterval(somFade);
+    var passos = 0;
     somFade = setInterval(function () {           // desce suave e pausa
+      passos++;
       somEl.volume = Math.max(0, somEl.volume - 0.05);
-      if (somEl.volume <= 0) { clearInterval(somFade); somEl.pause(); }
+      /* O teto de passos é por causa do iPhone: lá audio.volume é só-leitura
+         (fica em 1 pra sempre), o fade nunca chegava a zero e a música NÃO
+         PARAVA NUNCA — aconteceu de verdade, 04/12. Aqui ela pausa de
+         qualquer jeito depois de ~1,5 s. */
+      if (somEl.volume <= 0 || passos > 24) { clearInterval(somFade); somEl.pause(); }
     }, 60);
   }
 
@@ -829,12 +835,18 @@
     ligarImagem(dados.eu, dados.liga);
   }
 
-  function erro(msg) {
-    deck.innerHTML = '<div class="retro-erro"><i class="bi bi-emoji-frown"></i>' + esc(msg) + '</div>';
+  function erro(msg, comBotao) {
+    deck.innerHTML = '<div class="retro-erro"><i class="bi bi-emoji-frown"></i>' + esc(msg) +
+      (comBotao
+        ? '<br><button type="button" class="retro-bt" id="retroDenovo">' +
+          '<i class="bi bi-arrow-clockwise"></i> Tentar de novo</button>'
+        : '') + '</div>';
     total = 1; atual = 0;
     pontos.innerHTML = '';
     conta.textContent = '';
     btAnt.disabled = btProx.disabled = true;
+    var b = document.getElementById('retroDenovo');
+    if (b) b.addEventListener('click', function () { abrir(null); });
   }
 
   function abrir(bt) {
@@ -847,19 +859,45 @@
     deck.innerHTML = '<div class="retro-erro"><i class="bi bi-hourglass-split"></i>' +
       'Montando a sua retrospectiva…</div>';
     if (bt) bt.disabled = true;
+    buscar(bt, 0);
+  }
+
+  /* A busca com paciência. Quando a liga inteira abre junto (aconteceu no
+     lançamento, 04/12: o servidor recusou conexão de MySQL no pico), o erro
+     é passageiro — então espera um pouco e tenta de novo sozinha, duas
+     vezes, antes de entregar a tela triste. 401 não re-tenta: é login. */
+  var ESPERAS = [1800, 4200];
+
+  function buscar(bt, tent) {
+    var denovo = function (msg) {
+      if (tent < ESPERAS.length) {
+        deck.innerHTML = '<div class="retro-erro"><i class="bi bi-hourglass-split"></i>' +
+          'Muita gente abrindo a retrospectiva agora… tentando de novo.</div>';
+        setTimeout(function () { buscar(bt, tent + 1); }, ESPERAS[tent]);
+        return;
+      }
+      if (bt) bt.disabled = false;
+      erro(msg, true);
+    };
 
     fetch('/api/retro-ano.php', { credentials: 'same-origin' })
-      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
-      .then(function (res) {
-        if (bt) bt.disabled = false;
-        if (!res.ok || res.j.erro) { erro(res.j.erro || 'Não deu pra montar agora.'); return; }
-        dados = res.j;
-        desenhar();
+      .then(function (r) {
+        return r.json()
+          .then(function (j) { return { s: r.status, ok: r.ok, j: j }; })
+          .catch(function () { return { s: r.status, ok: false, j: {} }; });
       })
-      .catch(function () {
+      .then(function (res) {
+        if (res.ok && !res.j.erro) {
+          if (bt) bt.disabled = false;
+          dados = res.j;
+          desenhar();
+          return;
+        }
+        if (!res.ok && res.s !== 401) { denovo(res.j.erro || 'Não deu pra montar agora.'); return; }
         if (bt) bt.disabled = false;
-        erro('A conexão caiu no meio. Tente de novo.');
-      });
+        erro(res.j.erro || 'Não deu pra montar agora.');   // login, ou recado do servidor
+      })
+      .catch(function () { denovo('A conexão caiu no meio.'); });
   }
 
   /* ── ligar ───────────────────────────────────────────────────────────── */

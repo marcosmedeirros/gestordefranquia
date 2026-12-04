@@ -462,6 +462,25 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
             $d = json_decode((string)$raw, true);
             if (is_array($d)) { $d['do_cache'] = true; return $d; }
         }
+
+        /* Cache vencido, e talvez a liga inteira batendo aqui ao mesmo tempo
+           (no lançamento o servidor recusou conexão no pico). Só UM request
+           refaz o censo: quem conseguir renovar o carimbo abaixo. Os outros
+           servem o retrato de ontem, que pra retrospectiva não faz diferença
+           nenhuma — melhor dado de ontem do que conexão recusada hoje. */
+        $lock = $pdo->prepare("UPDATE retrospectiva_cache SET criado_em = NOW()
+                                WHERE chave = ? AND criado_em <= (NOW() - INTERVAL ? HOUR)");
+        $lock->execute([$chave, RETRO_CACHE_HORAS]);
+        if ($lock->rowCount() === 0) {
+            $st = $pdo->prepare("SELECT payload FROM retrospectiva_cache WHERE chave = ?");
+            $st->execute([$chave]);
+            $raw = $st->fetchColumn();
+            if ($raw) {
+                $d = json_decode((string)$raw, true);
+                if (is_array($d)) { $d['do_cache'] = true; return $d; }
+            }
+            // sem linha nenhuma (primeira vez): segue e monta.
+        }
     }
 
     $um = function (string $sql) use ($pdo) {
