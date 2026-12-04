@@ -1,0 +1,279 @@
+/* ──────────────────────────────────────────────────────────────────────────
+   RETROSPECTIVA DO ANO — o card do dashboard e o popup.
+   Tudo com prefixo .retro- pra não encostar no styles.css.
+
+   A identidade é a da logo da FBA: vermelho #fc0025, preto, branco, e o corte
+   enviesado do losango. Esse viés (--retro-vies) é o motivo da coisa toda —
+   a faixa de trás do card, as etiquetas e os chips usam o mesmo ângulo.
+
+   O popup é escuro sempre, nos dois temas do site: a retrospectiva é um lugar
+   fechado, e trocar de cor no meio quebraria o efeito.
+   ────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --retro-vermelho: #fc0025;
+  --retro-claro:    #ff3d59;
+  --retro-preto:    #0a0a0c;
+  --retro-preto2:   #0f0f12;
+  --retro-painel:   #141414;
+  --retro-painel2:  #1a1a1a;
+  --retro-borda:    #2a2a2a;
+  --retro-texto:    #f2f2f4;
+  --retro-texto2:   #cfcfcf;
+  --retro-texto3:   #7c7c84;
+  --retro-vies:     -12deg;
+}
+
+/* ── O card do dashboard ─────────────────────────────────────────────────── */
+.retro-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #16060a 0%, var(--retro-preto) 55%);
+  border: 1px solid rgba(252, 0, 37, .32);
+  padding: 18px 20px;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+.retro-banner::before {           /* o losango da logo, cortando o fundo */
+  content: "";
+  position: absolute;
+  top: -40%; bottom: -40%; right: 9%;
+  width: 180px;
+  transform: skewX(var(--retro-vies));
+  background: linear-gradient(180deg, rgba(252, 0, 37, .22), rgba(252, 0, 37, .04));
+  border-right: 2px solid rgba(252, 0, 37, .45);
+  pointer-events: none;
+}
+.retro-banner-txt { position: relative; z-index: 1; flex: 1; min-width: 210px; }
+.retro-banner-tag {
+  display: inline-block;
+  font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+  padding: 4px 11px; margin-bottom: 9px;
+  background: var(--retro-vermelho); color: #fff;
+  transform: skewX(var(--retro-vies));
+}
+.retro-banner-tag i { font-style: normal; display: inline-block; transform: skewX(12deg); }
+.retro-banner h3 {
+  margin: 0 0 5px; color: #fff; font-weight: 800; line-height: 1.12;
+  font-size: clamp(19px, 4.4vw, 26px); letter-spacing: -.015em;
+}
+.retro-banner p { margin: 0; color: var(--retro-texto2); font-size: 14px; max-width: 46ch; }
+.retro-banner-bt {
+  position: relative; z-index: 1;
+  display: inline-flex; align-items: center; gap: 9px;
+  background: var(--retro-vermelho); color: #fff; border: 0;
+  font-weight: 800; font-size: 14.5px; letter-spacing: .02em;
+  padding: 13px 24px; border-radius: 9px; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(252, 0, 37, .3);
+  transition: transform .15s, box-shadow .15s;
+}
+.retro-banner-bt:hover { transform: translateY(-2px); box-shadow: 0 9px 26px rgba(252, 0, 37, .42); }
+.retro-banner-bt:disabled { opacity: .6; cursor: default; transform: none; }
+
+/* ── O popup ─────────────────────────────────────────────────────────────── */
+.retro-fundo {
+  position: fixed; inset: 0; z-index: 2000;
+  background: var(--retro-preto);
+  display: none; flex-direction: column;
+  color: var(--retro-texto);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+.retro-fundo.aberto { display: flex; }
+body.retro-travado { overflow: hidden; }
+
+.retro-topo {
+  display: flex; align-items: center; gap: 11px;
+  padding: 10px max(14px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--retro-borda);
+  background: var(--retro-preto2);
+  flex: none;
+}
+.retro-marca { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.retro-losango {
+  width: 16px; height: 24px; flex: none;
+  background: var(--retro-vermelho);
+  transform: skewX(var(--retro-vies));
+}
+.retro-marca span {
+  font-weight: 800; font-size: 13px; letter-spacing: .05em; text-transform: uppercase;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.retro-marca span i { font-style: normal; color: var(--retro-texto3); }
+.retro-fechar {
+  margin-left: auto; flex: none;
+  background: var(--retro-painel); border: 1px solid var(--retro-borda);
+  color: var(--retro-texto); width: 36px; height: 36px; border-radius: 8px;
+  font-size: 18px; line-height: 1; cursor: pointer;
+}
+.retro-fechar:hover { border-color: var(--retro-vermelho); color: var(--retro-claro); }
+
+/* O deck: um cartão por tela, correndo pro lado. */
+.retro-deck {
+  flex: 1; min-height: 0;
+  display: flex; overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-behavior: smooth;
+  scrollbar-width: none;
+}
+.retro-deck::-webkit-scrollbar { display: none; }
+
+.retro-card {
+  flex: 0 0 100%; min-width: 0; scroll-snap-align: center;
+  position: relative; display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.retro-card .retro-faixa {
+  position: absolute; top: -12%; bottom: -12%; left: 50%; width: 46%;
+  transform: translateX(-62%) skewX(var(--retro-vies));
+  background: linear-gradient(180deg, rgba(252, 0, 37, .14), rgba(252, 0, 37, .03));
+  border-right: 2px solid rgba(252, 0, 37, .4);
+  pointer-events: none;
+}
+.retro-card.liga .retro-faixa {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .01));
+  border-right-color: var(--retro-borda);
+}
+.retro-conteudo {
+  position: relative; z-index: 1;
+  width: 100%; max-width: 620px; height: 100%; overflow-y: auto;
+  padding: clamp(14px, 3vh, 34px) max(16px, env(safe-area-inset-left, 0px));
+  display: flex; flex-direction: column; justify-content: center; gap: 12px;
+}
+
+.retro-tag {
+  align-self: flex-start;
+  font-size: 10px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+  padding: 5px 12px; background: var(--retro-vermelho); color: #fff;
+  transform: skewX(var(--retro-vies));
+}
+.retro-tag i { font-style: normal; display: inline-block; transform: skewX(12deg); }
+.retro-tag.cinza { background: transparent; border: 1px solid var(--retro-borda); color: var(--retro-texto2); }
+
+.retro-olho {
+  margin: 0; font-size: 12.5px; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--retro-texto3);
+}
+.retro-num {
+  font-weight: 900; font-variant-numeric: tabular-nums;
+  font-size: clamp(46px, 14vw, 104px); line-height: .86; letter-spacing: -.045em;
+  color: var(--retro-claro); margin: 2px 0;
+}
+.retro-num small {
+  display: block; margin-top: 10px;
+  font-size: .21em; font-weight: 700; letter-spacing: .13em; text-transform: uppercase;
+  color: var(--retro-texto3);
+}
+.retro-h1 {
+  margin: 0; font-weight: 900; letter-spacing: -.028em; line-height: .98;
+  font-size: clamp(28px, 7.6vw, 48px);
+}
+.retro-h2 {
+  margin: 0; font-weight: 800; letter-spacing: -.012em; line-height: 1.1;
+  font-size: clamp(18px, 4.6vw, 26px);
+}
+.retro-nota { margin: 0; color: var(--retro-texto2); font-size: 14.5px; max-width: 48ch; }
+.retro-nota b { color: #fff; font-weight: 700; }
+
+.retro-chip {
+  display: inline-block;
+  font-size: 10px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase;
+  padding: 3px 9px; background: var(--retro-vermelho); color: #fff;
+  transform: skewX(var(--retro-vies));
+}
+.retro-chip i { font-style: normal; display: inline-block; transform: skewX(12deg); }
+.retro-chip.vazio { background: transparent; border: 1px solid var(--retro-borda); color: var(--retro-texto3); }
+
+/* listas e rankings */
+.retro-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.retro-lista li {
+  display: flex; align-items: center; gap: 10px; padding: 8px 11px;
+  background: var(--retro-painel); border-left: 3px solid var(--retro-borda);
+  font-variant-numeric: tabular-nums; position: relative; overflow: hidden;
+}
+.retro-lista li.top { border-left-color: var(--retro-vermelho); background: var(--retro-painel2); }
+.retro-lista .fundo { position: absolute; inset: 0 auto 0 0; background: rgba(252, 0, 37, .13); z-index: 0; }
+.retro-lista li > :not(.fundo) { position: relative; z-index: 1; }
+.retro-lista .pos { font-weight: 900; font-size: 12px; color: var(--retro-texto3); min-width: 15px; }
+.retro-lista .quem { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; }
+.retro-lista .quem em {
+  display: block; font-style: normal; font-weight: 400; font-size: 11.5px; color: var(--retro-texto3);
+}
+.retro-lista .val { font-weight: 900; font-size: 15.5px; color: #fff; }
+.retro-lista li.top .val { color: var(--retro-claro); }
+
+.retro-grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 1px; }
+.retro-grade div { background: var(--retro-painel); padding: 10px 11px; }
+.retro-grade strong {
+  display: block; font-weight: 900; font-size: 21px; line-height: 1.08; color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+.retro-grade span {
+  font-size: 11px; letter-spacing: .07em; text-transform: uppercase; color: var(--retro-texto3);
+}
+
+.retro-spark { background: var(--retro-painel); padding: 12px 11px 8px; }
+.retro-spark svg { width: 100%; height: 80px; display: block; }
+.retro-spark-eixo {
+  display: flex; justify-content: space-between; margin-top: 6px;
+  font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--retro-texto3);
+}
+
+/* ── A tela final, de copiar ─────────────────────────────────────────────── */
+.retro-share {
+  background: var(--retro-painel); border: 1px solid var(--retro-borda);
+  border-left: 3px solid var(--retro-vermelho);
+  padding: 14px 15px; border-radius: 0 8px 8px 0;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 12.5px; line-height: 1.6; color: var(--retro-texto2);
+  white-space: pre-wrap; word-break: break-word;
+  max-height: 46vh; overflow-y: auto;
+}
+.retro-share b { color: #fff; }
+.retro-copiar {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--retro-vermelho); color: #fff; border: 0;
+  font-weight: 800; font-size: 14px; padding: 12px 22px; border-radius: 9px; cursor: pointer;
+}
+.retro-copiar:hover { background: var(--retro-claro); }
+.retro-copiar.feito { background: #1f7a3d; }
+
+/* ── Rodapé ──────────────────────────────────────────────────────────────── */
+.retro-pe {
+  display: flex; align-items: center; gap: 10px; flex: none;
+  padding: 8px max(14px, env(safe-area-inset-left, 0px)) max(8px, env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--retro-borda); background: var(--retro-preto2);
+}
+.retro-pe button {
+  background: var(--retro-painel); border: 1px solid var(--retro-borda); color: var(--retro-texto);
+  font-weight: 800; font-size: 12px; letter-spacing: .08em; text-transform: uppercase;
+  padding: 8px 14px; border-radius: 7px; cursor: pointer;
+}
+.retro-pe button:hover:not(:disabled) { border-color: var(--retro-vermelho); color: var(--retro-claro); }
+.retro-pe button:disabled { opacity: .3; cursor: default; }
+.retro-pontos { flex: 1; display: flex; gap: 3px; justify-content: center; flex-wrap: wrap; }
+.retro-pontos i { width: 13px; height: 3px; background: var(--retro-borda); }
+.retro-pontos i.on { background: var(--retro-vermelho); }
+.retro-conta {
+  font-weight: 900; font-size: 11.5px; color: var(--retro-texto3);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+.retro-erro { padding: 40px 20px; text-align: center; color: var(--retro-texto2); margin: auto; }
+.retro-erro i { font-size: 34px; color: var(--retro-vermelho); display: block; margin-bottom: 12px; }
+
+@media (max-width: 520px) {
+  .retro-banner { padding: 15px 16px; gap: 13px; }
+  .retro-banner::before { right: -14%; width: 150px; }
+  .retro-banner-bt { width: 100%; justify-content: center; }
+  .retro-card .retro-faixa { width: 74%; transform: translateX(-50%) skewX(var(--retro-vies)); }
+  .retro-pontos i { width: 9px; }
+  .retro-share { font-size: 11.5px; max-height: 40vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .retro-deck { scroll-behavior: auto; }
+  .retro-banner-bt { transition: none; }
+}

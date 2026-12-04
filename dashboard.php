@@ -20,6 +20,12 @@ ensureTeamDirectiveProfileColumns($pdo);
 
 $dashboardShortcuts = getUserShortcuts($user['dashboard_shortcuts'] ?? null);
 
+// Retrospectiva do ano: EM TESTE, só pro dono da liga. O card e o popup só
+// existem pra quem o api/retrospectiva.php também responde — as duas travas
+// batem de propósito, porque esconder o botão sem fechar a porta não é trava.
+// Pra liberar pra todo mundo: tire este if (e o RETRO_SO_DONO da api).
+$retroLiberado = strtolower(trim((string)($user['email'] ?? ''))) === 'medeirros99@gmail.com';
+
 // No modo observador o "meu time" é o da liga que está na tela — sem isto
 // esta página mostraria o time do admin, de outra liga, embaixo da barra
 // roxa dizendo o contrário. Fora do modo, nada muda.
@@ -543,6 +549,9 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/css/styles.css">
+    <?php if ($retroLiberado): ?>
+    <link rel="stylesheet" href="<?= assetUrl('/css/retrospectiva.css') ?>">
+    <?php endif; ?>
 
     <style>
         /* ── Tokens ──────────────────────────────────── */
@@ -1534,6 +1543,24 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
         <!-- ── Content ── -->
         <div class="content">
 
+            <!-- Retrospectiva do ano (em teste, só o dono vê).
+                 Fica acima do "Precisa de você" porque é sazonal: é o card que
+                 a pessoa quer ver UMA vez, agora, e isso só funciona se ele for
+                 a primeira coisa na tela. Quando o ano virar, ele sai daqui. -->
+            <?php if ($retroLiberado): ?>
+            <div class="retro-banner">
+                <div class="retro-banner-txt">
+                    <span class="retro-banner-tag"><i>FBA <?= date('Y') ?></i></span>
+                    <h3>A sua retrospectiva do ano está pronta</h3>
+                    <p>Tudo o que você fez na FBA em <?= date('Y') ?>: temporadas, trocas, títulos,
+                       elenco, moedas e cada hora que você passou no menu Games.</p>
+                </div>
+                <button type="button" class="retro-banner-bt" id="retroAbrir">
+                    <i class="bi bi-play-circle-fill"></i> Veja sua retrospectiva
+                </button>
+            </div>
+            <?php endif; ?>
+
             <!-- Precisa de você: tudo que tem prazo ou trava alguma coisa,
                  reunido num lugar só. Vem antes de qualquer outra coisa.
                  Aparece mesmo sem pendência: sem isso a pessoa que está em dia
@@ -2435,8 +2462,33 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
     </main>
 </div>
 
+<?php if ($retroLiberado): ?>
+<!-- ── Retrospectiva do ano: a casca. Os cartões são montados no JS a partir
+     do api/retrospectiva.php, que só responde pro mesmo e-mail do gate. ── -->
+<div class="retro-fundo" id="retroFundo" role="dialog" aria-modal="true"
+     aria-label="Retrospectiva FBA <?= date('Y') ?>">
+    <header class="retro-topo">
+        <div class="retro-marca">
+            <span class="retro-losango" aria-hidden="true"></span>
+            <span>Retrospectiva <i>FBA</i> <?= date('Y') ?></span>
+        </div>
+        <button type="button" class="retro-fechar" id="retroFechar" aria-label="Fechar">&times;</button>
+    </header>
+    <div class="retro-deck" id="retroDeck" tabindex="0" aria-label="Retrospectiva, cartão por cartão"></div>
+    <footer class="retro-pe">
+        <button type="button" id="retroAnt" aria-label="Cartão anterior">&larr;</button>
+        <div class="retro-pontos" id="retroPontos"></div>
+        <span class="retro-conta" id="retroConta"></span>
+        <button type="button" id="retroProx" aria-label="Próximo cartão">&rarr;</button>
+    </footer>
+</div>
+<?php endif; ?>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="<?= assetUrl('/js/pwa.js') ?>"></script>
+<?php if ($retroLiberado): ?>
+<script src="<?= assetUrl('/js/retrospectiva.js') ?>"></script>
+<?php endif; ?>
 <script>
     /* ── Sidebar mobile ──────────────────────────── */
         const themeToggle = document.getElementById('themeToggle');
