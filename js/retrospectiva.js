@@ -14,6 +14,12 @@
   var dados = null, atual = 0, total = 0;
   var fundo, deck, pontos, conta, btAnt, btProx;
 
+  /* Até quando a rolagem é NOSSA e o ouvinte de scroll tem que ficar quieto.
+     Sem isto, apertar a seta duas vezes rápido não anda dois cartões: a
+     rolagem suave ainda está no meio do caminho, o ouvinte lê uma posição
+     intermediária e devolve `atual` pra trás, engolindo a segunda tecla. */
+  var nossaRolagemAte = 0;
+
   /* ── formatação ──────────────────────────────────────────────────────── */
   function n(v) { return Number(v || 0).toLocaleString('pt-BR'); }
 
@@ -469,6 +475,7 @@
 
   function ir(i) {
     atual = Math.max(0, Math.min(total - 1, i));
+    nossaRolagemAte = Date.now() + 700;
     deck.scrollTo({ left: deck.children[atual].offsetLeft });
     marcar();
   }
@@ -591,6 +598,7 @@
 
     deck.addEventListener('scroll', function () {
       if (!deck.clientWidth) return;
+      if (Date.now() < nossaRolagemAte) return;   // a rolagem é nossa; não corrija
       var i = Math.round(deck.scrollLeft / deck.clientWidth);
       if (i !== atual && i >= 0 && i < total) { atual = i; marcar(); }
     }, { passive: true });
