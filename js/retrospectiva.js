@@ -227,6 +227,16 @@
       corpo: spark(eu.sprints)
     }));
 
+    /* 3b — por onde o time andou (só pra quem já mudou de liga) */
+    if ((eu.ligas || []).length > 1) {
+      c.push(card({
+        olho: 'Por onde o seu time andou',
+        h1: eu.ligas.map(esc).join(' → '),
+        num: eu.ligas.length, numSub: 'ligas no caminho até aqui',
+        liga: n(lg.mudaram) + ' times já mudaram de liga na história da FBA — subir e descer faz parte.'
+      }));
+    }
+
     /* 4 — títulos */
     c.push(card({
       olho: eu.titulos ? 'A sua estante' : 'A sua estante, por enquanto',

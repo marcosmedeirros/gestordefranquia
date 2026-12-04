@@ -438,6 +438,21 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
     $g['sprints'] = retroPontosPorSprint($pdo, $tid);
     $g['temporadas'] = array_sum(array_map('count', $g['sprints']));
 
+    /* Por onde o time andou: a liga de cada sprint pontuado, comprimida nas
+       mudanças (ELITE, ELITE, NEXT vira ELITE → NEXT). team_season_points
+       guarda a liga da época — é o que deixa reconstruir a escalada mesmo
+       antes do teams_historico existir (ele só nasceu em 04/12/2026). */
+    $st = $pdo->prepare("SELECT league FROM team_season_points
+                          WHERE team_id = ?
+                       GROUP BY sprint_number, league
+                       ORDER BY sprint_number, MIN(season_number)");
+    $st->execute([$tid]);
+    $seq = [];
+    foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $l) {
+        if (!$seq || end($seq) !== $l) $seq[] = $l;
+    }
+    $g['ligas'] = $seq;
+
     $g['jogos'] = retroJogosDoUsuario($pdo, (int)$g['uid']);
     $g['jogadas'] = array_sum(array_column($g['jogos'], 'jogadas'));
     $g['seg'] = array_sum(array_column($g['jogos'], 'seg'));
@@ -533,6 +548,8 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
                                WHERE tr.status='accepted'")
                        + $um("SELECT COUNT(*) FROM multi_trade_items mti JOIN multi_trades mt
                                 ON mt.id=mti.trade_id WHERE mt.status='accepted'");
+    $d['mudaram']      = $um("SELECT COUNT(*) FROM (SELECT team_id FROM team_season_points
+                               GROUP BY team_id HAVING COUNT(DISTINCT league) > 1) z");
     $d['vagas_draft']  = $um("SELECT COUNT(*) FROM draft_order");
     $d['escolhas']     = $um("SELECT COUNT(*) FROM draft_order WHERE picked_player_id IS NOT NULL");
     $d['leiloes']      = $um("SELECT COUNT(*) FROM leilao_propostas");
