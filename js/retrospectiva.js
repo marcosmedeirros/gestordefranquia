@@ -669,70 +669,42 @@
   }
 
   /* ── a musiquinha de fundo ───────────────────────────────────────────────
-     Tocada pela Web Audio API, sintetizada aqui mesmo: nenhum arquivo pra
-     baixar, nenhum direito autoral pra dever. Quatro acordes em volta de lá
-     menor (Am7 → Fmaj7 → Cmaj7 → G6), um pad que respira, um baixo redondo e
-     um arpejo de caixinha de música por cima, tudo atrás de um passa-baixa
-     pra ficar de FUNDO mesmo. O navegador só deixa tocar depois de um gesto,
-     e tudo aqui nasce do clique no botão de abrir — então pode.
-     O botão de som do topo desliga, e a escolha fica no localStorage. */
-  var somCtx = null, somSaida = null, somTimer = null;
+     O tema que o Marcos escolheu, servido de /audio/retrospectiva.mp3 em
+     loop. O navegador só deixa tocar depois de um gesto, e o play() nasce
+     do clique no botão de abrir — então pode. O botão de som do topo
+     desliga, e a escolha fica guardada no localStorage. */
+  var somEl = null, somFade = null;
   var SOM_LEMBRA = 'retroSomDesligado';
-
-  /* Uma nota: frequência em semitons acima de A2 (110 Hz). */
-  function somNota(st, t, dura, tipo, pico, oitava) {
-    var o = somCtx.createOscillator(), g = somCtx.createGain();
-    o.type = tipo;
-    o.frequency.value = 110 * Math.pow(2, st / 12) * Math.pow(2, oitava || 0);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(pico, t + Math.min(0.35, dura * 0.3));
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
-    o.connect(g); g.connect(somSaida);
-    o.start(t); o.stop(t + dura + 0.05);
-  }
-
-  /* Um ciclo de 8 s: 4 acordes de 2 s. Se agenda e marca hora do próximo. */
-  var SOM_ACORDES = [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 7]];
-  function somCiclo(t0) {
-    SOM_ACORDES.forEach(function (ac, i) {
-      var t = t0 + i * 2;
-      somNota(ac[0], t, 2.2, 'sine', 0.16, -1);               // o baixo
-      ac.forEach(function (st) { somNota(st, t, 2.4, 'triangle', 0.045); });
-      for (var k = 0; k < 8; k++) {                           // o arpejo
-        somNota(ac[(k * 2 + i) % 4], t + k * 0.25, 0.42, 'triangle', 0.05, 2);
-      }
-    });
-    somTimer = setTimeout(function () { somCiclo(t0 + 8); }, (t0 + 8 - somCtx.currentTime - 1) * 1000);
-  }
+  var SOM_VOLUME = 0.35;
 
   function somToca() {
     if (localStorage.getItem(SOM_LEMBRA) === '1') { somBotao(); return; }
-    try {
-      if (!somCtx) {
-        somCtx = new (window.AudioContext || window.webkitAudioContext)();
-        var filtro = somCtx.createBiquadFilter();
-        filtro.type = 'lowpass'; filtro.frequency.value = 1500;
-        somSaida = somCtx.createGain();
-        somSaida.gain.value = 0.0001;
-        somSaida.connect(filtro); filtro.connect(somCtx.destination);
-      }
-      somCtx.resume();
-      somSaida.gain.cancelScheduledValues(somCtx.currentTime);
-      somSaida.gain.setValueAtTime(0.0001, somCtx.currentTime);
-      somSaida.gain.exponentialRampToValueAtTime(0.5, somCtx.currentTime + 1.6);
-      clearTimeout(somTimer);
-      somCiclo(somCtx.currentTime + 0.1);
-    } catch (e) { /* sem áudio, sem drama: a retrospectiva segue muda */ }
+    if (!somEl) {
+      somEl = document.createElement('audio');
+      somEl.id = 'retroAudio';
+      somEl.src = '/audio/retrospectiva.mp3';
+      somEl.loop = true;
+      somEl.preload = 'auto';
+      somEl.volume = 0;                           // o fade-in sobe daqui
+      document.body.appendChild(somEl);
+    }
+    clearInterval(somFade);
+    var p = somEl.play();
+    if (p && p.catch) p.catch(function () { /* autoplay barrado? segue muda */ });
+    somFade = setInterval(function () {           // sobe suave até o volume
+      somEl.volume = Math.min(SOM_VOLUME, somEl.volume + 0.03);
+      if (somEl.volume >= SOM_VOLUME) clearInterval(somFade);
+    }, 90);
     somBotao();
   }
 
   function somPara() {
-    if (!somCtx) return;
-    clearTimeout(somTimer);
-    somSaida.gain.cancelScheduledValues(somCtx.currentTime);
-    somSaida.gain.setValueAtTime(somSaida.gain.value, somCtx.currentTime);
-    somSaida.gain.exponentialRampToValueAtTime(0.0001, somCtx.currentTime + 0.6);
-    setTimeout(function () { if (somCtx) somCtx.suspend(); }, 700);
+    if (!somEl) return;
+    clearInterval(somFade);
+    somFade = setInterval(function () {           // desce suave e pausa
+      somEl.volume = Math.max(0, somEl.volume - 0.05);
+      if (somEl.volume <= 0) { clearInterval(somFade); somEl.pause(); }
+    }, 60);
   }
 
   function somBotao() {
