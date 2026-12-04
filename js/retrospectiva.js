@@ -459,7 +459,29 @@
     var x = cv.getContext('2d');
     var L = cv.width, A = cv.height, M = 84;          // M = margem
     var VERM = '#fc0025', CLARO = '#ff3d59', BRANCO = '#fff', CINZA = '#8b8b93';
+    var PE = 78, TOPO_PE = A - PE;                    // onde a faixa vermelha começa
     var F = function (p, t) { return (t || 800) + ' ' + p + 'px Montserrat, system-ui, sans-serif'; };
+
+    /* Texto que não cabe sai com reticências, medido de verdade. Cortar por
+       contagem de letra (slice) partia "All-Defensive 1º Time" no meio. */
+    function corta(txt, largura) {
+      txt = String(txt);
+      if (x.measureText(txt).width <= largura) return txt;
+      while (txt.length > 1 && x.measureText(txt + '…').width > largura) {
+        txt = txt.slice(0, -1);
+      }
+      return txt.replace(/[\s·-]+$/, '') + '…';
+    }
+
+    /* Fonte que encolhe até o texto caber na largura dada. */
+    function cabe(txt, largura, inicio, peso, minimo) {
+      var p = inicio;
+      x.font = F(p, peso);
+      while (p > (minimo || 20) && x.measureText(txt).width > largura) {
+        p -= 2; x.font = F(p, peso);
+      }
+      return p;
+    }
 
     x.fillStyle = '#0a0a0c'; x.fillRect(0, 0, L, A);
 
@@ -476,23 +498,25 @@
     /* Cabeçalho: o losango pequeno + o nome. */
     x.save();
     x.transform(1, 0, Math.tan(-12 * Math.PI / 180), 1, M, 0);
-    x.fillStyle = VERM; x.fillRect(0, 74, 30, 46);
+    x.fillStyle = VERM; x.fillRect(0, 70, 30, 46);
     x.restore();
     x.fillStyle = BRANCO; x.font = F(27, 800);
-    x.fillText('RETROSPECTIVA', M + 50, 108);
+    x.fillText('RETROSPECTIVA', M + 50, 104);
+    var larg = x.measureText('RETROSPECTIVA').width;
     x.fillStyle = CINZA;
-    x.fillText('FBA ' + (lg.ano || 2026), M + 50 + x.measureText('RETROSPECTIVA').width + 14, 108);
+    x.fillText('FBA ' + (lg.ano || 2026), M + 50 + larg + 14, 104);
 
     /* Nome e time. */
-    x.fillStyle = BRANCO; x.font = F(76, 900);
-    var nome = String(eu.gm);
-    if (x.measureText(nome).width > L - M * 2) { x.font = F(58, 900); }
-    x.fillText(nome, M, 268);
+    x.fillStyle = BRANCO;
+    cabe(String(eu.gm), L - M * 2, 76, 900, 40);
+    x.fillText(String(eu.gm), M, 252);
 
-    x.fillStyle = CLARO; x.font = F(31, 700);
-    x.fillText(String(eu.time), M, 322);
-    x.fillStyle = CINZA; x.font = F(25, 600);
-    x.fillText(eu.liga + ' · GM desde ' + eu.entrou, M, 366);
+    x.fillStyle = CLARO;
+    cabe(String(eu.time), L - M * 2, 31, 700, 20);
+    x.fillText(String(eu.time), M, 304);
+
+    x.fillStyle = CINZA; x.font = F(24, 600);
+    x.fillText(eu.liga + ' · GM desde ' + eu.entrou, M, 346);
 
     /* A grade dos seis números. */
     var itens = [
@@ -501,58 +525,78 @@
       [n(eu.trocas), 'TROCAS'],
       [String(eu.titulos), eu.titulos === 1 ? 'TÍTULO' : 'TÍTULOS'],
       [String(eu.picks), 'PICKS'],
-      [dur(eu.seg).replace(' min', 'min').replace(' h ', 'h '), 'DE JOGO']
+      [dur(eu.seg).replace(/ h /, 'h ').replace(/ min/, 'min'), 'DE JOGO']
     ];
-    var cw = (L - M * 2) / 3, y0 = 452, ch = 174;
+    var cw = (L - M * 2) / 3, y0 = 400, ch = 158;
     itens.forEach(function (it, i) {
       var cx = M + (i % 3) * cw, cy = y0 + Math.floor(i / 3) * ch;
       x.fillStyle = '#141414'; x.fillRect(cx, cy, cw - 10, ch - 14);
-      x.fillStyle = CLARO; x.font = F(50, 900);
-      var v = it[0];
-      if (x.measureText(v).width > cw - 34) x.font = F(34, 900);
-      x.fillText(v, cx + 18, cy + 78);
+      x.fillStyle = CLARO;
+      cabe(it[0], cw - 40, 50, 900, 26);
+      x.fillText(it[0], cx + 18, cy + 72);
       x.fillStyle = CINZA; x.font = F(19, 700);
-      x.fillText(it[1], cx + 18, cy + 116);
+      x.fillText(it[1], cx + 18, cy + 110);
     });
+
+    /* ── Daqui pra baixo, tudo é ancorado NO RODAPÉ, não no topo. ──────────
+       Antes era somado de cima pra baixo, e a última linha ("Mais jogado…")
+       acabava escondida atrás da faixa vermelha quando um nome era mais
+       comprido. Medindo de baixo pra cima isso não acontece mais. */
+
+    var ALT_LINHA = 72, QUANTOS = Math.min((eu.premiados || []).length, 4);
+    var yFav   = TOPO_PE - 42;                         // "Mais jogado: ..."
+    var yGames = yFav - 42;                            // a linha de horas
+    var yRotG  = yGames - 40;                          // "NO MENU GAMES"
+    var yLista = yRotG - 44 - QUANTOS * ALT_LINHA;     // onde as linhas começam
+    var yRotL  = yLista - 22;                          // "O MELHOR TIME..."
 
     /* O melhor time que ele teve. */
-    var yl = y0 + ch * 2 + 38;
-    x.fillStyle = CINZA; x.font = F(21, 700);
-    x.fillText('O MELHOR TIME QUE VOCÊ TEVE', M, yl);
-    yl += 20;
-    (eu.premiados || []).slice(0, 4).forEach(function (p, i) {
-      var ly = yl + i * 72;
-      x.fillStyle = i ? '#141414' : '#1a1a1a';
-      x.fillRect(M, ly, L - M * 2, 62);
-      x.fillStyle = i ? '#2a2a2a' : VERM;
-      x.fillRect(M, ly, 5, 62);
-      x.fillStyle = BRANCO; x.font = F(28, 700);
-      x.fillText(p.jogador, M + 26, ly + 29);
-      x.fillStyle = CINZA; x.font = F(18, 500);
-      x.fillText(p.premios.join(' · ').slice(0, 54), M + 26, ly + 52);
-      x.fillStyle = i ? BRANCO : CLARO; x.font = F(32, 900);
-      var q = p.n + 'x';
-      x.fillText(q, L - M - x.measureText(q).width - 18, ly + 40);
-    });
+    if (QUANTOS) {
+      x.fillStyle = CINZA; x.font = F(21, 700);
+      x.fillText('O MELHOR TIME QUE VOCÊ TEVE', M, yRotL);
+
+      eu.premiados.slice(0, 4).forEach(function (p, i) {
+        var ly = yLista + i * ALT_LINHA, alt = ALT_LINHA - 10;
+        x.fillStyle = i ? '#141414' : '#1a1a1a';
+        x.fillRect(M, ly, L - M * 2, alt);
+        x.fillStyle = i ? '#2a2a2a' : VERM;
+        x.fillRect(M, ly, 5, alt);
+
+        x.fillStyle = i ? BRANCO : CLARO; x.font = F(32, 900);
+        var q = p.n + 'x';
+        var qLarg = x.measureText(q).width;
+        x.fillText(q, L - M - qLarg - 18, ly + 40);
+
+        var espaco = (L - M * 2) - 26 - qLarg - 40;
+        x.fillStyle = BRANCO; x.font = F(28, 700);
+        x.fillText(corta(p.jogador, espaco), M + 26, ly + 28);
+        x.fillStyle = CINZA; x.font = F(19, 500);
+        x.fillText(corta(p.premios.join(' · '), espaco), M + 26, ly + 52);
+      });
+    }
 
     /* O que ele fez no menu Games. */
-    var yg = yl + Math.min((eu.premiados || []).length, 4) * 72 + 40;
     var fav = eu.jogos[0];
     x.fillStyle = CINZA; x.font = F(21, 700);
-    x.fillText('NO MENU GAMES', M, yg);
-    x.fillStyle = BRANCO; x.font = F(34, 800);
-    x.fillText(dur(eu.seg) + ' · ' + n(eu.jogadas) + ' partidas em ' + eu.jogos.length + ' jogos',
-               M, yg + 46);
+    x.fillText('NO MENU GAMES', M, yRotG);
+
+    x.fillStyle = BRANCO;
+    var linhaG = dur(eu.seg) + ' · ' + n(eu.jogadas) + ' partidas em ' + eu.jogos.length + ' jogos';
+    cabe(linhaG, L - M * 2, 34, 800, 22);
+    x.fillText(linhaG, M, yGames);
+
     if (fav) {
-      x.fillStyle = CLARO; x.font = F(27, 700);
-      x.fillText('Mais jogado: ' + fav.nome + ' (' + n(fav.jogadas) + ')', M, yg + 88);
+      x.fillStyle = CLARO;
+      var linhaF = 'Mais jogado: ' + fav.nome + ' (' + n(fav.jogadas) + ')';
+      cabe(linhaF, L - M * 2, 27, 700, 18);
+      x.fillText(linhaF, M, yFav);
     }
 
     /* Rodapé. */
-    x.fillStyle = VERM; x.fillRect(0, A - 78, L, 78);
+    x.fillStyle = VERM; x.fillRect(0, TOPO_PE, L, PE);
     x.fillStyle = BRANCO; x.font = F(26, 800);
     x.fillText('fbabrasil.com.br', M, A - 30);
-    x.font = F(22, 600);
+    x.font = F(21, 600);
     var dir = n(lg.gms) + ' GMs · ' + n(lg.fechadas) + ' trocas · ' + dur(lg.seg_games);
     x.fillText(dir, L - M - x.measureText(dir).width, A - 30);
   }
