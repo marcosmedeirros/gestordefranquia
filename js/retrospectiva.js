@@ -343,7 +343,7 @@
         h1: esc(fav.nome),
         num: fav.jogadas, numSub: 'partidas só nesse',
         corpo: grade([
-          [fav.seg ? dur(fav.seg) : (fav.diario ? 'uma por dia' : '—'), 'tempo nele'],
+          [tempoDoJogo(fav), fav.seg ? 'tempo nele' : 'como ele conta'],
           [favNaLiga ? favNaLiga.jogadas : '—', 'partidas na liga'],
           [favNaLiga ? pct(fav.jogadas, favNaLiga.jogadas) + '%' : '—', 'é seu']
         ]),
@@ -359,10 +359,14 @@
         olho: 'O que comeu mais do seu tempo',
         h1: esc(maisTempo.nome),
         num: dur(maisTempo.seg), numSub: 'em ' + n(maisTempo.jogadas) + ' partidas',
+        /* A última célula só compara com o vício quando o vício TEM tempo.
+           Com um jogo diário no topo (Apostas), "tempo no Apostas: —" não
+           compara nada; aí a célula vira o número de partidas dele. */
         corpo: grade([
           [dur(maisTempo.seg / maisTempo.jogadas), 'por partida'],
-          [n(fav.jogadas), 'partidas do ' + esc(fav.nome)],
-          [fav.seg ? dur(fav.seg) : '—', 'tempo no ' + esc(fav.nome)]
+          [pct(maisTempo.seg, eu.seg) + '%', 'do seu tempo no Games'],
+          fav.seg ? [dur(fav.seg), 'tempo no ' + esc(fav.nome)]
+                  : [n(fav.jogadas), 'partidas no ' + esc(fav.nome)]
         ])
       }));
     }
