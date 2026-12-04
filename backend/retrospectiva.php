@@ -64,12 +64,11 @@ const RETRO_CACHE_HORAS = 24;
  * onde     filtro extra opcional
  */
 const JOGOS_CATALOGO = [
-    /* APOSTAS NÃO TEM TEMPO DE JOGO (pedido do Marcos, 04/12/2026). O intervalo
-       entre dois palpites mede a pessoa percorrendo a lista de eventos do dia,
-       não ela jogando: palpite é um clique avulso, não partida. Contar aquilo
-       como hora de jogo inflava o jogo mais usado da liga com tempo que nunca
-       foi de jogo. Fica com partidas e com o que é dele mesmo — acerto. */
-    ['nome' => 'Apostas',        'tabela' => 'palpites',               'usuario' => 'id_usuario', 'tempo' => 'diario', 'rotulo' => 'palpite avulso'],
+    /* APOSTAS NÃO ESTÁ AQUI, E É DE PROPÓSITO (pedido do Marcos, 04/12/2026).
+       Palpite é um clique avulso, não partida: com 66 mil palpites ele
+       esmagava qualquer ranking de jogo e ainda aparecia DUAS vezes — no
+       ranking e no próprio cartão de apostas, que é de onde ele nunca saiu.
+       Os números de aposta vêm de `palpites`/`acertos` no payload, não daqui. */
     ['nome' => 'Flappy',         'tabela' => 'flappy_historico',       'usuario' => 'id_usuario', 'tempo' => 'lag',    'ts' => 'data_jogo'],
     ['nome' => 'Build',          'tabela' => 'build_partidas',         'usuario' => 'id_usuario', 'tempo' => 'direto', 'ini' => 'created_at', 'fim' => 'concluido_em', 'teto' => 3600],
     ['nome' => 'Copero',         'tabela' => 'copero_carreiras',       'usuario' => 'id_usuario', 'tempo' => 'lag',    'ts' => 'encerrada_em', 'onde' => 'encerrada_em IS NOT NULL'],
@@ -179,8 +178,7 @@ function retroJogosDoUsuario(PDO $pdo, int $uid): array
         $r = retroJogo($pdo, $j, $uid);
         if ($r['jogadas'] > 0) {
             $out[] = ['nome' => $j['nome'], 'jogadas' => $r['jogadas'], 'seg' => $r['seg'],
-                      'diario' => $j['tempo'] === 'diario',
-                      'rotulo' => $j['rotulo'] ?? null];
+                      'diario' => $j['tempo'] === 'diario'];
         }
     }
     usort($out, fn($a, $b) => $b['jogadas'] <=> $a['jogadas']);
@@ -281,6 +279,56 @@ function retroPontosPorSprint(PDO $pdo, int $tid): array
     }
     ksort($series);
     return $series;
+}
+
+/**
+ * O uso que UM GM fez do bot do WhatsApp no ano.
+ *
+ * O elo é o telefone: whatsapp_fila.pedido_por guarda o JID de quem pediu o
+ * comando, e users.phone guarda o número. Conta antiga de WhatsApp não tem o
+ * nono dígito no JID (5555997164253 vira 555597164253@...), então procura as
+ * duas formas. Sem telefone no cadastro, o bloco volta zerado — e o cartão
+ * simplesmente não aparece.
+ */
+function retroBotDoUsuario(PDO $pdo, int $uid): array
+{
+    $vazio = ['bot_pedidos' => 0, 'bot_favorito' => null, 'bot_favorito_n' => 0, 'bot_posicao' => 0];
+    try {
+        $st = $pdo->prepare("SELECT phone FROM users WHERE id = ?");
+        $st->execute([$uid]);
+        $num = preg_replace('/\D/', '', (string)$st->fetchColumn());
+        if ($num === '') return $vazio;
+
+        $jids = [$num . '@s.whatsapp.net'];
+        if (strlen($num) === 13 && $num[4] === '9') {
+            $jids[] = substr($num, 0, 4) . substr($num, 5) . '@s.whatsapp.net';
+        }
+        $marca = implode(',', array_fill(0, count($jids), '?'));
+
+        $st = $pdo->prepare("SELECT COUNT(*) FROM whatsapp_fila
+                              WHERE comando IS NOT NULL AND comando <> '' AND pedido_por IN ($marca)");
+        $st->execute($jids);
+        $pedidos = (int)$st->fetchColumn();
+        if (!$pedidos) return $vazio;
+
+        $st = $pdo->prepare("SELECT comando, COUNT(*) AS n FROM whatsapp_fila
+                              WHERE comando IS NOT NULL AND comando <> '' AND pedido_por IN ($marca)
+                           GROUP BY comando ORDER BY n DESC LIMIT 1");
+        $st->execute($jids);
+        $fav = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+
+        // A posição dele entre todo mundo que já pediu comando.
+        $st = $pdo->prepare("SELECT COUNT(*) + 1 FROM (
+                               SELECT pedido_por, COUNT(*) AS n FROM whatsapp_fila
+                                WHERE comando IS NOT NULL AND comando <> ''
+                             GROUP BY pedido_por) z WHERE z.n > ?");
+        $st->execute([$pedidos]);
+
+        return ['bot_pedidos'    => $pedidos,
+                'bot_favorito'   => $fav ? $fav['comando'] : null,
+                'bot_favorito_n' => $fav ? (int)$fav['n'] : 0,
+                'bot_posicao'    => (int)$st->fetchColumn()];
+    } catch (Throwable $e) { return $vazio; }
 }
 
 /**
@@ -394,6 +442,8 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
     $g['jogadas'] = array_sum(array_column($g['jogos'], 'jogadas'));
     $g['seg'] = array_sum(array_column($g['jogos'], 'seg'));
 
+    $g = array_merge($g, retroBotDoUsuario($pdo, (int)$g['uid']));
+
     return $g;
 }
 
@@ -439,6 +489,20 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
     $d['msgs']       = $um("SELECT COUNT(*) FROM whatsapp_fila");
     $d['comandos']   = $um("SELECT COUNT(*) FROM whatsapp_fila WHERE comando IS NOT NULL AND comando<>''");
     $d['dias_bot']   = $um("SELECT COALESCE(DATEDIFF(MAX(created_at), MIN(created_at)),0)+1 FROM whatsapp_fila");
+    $d['bot_pessoas']= $um("SELECT COUNT(DISTINCT pedido_por) FROM whatsapp_fila
+                             WHERE comando IS NOT NULL AND comando<>''");
+
+    // As mensagens do bot separadas por liga (o grupo diz de que liga ele é).
+    try {
+        $d['bot_por_liga'] = array_map(
+            fn($r) => ['liga' => $r['liga'], 'n' => (int)$r['n']],
+            $pdo->query("SELECT COALESCE(NULLIF(g.liga,''),'Geral') AS liga, COUNT(*) AS n
+                           FROM whatsapp_fila f
+                           JOIN whatsapp_grupos_comando g ON g.jid = f.destino
+                       GROUP BY COALESCE(NULLIF(g.liga,''),'Geral')
+                       ORDER BY n DESC")->fetchAll(PDO::FETCH_ASSOC)
+        );
+    } catch (Throwable $e) { $d['bot_por_liga'] = []; }
     $d['copero_jogos'] = $um("SELECT COALESCE(SUM(jogos),0) FROM copero_carreiras");
     $d['copero_gols']  = $um("SELECT COALESCE(SUM(gols),0) FROM copero_carreiras");
     $d['votos_copa']   = $um("SELECT COUNT(*) FROM copa_votos");
@@ -516,8 +580,7 @@ function retroDaLiga(PDO $pdo, bool $forcar = false): array
         catch (Throwable $e) { error_log('[retro] ' . $j['nome'] . ': ' . $e->getMessage()); continue; }
         if ($r['jogadas'] > 0) {
             $jogos[] = ['nome' => $j['nome'], 'jogadas' => $r['jogadas'], 'seg' => $r['seg'],
-                        'gms' => $r['gms'], 'diario' => $j['tempo'] === 'diario',
-                        'rotulo' => $j['rotulo'] ?? null];
+                        'gms' => $r['gms'], 'diario' => $j['tempo'] === 'diario'];
         }
     }
     usort($jogos, fn($a, $b) => $b['jogadas'] <=> $a['jogadas']);

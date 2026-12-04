@@ -28,7 +28,10 @@
    somando o que cada jogo credita sobra menos da metade do saldo real. Total
    geral do ano não existe no banco, então o cartão foi retirado em vez de
    mostrar número inventado. A moeda da LIGA (team_coins_log) é outra coisa —
-   essa tem log e dá total de verdade, se um dia ele pedir.
+   essa tem log e dá total de verdade, se um dia ele pedir. E DESDE 04/12/2026
+   o dado novo existe: migrations/migrate-games-moedas-log.php armou triggers
+   que gravam cada mudança em games_moedas_log — a retrospectiva de 2027 pode
+   trazer o cartão de volta somando os deltas de lá.
    ────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
@@ -67,7 +70,6 @@
      e um jogo jogado UMA vez só não tem intervalo pra medir: nos dois casos
      escrever "0 s" seria mentira, então não escreve. */
   function tempoDoJogo(j) {
-    if (j.rotulo) return j.rotulo;        // jogo com regra propria (Apostas)
     if (j.diario) return 'uma por dia';
     if (!j.seg) return 'sem medida';
     return dur(j.seg);
@@ -316,6 +318,22 @@
             n(lg.escolhas) + ' escolhas de draft em ' + n(lg.vagas_draft) + ' vagas.'
     }));
 
+    /* 10 — você e o bot do zap */
+    if (eu.bot_pedidos) {
+      c.push(card({
+        olho: 'Você e o bot',
+        num: eu.bot_pedidos, numSub: 'comandos que você pediu no zap',
+        corpo: grade([
+          ['/' + esc(eu.bot_favorito || '?'), 'o seu comando'],
+          [eu.bot_favorito_n, 'vezes só nele'],
+          [eu.bot_posicao + 'º', 'entre quem mais pede'],
+          [pct(eu.bot_pedidos, lg.comandos) + '%', 'de tudo que ele atendeu']
+        ]),
+        liga: 'O bot atendeu ' + n(lg.comandos) + ' comandos de ' + n(lg.bot_pessoas) +
+              ' pessoas diferentes no ano.'
+      }));
+    }
+
     /* 10 — horas no Games */
     c.push(card({
       olho: 'O seu tempo no menu Games',
@@ -441,6 +459,16 @@
         corpo: rank(lg.top_comandos.map(function (cm) { return ['/' + cm.comando, '', Number(cm.n)]; })),
         liga: n(Math.round(lg.msgs / Math.max(lg.dias_bot, 1))) + ' mensagens por dia, ' +
               lg.dias_bot + ' dias seguidos, ' + n(lg.comandos) + ' comandos atendidos.'
+      }));
+    }
+
+    /* 19b — o bot, liga por liga */
+    if ((lg.bot_por_liga || []).length) {
+      c.push(card({
+        daLiga: 1, olho: 'O bot, liga por liga',
+        num: lg.bot_pessoas, numSub: 'pessoas pediram comando no ano',
+        corpo: rank(lg.bot_por_liga.map(function (r) { return [r.liga, '', r.n]; })),
+        liga: 'Mensagens do bot nos grupos de cada liga — Chat-Off, Trade Block, Gameplay e ADM somados.'
       }));
     }
 
@@ -637,6 +665,89 @@
   function fechar() {
     fundo.classList.remove('aberto');
     document.body.classList.remove('retro-travado');
+    somPara();
+  }
+
+  /* ── a musiquinha de fundo ───────────────────────────────────────────────
+     Tocada pela Web Audio API, sintetizada aqui mesmo: nenhum arquivo pra
+     baixar, nenhum direito autoral pra dever. Quatro acordes em volta de lá
+     menor (Am7 → Fmaj7 → Cmaj7 → G6), um pad que respira, um baixo redondo e
+     um arpejo de caixinha de música por cima, tudo atrás de um passa-baixa
+     pra ficar de FUNDO mesmo. O navegador só deixa tocar depois de um gesto,
+     e tudo aqui nasce do clique no botão de abrir — então pode.
+     O botão de som do topo desliga, e a escolha fica no localStorage. */
+  var somCtx = null, somSaida = null, somTimer = null;
+  var SOM_LEMBRA = 'retroSomDesligado';
+
+  /* Uma nota: frequência em semitons acima de A2 (110 Hz). */
+  function somNota(st, t, dura, tipo, pico, oitava) {
+    var o = somCtx.createOscillator(), g = somCtx.createGain();
+    o.type = tipo;
+    o.frequency.value = 110 * Math.pow(2, st / 12) * Math.pow(2, oitava || 0);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(pico, t + Math.min(0.35, dura * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+    o.connect(g); g.connect(somSaida);
+    o.start(t); o.stop(t + dura + 0.05);
+  }
+
+  /* Um ciclo de 8 s: 4 acordes de 2 s. Se agenda e marca hora do próximo. */
+  var SOM_ACORDES = [[0, 3, 7, 10], [-4, 0, 3, 7], [3, 7, 10, 14], [-2, 2, 5, 7]];
+  function somCiclo(t0) {
+    SOM_ACORDES.forEach(function (ac, i) {
+      var t = t0 + i * 2;
+      somNota(ac[0], t, 2.2, 'sine', 0.16, -1);               // o baixo
+      ac.forEach(function (st) { somNota(st, t, 2.4, 'triangle', 0.045); });
+      for (var k = 0; k < 8; k++) {                           // o arpejo
+        somNota(ac[(k * 2 + i) % 4], t + k * 0.25, 0.42, 'triangle', 0.05, 2);
+      }
+    });
+    somTimer = setTimeout(function () { somCiclo(t0 + 8); }, (t0 + 8 - somCtx.currentTime - 1) * 1000);
+  }
+
+  function somToca() {
+    if (localStorage.getItem(SOM_LEMBRA) === '1') { somBotao(); return; }
+    try {
+      if (!somCtx) {
+        somCtx = new (window.AudioContext || window.webkitAudioContext)();
+        var filtro = somCtx.createBiquadFilter();
+        filtro.type = 'lowpass'; filtro.frequency.value = 1500;
+        somSaida = somCtx.createGain();
+        somSaida.gain.value = 0.0001;
+        somSaida.connect(filtro); filtro.connect(somCtx.destination);
+      }
+      somCtx.resume();
+      somSaida.gain.cancelScheduledValues(somCtx.currentTime);
+      somSaida.gain.setValueAtTime(0.0001, somCtx.currentTime);
+      somSaida.gain.exponentialRampToValueAtTime(0.5, somCtx.currentTime + 1.6);
+      clearTimeout(somTimer);
+      somCiclo(somCtx.currentTime + 0.1);
+    } catch (e) { /* sem áudio, sem drama: a retrospectiva segue muda */ }
+    somBotao();
+  }
+
+  function somPara() {
+    if (!somCtx) return;
+    clearTimeout(somTimer);
+    somSaida.gain.cancelScheduledValues(somCtx.currentTime);
+    somSaida.gain.setValueAtTime(somSaida.gain.value, somCtx.currentTime);
+    somSaida.gain.exponentialRampToValueAtTime(0.0001, somCtx.currentTime + 0.6);
+    setTimeout(function () { if (somCtx) somCtx.suspend(); }, 700);
+  }
+
+  function somBotao() {
+    var bt = document.getElementById('retroSom');
+    if (!bt) return;
+    var mudo = localStorage.getItem(SOM_LEMBRA) === '1';
+    bt.innerHTML = '<i class="bi bi-volume-' + (mudo ? 'mute' : 'up') + '-fill"></i>';
+    bt.setAttribute('aria-label', mudo ? 'Ligar a música' : 'Desligar a música');
+    bt.classList.toggle('mudo', mudo);
+  }
+
+  function somTroca() {
+    var mudo = localStorage.getItem(SOM_LEMBRA) === '1';
+    if (mudo) { localStorage.removeItem(SOM_LEMBRA); somToca(); }
+    else { localStorage.setItem(SOM_LEMBRA, '1'); somPara(); somBotao(); }
   }
 
   /* ── animação ────────────────────────────────────────────────────────── */
@@ -757,6 +868,7 @@
   function abrir(bt) {
     fundo.classList.add('aberto');
     document.body.classList.add('retro-travado');
+    somToca();
 
     if (dados) { desenhar(); return; }
 
@@ -793,6 +905,9 @@
 
     var fx = document.getElementById('retroFechar');
     if (fx) fx.addEventListener('click', fechar);
+
+    var som = document.getElementById('retroSom');
+    if (som) som.addEventListener('click', somTroca);
 
     btAnt.addEventListener('click', function () { ir(atual - 1); });
     btProx.addEventListener('click', function () { ir(atual + 1); });

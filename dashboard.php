@@ -2472,7 +2472,12 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
             <span class="retro-losango" aria-hidden="true"></span>
             <span>Retrospectiva <i>FBA</i> <?= date('Y') ?></span>
         </div>
-        <button type="button" class="retro-fechar" id="retroFechar" aria-label="Fechar">&times;</button>
+        <div class="retro-topo-bts">
+            <button type="button" class="retro-som" id="retroSom" aria-label="Desligar a música">
+                <i class="bi bi-volume-up-fill"></i>
+            </button>
+            <button type="button" class="retro-fechar" id="retroFechar" aria-label="Fechar">&times;</button>
+        </div>
     </header>
     <div class="retro-deck" id="retroDeck" tabindex="0" aria-label="Retrospectiva, cartão por cartão"></div>
     <footer class="retro-pe">

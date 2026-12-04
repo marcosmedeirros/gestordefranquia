@@ -110,13 +110,16 @@ body.retro-travado { overflow: hidden; }
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .retro-marca span i { font-style: normal; color: var(--retro-texto3); }
-.retro-fechar {
-  margin-left: auto; flex: none;
+.retro-topo-bts { margin-left: auto; flex: none; display: flex; gap: 8px; }
+.retro-fechar, .retro-som {
+  flex: none;
   background: var(--retro-painel); border: 1px solid var(--retro-borda);
   color: var(--retro-texto); width: 36px; height: 36px; border-radius: 8px;
   font-size: 18px; line-height: 1; cursor: pointer;
 }
-.retro-fechar:hover { border-color: var(--retro-vermelho); color: var(--retro-claro); }
+.retro-som { font-size: 15px; }
+.retro-som.mudo { color: var(--retro-texto3); }
+.retro-fechar:hover, .retro-som:hover { border-color: var(--retro-vermelho); color: var(--retro-claro); }
 
 /* O deck: um cartão por tela, correndo pro lado. */
 .retro-deck {
