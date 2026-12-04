@@ -438,14 +438,18 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
     $g['sprints'] = retroPontosPorSprint($pdo, $tid);
     $g['temporadas'] = array_sum(array_map('count', $g['sprints']));
 
-    /* Por onde o time andou: a liga de cada sprint pontuado, comprimida nas
-       mudanças (ELITE, ELITE, NEXT vira ELITE → NEXT). team_season_points
+    /* Por onde o time andou: a liga de cada temporada pontuada, comprimida
+       nas mudanças (NEXT, NEXT, ELITE vira NEXT → ELITE). team_season_points
        guarda a liga da época — é o que deixa reconstruir a escalada mesmo
-       antes do teams_historico existir (ele só nasceu em 04/12/2026). */
-    $st = $pdo->prepare("SELECT league FROM team_season_points
-                          WHERE team_id = ?
-                       GROUP BY sprint_number, league
-                       ORDER BY sprint_number, MIN(season_number)");
+       antes do teams_historico existir (ele só nasceu em 04/12/2026).
+       A ordem vem de seasons.sprint_id, NUNCA de tsp.sprint_number: um
+       backfill de 16/06/2026 gravou 324 linhas com o ID do sprint (27) na
+       coluna de número, e ordenar por ela inventava uma volta pra NEXT que
+       nunca existiu. retroPontosPorSprint desvia do mesmo buraco. */
+    $st = $pdo->prepare("SELECT tsp.league FROM team_season_points tsp
+                           JOIN seasons s ON s.id = tsp.season_id
+                          WHERE tsp.team_id = ?
+                       ORDER BY s.sprint_id, s.season_number");
     $st->execute([$tid]);
     $seq = [];
     foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $l) {
