@@ -483,18 +483,19 @@ function _collectBracketPayload() {
         return String(m.t1.id) === m.w ? String(m.t2.id) : String(m.t1.id);
     };
     // Cada confronto vira uma série: os dois times, quem passou e em quantos
-    // jogos. Série sem o número de jogos é descartada — meia série gravada
-    // viraria "4-0" na leitura, que é diferente de "não informado".
+    // jogos. Sem o número de jogos a série SOBE MESMO ASSIM, com jogos null —
+    // o banco guarda "placar não informado" e o /confronto mostra ao menos
+    // quem venceu. (Antes era descartada, e a série sumia inteira.)
     const series = [];
     const addSerie = (m, fase, conferencia) => {
-        if (!m?.w || !m.t1 || !m.t2 || !m.g) return;
+        if (!m?.w || !m.t1 || !m.t2) return;
         series.push({
             fase,
             conferencia: conferencia ? conferencia.toUpperCase() : null,
             team_a_id: Number(m.t1.id),
             team_b_id: Number(m.t2.id),
             winner_team_id: Number(m.w),
-            jogos: Number(m.g),
+            jogos: m.g ? Number(m.g) : null,
         });
     };
     ['leste', 'oeste'].forEach((conf) => {

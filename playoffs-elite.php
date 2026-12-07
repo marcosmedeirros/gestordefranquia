@@ -234,7 +234,9 @@ function placar(jogos) {
 /* ── Leitura ──────────────────────────────────────────────────── */
 
 function serieHtml(s, seeds) {
-  const p = placar(s.jogos) || ['?', '?'];
+  // Série sem placar lançado (jogos null): o vencedor segue destacado e os
+  // números viram traço, em vez de inventar um 4-0.
+  const p = placar(s.jogos) || ['–', '–'];
   const aVenceu = s.vencedor === s.a;
   const [ea, eb] = aVenceu ? p : [p[1], p[0]];
   const seed = id => seeds[id] ? `<span class="seed">${seeds[id]}º</span>` : '';
@@ -454,9 +456,10 @@ async function poSalvar(id) {
     const b = Number(l.querySelector('.po-b').value || 0);
     const v = Number(l.querySelector('.po-v').value || 0);
     const j = Number(l.querySelector('.po-j').value || 0);
-    if (!a || !b || !v || !j) return;            // linha em branco: sem drama
+    if (!a || !b || !v) return;                  // linha em branco: sem drama
+    // Placar é opcional: sem ele a série sobe com jogos null (só o vencedor).
     series.push({ fase: l.dataset.fase, conferencia: l.dataset.conf || null,
-                  team_a_id: a, team_b_id: b, winner_team_id: v, jogos: j });
+                  team_a_id: a, team_b_id: b, winner_team_id: v, jogos: j || null });
   });
 
   msg.className = 'po-ed-msg';
@@ -490,7 +493,7 @@ function resumoDaTemporada(t) {
     const p = placar(final.jogos);
     const perdedor = final.vencedor === final.a ? final.b : final.a;
     return `<span class="campeao"><i class="bi bi-trophy-fill"></i> ${esc(nomeTime(final.vencedor))}</span>
-            <span style="color:var(--text-3)">venceu ${esc(nomeTime(perdedor))} por ${p[0]}-${p[1]}</span>`;
+            <span style="color:var(--text-3)">venceu ${esc(nomeTime(perdedor))}${p ? ` por ${p[0]}-${p[1]}` : ''}</span>`;
   }
   const oficial = (t.podio?.champion || [])[0];
   if (t.series.length) {

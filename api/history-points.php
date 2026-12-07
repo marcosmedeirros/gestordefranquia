@@ -700,7 +700,9 @@ try {
                         $round = (string)($sr['round'] ?? '');
                         $games = (int)($sr['games'] ?? 0);
                         if ($tid <= 0 || !isset($faseSql[$round])) continue;
-                        if ($games < 4 || $games > 7) continue;
+                        // Sem o número de jogos a série entra com placar NULL
+                        // (só o vencedor); número errado continua fora.
+                        if ($games !== 0 && ($games < 4 || $games > 7)) continue;
 
                         $stConfronto->execute([$seasonId, $faseSql[$round], $tid]);
                         $m = $stConfronto->fetch(PDO::FETCH_ASSOC);

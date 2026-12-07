@@ -41,7 +41,7 @@ function ensurePlayoffSeriesTable(PDO $pdo): void
             team_a_id INT NOT NULL,
             team_b_id INT NOT NULL,
             winner_team_id INT NOT NULL,
-            jogos TINYINT NOT NULL,
+            jogos TINYINT NULL,
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             INDEX idx_ps_season (season_id),
             INDEX idx_ps_a (team_a_id),
@@ -105,7 +105,7 @@ function ensurePlayoffSeriesTableCriar(PDO $pdo): void
         team_a_id INT NOT NULL,
         team_b_id INT NOT NULL,
         winner_team_id INT NOT NULL,
-        jogos TINYINT NOT NULL,
+        jogos TINYINT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX idx_ps_season (season_id),
         INDEX idx_ps_a (team_a_id),
@@ -156,10 +156,15 @@ function salvarPlayoffSeries(PDO $pdo, int $seasonId, string $league, array $ser
         // O vencedor tem que ser um dos dois — senão dá pra gravar um terceiro
         // time como campeão de uma série que ele não jogou.
         if ($w !== $a && $w !== $b)        { $ignoradas[] = 'vencedor não é um dos dois times'; continue; }
-        if (playoffPlacarPorJogos($j) === null) { $ignoradas[] = "número de jogos inválido: {$j}"; continue; }
+        // Sem o número de jogos a série entra MESMO ASSIM, só com o vencedor
+        // (pedido do Marcos, 07/12/2026: a T15 Coyotes x Goats sumiu do
+        // /confronto porque ninguém lançou o placar — perder a série inteira
+        // por falta do placar apaga o que de fato se sabe, quem passou).
+        // Número informado e errado continua sendo recusado.
+        if ($j !== 0 && playoffPlacarPorJogos($j) === null) { $ignoradas[] = "número de jogos inválido: {$j}"; continue; }
 
         $conf = strtoupper((string)($s['conferencia'] ?? ''));
-        $validas[] = [$seasonId, $league, $fase, in_array($conf, ['LESTE','OESTE'], true) ? $conf : null, $a, $b, $w, $j];
+        $validas[] = [$seasonId, $league, $fase, in_array($conf, ['LESTE','OESTE'], true) ? $conf : null, $a, $b, $w, $j ?: null];
     }
 
     // Quem chama pode já estar numa transação — os dois pontos que gravam
