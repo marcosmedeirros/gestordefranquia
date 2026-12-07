@@ -53,6 +53,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$r['ok']) tvResponde(['success' => false, 'error' => $r['erro'] ?? 'Falhou.'], 400);
     } elseif ($acao === 'desfazer_progressao') {
         travaElencoDesfazerProgressao($pdo, $liga);
+    } elseif ($acao === 'liberar' || $acao === 'revogar_liberacao') {
+        $teamId = (int)($corpo['team_id'] ?? 0);
+        $st = $pdo->prepare('SELECT league FROM teams WHERE id = ?');
+        $st->execute([$teamId]);
+        if (($st->fetchColumn() ?: '') !== $liga) {
+            tvResponde(['success' => false, 'error' => 'Esse time não é desta liga.'], 400);
+        }
+        if ($acao === 'liberar') {
+            $r = travaElencoLiberar($pdo, $liga, $teamId, $uid, (string)($corpo['motivo'] ?? ''));
+            if (!$r['ok']) tvResponde(['success' => false, 'error' => $r['erro'] ?? 'Falhou.'], 400);
+        } else {
+            travaElencoRevogarLiberacao($pdo, $liga, $teamId);
+        }
     } else {
         tvResponde(['success' => false, 'error' => 'Ação desconhecida.'], 400);
     }
@@ -75,6 +88,7 @@ tvResponde([
     'progressao_por' => $emProg ? travaElencoQuemMarcou($pdo, $liga) : null,
     'temporada'      => $temp ? (int)$temp['season_number'] : null,
     'times_total'    => count($times),
-    'times_bloqueados' => count(array_filter($times, fn($t) => $t['bloqueado'])),
+    // Liberado à mão deve, mas não está preso — não entra na conta.
+    'times_bloqueados' => count(array_filter($times, fn($t) => $t['bloqueado'] && empty($t['liberado']))),
     'times'          => $times,
 ]);

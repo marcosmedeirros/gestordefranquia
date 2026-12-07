@@ -10926,6 +10926,27 @@ function _travaSelo(t) {
   return p.length ? p.join(' + ') : `${t.tem}/${t.precisa}`;
 }
 
+/* O badge de um time devendo, com o "liberar" dentro. Liberar é por time e só
+   pra cobrança desta temporada (caso Jokers, 07/12/2026: a live não mostrou a
+   coluna de jogos e a GM ficou presa sem ter o que lançar). */
+function _travaBadgeDevendo(liga, t) {
+  return `<span class="badge bg-secondary">${escapeHtml(t.nome)} · ${_travaSelo(t)}
+            <a href="#" data-nome="${escapeHtml(t.nome)}" style="color:#25c677;margin-left:4px;text-decoration:none"
+               title="Deixa este time trocar mesmo com a pendência (ela continua aparecendo)"
+               onclick="travaElencoLiberarTime('${liga}', ${t.id}, this.dataset.nome);return false">liberar</a></span>`;
+}
+
+/* Os já liberados à mão: devem, mas trocam — com o "revogar" do lado. */
+function _travaLiberados(liga, libs) {
+  if (!libs.length) return '';
+  return `<div style="font-size:11px;color:var(--text-3);margin-top:6px">
+            Liberados à mão (a pendência continua): ${libs.map(t =>
+              `<span class="badge" style="background:rgba(37,198,119,.15);color:#25c677">${escapeHtml(t.nome)} · ${_travaSelo(t)}
+                 <a href="#" data-nome="${escapeHtml(t.nome)}" style="color:#e66;margin-left:4px;text-decoration:none"
+                    onclick="travaElencoRevogarTime('${liga}', ${t.id}, this.dataset.nome);return false">revogar</a></span>`).join(' ')}
+          </div>`;
+}
+
 async function carregarTravaElenco(league) {
   const caixas = travaElencoCaixas(league);
   if (!caixas.length) return;
@@ -10944,7 +10965,8 @@ async function carregarTravaElenco(league) {
 function renderTravaElencoJanela(box, d) {
   const liga = d.league;
   const prog = d.modo === 'letras';
-  const bloq = (d.times || []).filter(t => t.bloqueado);
+  const bloq = (d.times || []).filter(t => t.bloqueado && !t.liberado);
+  const libs = (d.times || []).filter(t => t.liberado);
   const regra = _travaRegra(d, false);
   const quando = prog && d.progressao_em ? ` · clicada em ${escapeHtml(String(d.progressao_em).slice(0, 16).replace('T', ' '))}` : '';
   box.innerHTML = `
@@ -10966,7 +10988,8 @@ function renderTravaElencoJanela(box, d) {
       ${_travaMarcada(d)}
       <span class="lgcfg-falta">${regra}${quando}${bloq.length ? ` · <b>${bloq.length}</b> de ${d.times_total} times ${d.ativa ? 'sem poder trocar' : 'ficariam sem trocar'}` : ''}</span>
       ${bloq.length ? `<details style="font-size:10.5px;color:var(--text-3)"><summary style="cursor:pointer">ver times</summary>
-        <div class="d-flex flex-wrap gap-1 mt-1">${bloq.map(t => `<span class="badge bg-secondary">${escapeHtml(t.nome)} · ${_travaSelo(t)}</span>`).join('')}</div></details>` : ''}
+        <div class="d-flex flex-wrap gap-1 mt-1">${bloq.map(t => _travaBadgeDevendo(liga, t)).join('')}</div></details>` : ''}
+      ${_travaLiberados(liga, libs)}
     </div>`;
 }
 
@@ -10974,7 +10997,8 @@ function renderTravaElenco(box, d) {
   if (box.dataset.travaVariante === 'janela') { renderTravaElencoJanela(box, d); return; }
   const liga = d.league;
   const prog = d.modo === 'letras';
-  const bloq = (d.times || []).filter(t => t.bloqueado);
+  const bloq = (d.times || []).filter(t => t.bloqueado && !t.liberado);
+  const libs = (d.times || []).filter(t => t.liberado);
   const selo = d.ativa
     ? 'background:rgba(37,198,119,.15);color:#25c677;border:1px solid rgba(37,198,119,.25)'
     : 'background:var(--panel-3);color:var(--text-3);border:1px solid var(--border)';
@@ -11009,9 +11033,10 @@ function renderTravaElenco(box, d) {
       ${bloq.length
         ? `<details style="margin-top:8px">
              <summary style="cursor:pointer;font-size:11px;color:var(--text-2)">${d.ativa ? 'Sem poder trocar agora' : 'Ficariam sem poder trocar se ligasse'}: <b>${bloq.length}</b> de ${d.times_total} times</summary>
-             <div class="d-flex flex-wrap gap-2 mt-2">${bloq.map(t => `<span class="badge bg-secondary">${escapeHtml(t.nome)} · ${_travaSelo(t)}</span>`).join('')}</div>
+             <div class="d-flex flex-wrap gap-2 mt-2">${bloq.map(t => _travaBadgeDevendo(liga, t)).join('')}</div>
            </details>`
-        : '<div style="font-size:11px;color:#25c677;margin-top:8px"><i class="bi bi-check-circle-fill me-1"></i>Todos os times cumprem a regra de agora.</div>'}`;
+        : '<div style="font-size:11px;color:#25c677;margin-top:8px"><i class="bi bi-check-circle-fill me-1"></i>Todos os times cumprem a regra de agora.</div>'}
+      ${_travaLiberados(liga, libs)}`;
 }
 
 async function travaElencoAcao(liga, corpo, okMsg) {
@@ -11057,6 +11082,22 @@ async function travaElencoProgressao(liga) {
     // O render da resposta já troca os botões; este recarregar cobre o erro.
     carregarTravaElenco(liga);
   }
+}
+
+async function travaElencoLiberarTime(liga, teamId, nome) {
+  if (!await confirmarSite(
+        `Liberar ${nome} da trava?\n\nO time volta a enviar e aceitar trocas mesmo com a pendência — ela continua aparecendo no painel e no /atualizados. Vale só pra cobrança desta temporada; quando a cobrança virar, a liberação expira sozinha.`,
+        { titulo: 'Liberar time da trava', confirmar: 'Liberar' })) return;
+  await travaElencoAcao(liga, { action: 'liberar', team_id: teamId, motivo: 'Liberado pelo painel' },
+    `${nome} liberado pra trocar.`);
+}
+
+async function travaElencoRevogarTime(liga, teamId, nome) {
+  if (!await confirmarSite(
+        `Revogar a liberação de ${nome}?\n\nSe a pendência ainda existir, o time volta a ficar sem trocar.`,
+        { titulo: 'Revogar liberação', confirmar: 'Revogar', perigo: true })) return;
+  await travaElencoAcao(liga, { action: 'revogar_liberacao', team_id: teamId },
+    `Liberação de ${nome} revogada.`);
 }
 
 async function travaElencoDesfazerProgressao(liga) {

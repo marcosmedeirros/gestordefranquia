@@ -74,7 +74,69 @@ function travaElencoGarantirTabelas(PDO $pdo): void
         hash      CHAR(32) NOT NULL,
         PRIMARY KEY (season_id, player_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+    /* LIBERAÇÃO À MÃO, time a time (caso Jokers, 07/12/2026: a live não mostrou
+       as colunas de jogos, a GM lançou as estatísticas com games = 0 e ficou
+       presa sem ter o que fazer). A linha diz "este time pode trocar mesmo
+       devendo", amarrada à temporada que a trava está cobrando — quando a
+       cobrança passar pra temporada seguinte, a liberação expira sozinha. A
+       dívida continua aparecendo (no /atualizados e no painel): liberar não é
+       perdoar, é não segurar o time por um dado que ele ainda não tem. */
+    $pdo->exec("CREATE TABLE IF NOT EXISTS elenco_trava_liberacoes (
+        team_id    INT NOT NULL,
+        season_id  INT NOT NULL,
+        league     VARCHAR(10) NOT NULL,
+        motivo     VARCHAR(200) NULL,
+        criado_por INT NULL,
+        criado_em  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (team_id, season_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
     $ok = true;
+}
+
+/** O time foi liberado à mão da cobrança desta temporada? */
+function travaElencoLiberado(PDO $pdo, int $teamId, int $seasonStats): bool
+{
+    if ($teamId <= 0 || $seasonStats <= 0) return false;
+    try {
+        travaElencoGarantirTabelas($pdo);
+        $st = $pdo->prepare('SELECT 1 FROM elenco_trava_liberacoes WHERE team_id = ? AND season_id = ? LIMIT 1');
+        $st->execute([$teamId, $seasonStats]);
+        return (bool)$st->fetchColumn();
+    } catch (Throwable $e) {
+        error_log('[trava-elenco] liberado: ' . $e->getMessage());
+        return false;
+    }
+}
+
+/**
+ * Libera um time da trava, na cobrança de agora.
+ *
+ * @return array{ok:bool,erro?:string}
+ */
+function travaElencoLiberar(PDO $pdo, string $liga, int $teamId, int $adminId, string $motivo = ''): array
+{
+    $liga = strtoupper(trim($liga));
+    travaElencoGarantirTabelas($pdo);
+    $ctx = travaElencoContexto($pdo, $liga);
+    $seasonStats = (int)$ctx['season_stats'];
+    if ($seasonStats <= 0) return ['ok' => false, 'erro' => 'A trava não está cobrando nada agora — não há o que liberar.'];
+    $pdo->prepare("INSERT INTO elenco_trava_liberacoes (team_id, season_id, league, motivo, criado_por)
+                   VALUES (?,?,?,?,?)
+                   ON DUPLICATE KEY UPDATE motivo = VALUES(motivo), criado_por = VALUES(criado_por)")
+        ->execute([$teamId, $seasonStats, $liga, mb_substr(trim($motivo), 0, 200) ?: null, $adminId ?: null]);
+    return ['ok' => true];
+}
+
+/** Desfaz a liberação (o time volta a responder à trava normalmente). */
+function travaElencoRevogarLiberacao(PDO $pdo, string $liga, int $teamId): void
+{
+    $liga = strtoupper(trim($liga));
+    travaElencoGarantirTabelas($pdo);
+    $ctx = travaElencoContexto($pdo, $liga);
+    if ((int)$ctx['season_stats'] <= 0) return;
+    $pdo->prepare('DELETE FROM elenco_trava_liberacoes WHERE team_id = ? AND season_id = ?')
+        ->execute([$teamId, (int)$ctx['season_stats']]);
 }
 
 /** A configuração da liga (com os padrões quando ainda não existe linha). */
@@ -402,6 +464,14 @@ function travaElencoEstadoDoTime(PDO $pdo, int $teamId, string $liga, ?array $cf
     $base['temporada'] = $p['stats']['temporada'];
     $base['bloqueado'] = !$p['stats']['ok'] || !$p['letras']['ok'];
 
+    /* Liberado à mão passa por cima da dívida: o time troca, e a dívida segue
+       visível pra quem pergunta (painel, /atualizados). */
+    if ($base['bloqueado'] && travaElencoLiberado($pdo, $teamId, (int)$ctx['season_stats'])) {
+        $base['bloqueado'] = false;
+        $base['liberado']  = true;
+        return $base;
+    }
+
     /* `modo`/`tem` existem desde quando a trava cobrava UM ponto só, e quem
        lê (pendências, simulador, painel) ainda conta com eles. Apontam pro
        primeiro ponto em falta — a estatística na frente, porque é o trabalho
@@ -534,6 +604,7 @@ function travaElencoTimesDaLiga(PDO $pdo, string $liga): array
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
         $p = travaElencoPontos($pdo, (int)$t["id"], $ctx, $cfgAvaliar);
         $modo = !$p['stats']['ok'] ? 'estatisticas' : (!$p['letras']['ok'] ? 'letras' : null);
+        $deve = !$p['stats']['ok'] || !$p['letras']['ok'];
         $out[] = [
             'id' => (int)$t['id'], 'nome' => (string)$t['nome'],
             'modo' => $modo,
@@ -541,7 +612,10 @@ function travaElencoTimesDaLiga(PDO $pdo, string $liga): array
             // desenhava "x/6" antes de a trava cobrar os dois.
             'tem' => $modo === 'letras' ? $p['letras']['tem'] : $p['stats']['tem'],
             'precisa' => (int)$ctx['precisa'],
-            'bloqueado' => !$p['stats']['ok'] || !$p['letras']['ok'],
+            // Aqui `bloqueado` é a DÍVIDA (o painel quer ver quem deve);
+            // `liberado` diz se ela está segurando troca de verdade.
+            'bloqueado' => $deve,
+            'liberado'  => $deve && travaElencoLiberado($pdo, (int)$t['id'], (int)$ctx['season_stats']),
             'stats' => $p['stats'], 'letras' => $p['letras'],
         ];
     }
