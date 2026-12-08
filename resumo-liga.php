@@ -417,6 +417,9 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .tb-cls th:nth-child(3){width:76px}
 .tb-cls th:nth-child(4){width:54px}
 .tb-cls td.time{overflow:hidden}
+/* Na linha do próprio time o selo "VOCÊ" já diz quem é o GM; mantendo o nome
+   dele ali, era a única linha da tabela que cortava com reticências. */
+.tb-cls tr.meu-tr .gm{display:none}
 .tb-cls th,.tb-cls td{padding-left:14px;padding-right:14px}
 .tb th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);text-align:left;padding:10px 18px;border-bottom:1px solid var(--border)}
 .tb td{padding:8px 18px;border-bottom:1px solid var(--border);color:var(--text-2)}
