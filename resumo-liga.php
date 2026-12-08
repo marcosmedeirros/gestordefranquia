@@ -1,12 +1,18 @@
 <?php
 /**
- * FIM DE SPRINT — o resumo da liga (pedido do Marcos, 08/12/2026; refeito no
- * mesmo dia depois do veredito: "achei uma tela bem feia").
+ * FIM DE SPRINT — o resumo da liga (pedido do Marcos, 08/12/2026).
  *
  * É O RESUMO DE FINAL DE SPRINT, não de temporada: a tela que o GM vê quando
  * o ciclo da liga dele fecha (a ROOKIE foi a primeira). Tela cheia, SEM menu
  * lateral — o sprint acabou, não há mais nada pra operar ali — e com a
  * jornada do PRÓPRIO time em destaque antes do resto da liga.
+ *
+ * LOGO EM TUDO ("use logos, SEMPRE use LOGOS", 08/12/2026): time que aparece
+ * na tela aparece com escudo. A fonte é teams.photo_url — a mesma do resto do
+ * app —, com /img/default-team.png quando falta (1 time da NEXT não tem), e
+ * onerror no <img> pro caso de arquivo sumido. O mapa de escudos é carregado
+ * de uma vez pra TODOS os times, não só os da liga: campeão de sprint antigo
+ * pode ter mudado de liga, e sem isso ele apareceria sem escudo.
  *
  * ADMIN NUNCA FICA PRESO: sem faixa, sem aviso — só dois controles discretos
  * no topo direito: o botão "Painel admin" (o caminho de volta pro admin.php,
@@ -52,6 +58,18 @@ $q = function (string $sql, array $p = []) use ($pdo): array {
     catch (Throwable $e) { error_log('[resumo-liga] ' . $e->getMessage()); return []; }
 };
 
+// O mapa de escudos e nomes, de TODOS os times (ver cabeçalho).
+$TIMES = [];
+foreach ($q("SELECT id, TRIM(CONCAT(city,' ',name)) AS nome, photo_url, public_primary_color FROM teams") as $t) {
+    $TIMES[(int)$t['id']] = [
+        'nome' => (string)$t['nome'],
+        'logo' => trim((string)$t['photo_url']) !== '' ? (string)$t['photo_url'] : '/img/default-team.png',
+        'cor'  => trim((string)$t['public_primary_color']),
+    ];
+}
+$nomeTime = fn(int $id) => $TIMES[$id]['nome'] ?? ('Time #' . $id);
+$logoTime = fn(int $id) => $TIMES[$id]['logo'] ?? '/img/default-team.png';
+
 $sprint = $q("SELECT * FROM sprints WHERE league = ? ORDER BY sprint_number DESC LIMIT 1", [$liga])[0] ?? null;
 $sprintId  = (int)($sprint['id'] ?? 0);
 $sprintNum = (int)($sprint['sprint_number'] ?? 0);
@@ -76,13 +94,9 @@ foreach ($ranking as &$r) {
 unset($r);
 
 $historia = $q("
-    SELECT sh.*, TRIM(CONCAT(tc.city,' ',tc.name)) AS campeao_nome,
-           TRIM(CONCAT(tv.city,' ',tv.name)) AS vice_nome
-      FROM season_history sh
- LEFT JOIN teams tc ON tc.id = sh.champion_team_id
- LEFT JOIN teams tv ON tv.id = sh.runner_up_team_id
-     WHERE sh.league = ? AND sh.sprint_number = ?
-  ORDER BY sh.season_number", [$liga, $sprintNum]);
+    SELECT * FROM season_history
+     WHERE league = ? AND sprint_number = ?
+  ORDER BY season_number", [$liga, $sprintNum]);
 
 $titulos = []; $vices = [];
 $PREMIOS_DEF = [
@@ -92,21 +106,22 @@ $PREMIOS_DEF = [
     'sixth_man' => ['campo' => 'sixth_man_player', 'time' => 'sixth_man_team_id', 'rotulo' => '6º Homem',        'icone' => 'bi-person-plus-fill'],
     'mip'       => ['campo' => 'mip_player',       'time' => 'mip_team_id',       'rotulo' => 'Evolução (MIP)',  'icone' => 'bi-graph-up-arrow'],
 ];
+// Por prêmio: quantas vezes cada jogador levou e por qual time (o último —
+// jogador premiado em times diferentes aparece com o escudo do mais recente).
 $premios = array_fill_keys(array_keys($PREMIOS_DEF), []);
 foreach ($historia as $h) {
     if (!empty($h['champion_team_id']))  $titulos[(int)$h['champion_team_id']] = ($titulos[(int)$h['champion_team_id']] ?? 0) + 1;
     if (!empty($h['runner_up_team_id'])) $vices[(int)$h['runner_up_team_id']]  = ($vices[(int)$h['runner_up_team_id']] ?? 0) + 1;
     foreach ($PREMIOS_DEF as $k => $def) {
         $nome = trim((string)($h[$def['campo']] ?? ''));
-        if ($nome !== '') $premios[$k][$nome] = ($premios[$k][$nome] ?? 0) + 1;
+        if ($nome === '') continue;
+        if (!isset($premios[$k][$nome])) $premios[$k][$nome] = ['n' => 0, 'time' => 0];
+        $premios[$k][$nome]['n']++;
+        if (!empty($h[$def['time']])) $premios[$k][$nome]['time'] = (int)$h[$def['time']];
     }
 }
-foreach ($premios as &$pl) arsort($pl);
+foreach ($premios as &$pl) uasort($pl, fn($a, $b) => $b['n'] <=> $a['n']);
 unset($pl);
-
-$nomesTimes = [];
-foreach ($ranking as $r) $nomesTimes[(int)$r['id']] = $r['nome'];
-$nomeTime = fn(int $id) => $nomesTimes[$id] ?? ('Time #' . $id);
 
 $quadro = [];
 foreach ($titulos as $tid => $n) $quadro[$tid] = ['titulos' => $n, 'vices' => $vices[$tid] ?? 0];
@@ -114,16 +129,14 @@ foreach ($vices as $tid => $n) if (!isset($quadro[$tid])) $quadro[$tid] = ['titu
 uasort($quadro, fn($a, $b) => ($b['titulos'] <=> $a['titulos']) ?: ($b['vices'] <=> $a['vices']));
 
 $campanhas = $q("
-    SELECT tsp.team_name, tsp.points, s.season_number
+    SELECT tsp.team_id, tsp.team_name, tsp.points, s.season_number
       FROM team_season_points tsp JOIN seasons s ON s.id = tsp.season_id
      WHERE s.sprint_id = ? ORDER BY tsp.points DESC LIMIT 3", [$sprintId]);
 $cestinhas = $q("
-    SELECT COALESCE(p.name, '—') AS jogador, pss.pts_pg, pss.season_number,
-           TRIM(CONCAT(t.city,' ',t.name)) AS time
+    SELECT COALESCE(p.name, '—') AS jogador, pss.pts_pg, pss.season_number, pss.team_id
       FROM player_season_stats pss
       JOIN seasons s ON s.id = pss.season_id
  LEFT JOIN players p ON p.id = pss.player_id
- LEFT JOIN teams t ON t.id = pss.team_id
      WHERE s.sprint_id = ? AND pss.games > 0
   ORDER BY pss.pts_pg DESC LIMIT 3", [$sprintId]);
 
@@ -160,7 +173,6 @@ if ($team && strtoupper((string)$team['league']) === $liga) {
              WHERE league = ? AND status = 'accepted'
                AND COALESCE(resolved_at, created_at) >= ?
                AND (from_team_id = ? OR to_team_id = ?)", [$liga, $desde, $tid, $tid])[0]['n'] ?? 0);
-        // Troféus individuais que jogadores MEUS levaram, temporada a temporada.
         $meu['conquistas'] = [];
         foreach ($historia as $h) {
             if ((int)$h['champion_team_id'] === $tid)
@@ -180,6 +192,12 @@ $CORES = ['ELITE' => '#fbbf24', 'NEXT' => '#818cf8', 'RISE' => '#4ade80', 'ROOKI
 $cor = $CORES[$liga];
 $esc = fn($s) => htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8');
 $podio = array_slice($ranking, 0, 3);
+
+/** O escudo de um time, na classe pedida. Sempre com rede de segurança. */
+$escudo = function (int $id, string $classe = 'lg') use ($esc, $logoTime, $nomeTime): string {
+    return '<img class="' . $classe . '" src="' . $esc($logoTime($id)) . '" alt="'
+         . $esc($nomeTime($id)) . '" loading="lazy" onerror="this.src=\'/img/default-team.png\'">';
+};
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -201,6 +219,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
   radial-gradient(640px 400px at -8% 78%, color-mix(in srgb, var(--liga) 7%, transparent), transparent 60%)}
 .pagina{position:relative;z-index:1;max-width:1060px;margin:0 auto;padding:0 22px 90px}
 
+/* ESCUDOS — a mesma peça em quatro tamanhos */
+.lg,.lg-md,.lg-g,.lg-xg{object-fit:cover;background:#0d0d12;border:1px solid var(--border-md);flex-shrink:0;display:block}
+.lg{width:24px;height:24px;border-radius:7px}
+.lg-md{width:34px;height:34px;border-radius:9px}
+.lg-g{width:62px;height:62px;border-radius:16px;border-width:2px}
+.lg-xg{width:104px;height:104px;border-radius:26px;border:2px solid color-mix(in srgb, var(--liga) 55%, transparent);
+  box-shadow:0 14px 40px -12px color-mix(in srgb, var(--liga) 70%, transparent)}
+
 /* topo mínimo */
 .topo{display:flex;align-items:center;gap:10px;padding:18px 0 0}
 .topo a,.topo .pill{text-decoration:none}
@@ -214,7 +240,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .pill.adm:hover{color:var(--text)}
 
 /* HERO */
-.hero{text-align:center;padding:52px 0 40px}
+.hero{text-align:center;padding:48px 0 38px}
 .hero-eyebrow{display:inline-flex;align-items:center;gap:10px;font-family:var(--osw);font-size:12px;font-weight:600;letter-spacing:4px;color:var(--text-2);text-transform:uppercase;margin-bottom:18px}
 .hero-eyebrow::before,.hero-eyebrow::after{content:'';width:46px;height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb, var(--liga) 60%, transparent));display:block}
 .hero-eyebrow::after{transform:scaleX(-1)}
@@ -222,11 +248,14 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .hero-fim{font-family:var(--osw);font-size:clamp(19px,3.2vw,28px);font-weight:500;letter-spacing:9px;color:var(--text);text-transform:uppercase;margin-top:6px}
 .hero-fim b{color:var(--liga)}
 .hero-sub{font-size:13.5px;color:var(--text-2);margin-top:14px}
-.hero-nums{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;margin-top:30px}
+.hero-nums{display:flex;justify-content:center;align-items:center;gap:30px;flex-wrap:wrap;margin-top:28px}
 .hn{text-align:center}
 .hn b{display:block;font-family:var(--osw);font-size:34px;font-weight:700;line-height:1;color:var(--text)}
 .hn span{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-3);margin-top:6px}
-.hn.destaque b{color:var(--liga)}
+.hn-dono{display:flex;align-items:center;gap:12px;padding:9px 18px 9px 10px;border:1px solid color-mix(in srgb, var(--liga) 36%, transparent);border-radius:999px;background:color-mix(in srgb, var(--liga) 8%, transparent)}
+.hn-dono .txt{text-align:left}
+.hn-dono .txt b{font-size:19px;color:var(--liga)}
+.hn-dono .txt span{margin-top:3px}
 
 /* seções */
 .sec{margin-top:46px}
@@ -240,15 +269,16 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .meu{position:relative;overflow:hidden;border:1px solid color-mix(in srgb, var(--liga) 36%, transparent);border-radius:22px;background:
   radial-gradient(640px 300px at 12% -30%, color-mix(in srgb, var(--liga) 26%, transparent), transparent 62%),
   linear-gradient(180deg,#14141c,#0e0e14);box-shadow:0 24px 70px -30px color-mix(in srgb, var(--liga) 45%, transparent)}
-.meu-corpo{position:relative;display:grid;grid-template-columns:auto 1fr;gap:10px 34px;padding:30px 34px 26px;align-items:center}
-.meu-pos{text-align:center}
-.meu-pos .num{font-family:var(--osw);font-weight:700;font-size:clamp(74px,10vw,116px);line-height:.9;background:linear-gradient(180deg,#fff 18%, var(--liga) 85%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.meu-corpo{position:relative;display:flex;align-items:center;gap:26px;padding:28px 34px 24px;flex-wrap:wrap}
+.meu-pos{text-align:center;flex-shrink:0}
+.meu-pos .num{font-family:var(--osw);font-weight:700;font-size:clamp(66px,8vw,98px);line-height:.9;background:linear-gradient(180deg,#fff 18%, var(--liga) 85%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .meu-pos .num small{font-size:.38em;vertical-align:super}
-.meu-pos .leg{font-size:9.5px;font-weight:700;letter-spacing:2px;color:var(--text-3);text-transform:uppercase;margin-top:4px}
+.meu-pos .leg{font-size:9.5px;font-weight:700;letter-spacing:2px;color:var(--text-3);text-transform:uppercase;margin-top:2px}
+.meu-info{flex:1;min-width:230px}
 .meu-info .tag{display:inline-block;font-family:var(--osw);font-size:10.5px;font-weight:600;letter-spacing:2.5px;color:var(--liga);text-transform:uppercase;margin-bottom:7px}
 .meu-info h3{font-family:var(--osw);font-size:clamp(26px,4vw,38px);font-weight:700;line-height:1.05}
 .meu-info .gm{font-size:12.5px;color:var(--text-2);margin-top:5px}
-.meu-nums{display:flex;gap:26px;flex-wrap:wrap;margin-top:18px}
+.meu-nums{display:flex;gap:24px;flex-wrap:wrap;margin-top:16px}
 .mn b{display:block;font-family:var(--osw);font-size:24px;font-weight:700;line-height:1}
 .mn b i{font-size:17px;color:var(--amber)}
 .mn span{display:block;font-size:9px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-3);margin-top:5px}
@@ -263,16 +293,17 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 
 /* PÓDIO */
 .podio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:end}
-.pod{position:relative;text-align:center;border-radius:18px;padding:26px 16px 22px;background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)), var(--panel);border:1px solid var(--border)}
+.pod{position:relative;text-align:center;border-radius:18px;padding:24px 16px 22px;background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)), var(--panel);border:1px solid var(--border)}
+.pod .lg-g,.pod .lg-xg{margin:0 auto 12px}
 .pod .medal{font-family:var(--osw);font-size:13px;font-weight:700;letter-spacing:2px;color:var(--text-3)}
-.pod .nome{font-family:var(--osw);font-size:19px;font-weight:600;line-height:1.15;margin-top:10px}
+.pod .nome{font-family:var(--osw);font-size:19px;font-weight:600;line-height:1.15;margin-top:8px}
 .pod .gm{font-size:11px;color:var(--text-2);margin-top:4px}
-.pod .pts{font-family:var(--osw);font-size:30px;font-weight:700;margin-top:14px}
+.pod .pts{font-family:var(--osw);font-size:30px;font-weight:700;margin-top:12px}
 .pod .pts small{font-size:10px;color:var(--text-3);letter-spacing:1px}
-.pod.p1{order:2;padding:40px 16px 30px;border-color:color-mix(in srgb, var(--liga) 50%, transparent);background:
+.pod.p1{order:2;padding:34px 16px 28px;border-color:color-mix(in srgb, var(--liga) 50%, transparent);background:
   radial-gradient(420px 200px at 50% -22%, color-mix(in srgb, var(--liga) 26%, transparent), transparent 64%),
   linear-gradient(180deg,#15151d,#0e0e14);box-shadow:0 26px 60px -28px color-mix(in srgb, var(--liga) 55%, transparent)}
-.pod.p1 .coroa{font-size:26px;color:var(--liga);display:block;margin-bottom:8px;filter:drop-shadow(0 4px 14px color-mix(in srgb, var(--liga) 60%, transparent))}
+.pod.p1 .coroa{font-size:22px;color:var(--liga);display:block;margin-bottom:10px;filter:drop-shadow(0 4px 14px color-mix(in srgb, var(--liga) 60%, transparent))}
 .pod.p1 .medal{color:var(--liga)}
 .pod.p1 .nome{font-size:24px}
 .pod.p1 .pts{font-size:40px;color:var(--liga)}
@@ -285,36 +316,43 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 /* tabela */
 table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .tb th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);text-align:left;padding:10px 18px;border-bottom:1px solid var(--border)}
-.tb td{padding:9px 18px;border-bottom:1px solid var(--border);color:var(--text-2)}
+.tb td{padding:8px 18px;border-bottom:1px solid var(--border);color:var(--text-2)}
 .tb tr:last-child td{border-bottom:none}
 .tb td.n{font-family:var(--osw);font-weight:600;color:var(--text-3);width:40px}
 .tb tr.top3 td.n{color:var(--liga)}
 .tb td.time{color:var(--text);font-weight:600}
+.tb td.time .cel{display:flex;align-items:center;gap:9px;min-width:0}
+.tb td.time .cel span.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb td.num{font-family:var(--osw);font-weight:600;color:var(--text);text-align:right;white-space:nowrap}
 .tb tr.meu-tr td{background:color-mix(in srgb, var(--liga) 9%, transparent)}
-.tb tr.meu-tr td.time::after{content:'VOCÊ';font-size:8px;font-weight:800;letter-spacing:1px;color:var(--liga);border:1px solid color-mix(in srgb, var(--liga) 50%, transparent);border-radius:99px;padding:2px 7px;margin-left:8px;vertical-align:1px}
+.tb tr.meu-tr td.time .cel::after{content:'VOCÊ';font-size:8px;font-weight:800;letter-spacing:1px;color:var(--liga);border:1px solid color-mix(in srgb, var(--liga) 50%, transparent);border-radius:99px;padding:2px 7px;flex-shrink:0}
 .tb .gm{font-weight:500;color:var(--text-3);font-size:11px}
 .taco{display:inline-flex;align-items:center;gap:4px;color:var(--amber);font-weight:700}
 .taco i{font-size:11px}
 
 /* linha do tempo de campeões */
 .tl{padding:6px 0}
-.tl-i{display:flex;align-items:center;gap:14px;padding:9px 20px;border-bottom:1px solid var(--border)}
+.tl-i{display:flex;align-items:center;gap:12px;padding:8px 20px;border-bottom:1px solid var(--border)}
 .tl-i:last-child{border-bottom:none}
-.tl-t{font-family:var(--osw);font-size:12px;font-weight:600;color:var(--liga);width:32px;flex-shrink:0}
-.tl-c{min-width:0}
-.tl-c b{display:block;font-size:12.5px;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-c b i{color:var(--amber);font-size:11px;margin-right:5px}
-.tl-c span{display:block;font-size:10.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-t{font-family:var(--osw);font-size:12px;font-weight:600;color:var(--liga);width:30px;flex-shrink:0}
+.tl-c{min-width:0;flex:1}
+.tl-c b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text)}
+.tl-c b i{color:var(--amber);font-size:11px;flex-shrink:0}
+.tl-c b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-vice{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text-3);margin-top:3px;min-width:0}
+.tl-vice .lg{width:15px;height:15px;border-radius:5px}
+.tl-vice span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* prêmios */
 .premios{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
 .premio{text-align:center;padding:20px 12px 16px}
-.premio .ic{width:42px;height:42px;margin:0 auto 10px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--liga);background:color-mix(in srgb, var(--liga) 11%, transparent);border:1px solid color-mix(in srgb, var(--liga) 26%, transparent)}
+.premio .ic{width:40px;height:40px;margin:0 auto 10px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--liga);background:color-mix(in srgb, var(--liga) 11%, transparent);border:1px solid color-mix(in srgb, var(--liga) 26%, transparent)}
 .premio h4{font-size:9.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}
-.premio .p1l{font-size:13px;font-weight:700;color:var(--text)}
+.premio .p1l{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--text)}
 .premio .p1l b{font-family:var(--osw);color:var(--liga)}
-.premio .resto{font-size:10.5px;color:var(--text-3);margin-top:6px;line-height:1.6}
+.premio .resto{font-size:10.5px;color:var(--text-3);margin-top:8px;line-height:1.7}
+.premio .resto div{display:flex;align-items:center;justify-content:center;gap:5px}
+.premio .resto .lg{width:14px;height:14px;border-radius:5px}
 
 .rodape{text-align:center;margin-top:60px;font-family:var(--osw);font-size:11px;letter-spacing:3px;color:var(--text-3);text-transform:uppercase}
 .rodape b{color:var(--liga)}
@@ -322,7 +360,6 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .vazio{padding:34px 18px;text-align:center;color:var(--text-3);font-size:12.5px}
 .vazio i{display:block;font-size:24px;margin-bottom:8px;opacity:.5}
 
-/* entrada suave */
 @keyframes sobe{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .hero,.sec{animation:sobe .5s var(--d,0s) cubic-bezier(.2,.7,.3,1) both}
 
@@ -335,12 +372,14 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
   .pagina{padding:0 14px 70px}
   .podio{grid-template-columns:minmax(0,1fr)}
   .pod.p1{order:1}.pod.p2{order:2}.pod.p3{order:3}
-  .meu-corpo{grid-template-columns:1fr;text-align:center;padding:26px 20px 20px;gap:16px}
+  .meu-corpo{flex-direction:column;text-align:center;padding:26px 20px 20px;gap:14px}
+  .meu-info{min-width:0}
   .meu-nums{justify-content:center}
   .meu-conq{justify-content:center;padding:14px 16px 18px}
-  .hero{padding:38px 0 30px}
-  .hero-nums{gap:22px}
+  .hero{padding:36px 0 28px}
+  .hero-nums{gap:20px}
   .premios{grid-template-columns:minmax(0,1fr)}
+  .tb td.time .cel span.nm{white-space:normal}
 }
 </style>
 </head>
@@ -373,8 +412,11 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
     <div class="hero-nums">
         <div class="hn"><b><?= count($historia) ?></b><span>temporadas</span></div>
         <div class="hn"><b><?= count($ranking) ?></b><span>times</span></div>
-        <div class="hn"><b><?= $totalTrocas ?></b><span>trocas aceitas</span></div>
-        <div class="hn destaque"><b><?= $esc($podio[0]['nome'] ?? '—') ?></b><span>dono do sprint</span></div>
+        <div class="hn"><b><?= $totalTrocas ?></b><span>trocas</span></div>
+        <div class="hn-dono">
+            <?= $escudo((int)$podio[0]['id'], 'lg-md') ?>
+            <div class="txt"><b><?= $esc($podio[0]['nome']) ?></b><span>dono do sprint</span></div>
+        </div>
     </div>
 </header>
 
@@ -382,6 +424,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 <section class="sec" style="--d:.08s">
     <div class="meu">
         <div class="meu-corpo">
+            <?= $escudo((int)$meu['id'], 'lg-xg') ?>
             <div class="meu-pos">
                 <div class="num"><?= (int)$meu['pos'] ?><small>º</small></div>
                 <div class="leg">no sprint</div>
@@ -421,6 +464,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
         <?php foreach ($podio as $i => $p): ?>
         <div class="pod p<?= $i + 1 ?>">
             <?php if ($i === 0): ?><i class="bi bi-trophy-fill coroa"></i><?php endif; ?>
+            <?= $escudo((int)$p['id'], $i === 0 ? 'lg-xg' : 'lg-g') ?>
             <div class="medal"><?= (int)$p['pos'] ?>º LUGAR</div>
             <div class="nome"><?= $esc($p['nome']) ?></div>
             <div class="gm"><?= $esc($p['gm'] ?: '—') ?></div>
@@ -439,7 +483,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
                 <?php foreach ($ranking as $r): ?>
                 <tr class="<?= (int)$r['pos'] <= 3 ? 'top3' : '' ?><?= $meu && (int)$r['id'] === (int)$meu['id'] ? ' meu-tr' : '' ?>">
                     <td class="n"><?= (int)$r['pos'] ?>º</td>
-                    <td class="time"><?= $esc($r['nome']) ?> <span class="gm"><?= $esc($r['gm'] ?: '') ?></span></td>
+                    <td class="time"><div class="cel"><?= $escudo((int)$r['id']) ?><span class="nm"><?= $esc($r['nome']) ?> <span class="gm"><?= $esc($r['gm'] ?: '') ?></span></span></div></td>
                     <td class="num"><?php $nt = $titulos[(int)$r['id']] ?? 0; echo $nt ? '<span class="taco"><i class="bi bi-trophy-fill"></i>' . $nt . '</span>' : '—'; ?></td>
                     <td class="num"><?= (int)$r['pontos'] ?></td>
                 </tr>
@@ -451,12 +495,16 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
         <div class="sec-h"><h2><i class="bi bi-trophy-fill"></i>Campeão a campeão</h2></div>
         <div class="card tl">
             <?php if (!$historia): ?><div class="vazio"><i class="bi bi-trophy"></i>Nenhuma temporada registrada.</div>
-            <?php else: foreach ($historia as $h): ?>
+            <?php else: foreach ($historia as $h): $cid = (int)$h['champion_team_id']; $vid = (int)$h['runner_up_team_id']; ?>
             <div class="tl-i">
                 <span class="tl-t">T<?= (int)$h['season_number'] ?></span>
+                <?= $escudo($cid, 'lg-md') ?>
                 <div class="tl-c">
-                    <b><i class="bi bi-trophy-fill"></i><?= $esc($h['campeao_nome'] ?: '—') ?></b>
-                    <span><?= $h['vice_nome'] ? 'vice ' . $esc($h['vice_nome']) : '' ?><?= trim((string)$h['mvp_player']) !== '' ? ' · MVP ' . $esc($h['mvp_player']) : '' ?></span>
+                    <b><i class="bi bi-trophy-fill"></i><span><?= $esc($cid ? $nomeTime($cid) : '—') ?></span></b>
+                    <div class="tl-vice">
+                        <?php if ($vid): ?><?= $escudo($vid) ?><span>vice · <?= $esc($nomeTime($vid)) ?><?= trim((string)$h['mvp_player']) !== '' ? ' · MVP ' . $esc($h['mvp_player']) : '' ?></span>
+                        <?php elseif (trim((string)$h['mvp_player']) !== ''): ?><span>MVP <?= $esc($h['mvp_player']) ?></span><?php endif; ?>
+                    </div>
                 </div>
             </div>
             <?php endforeach; endif; ?>
@@ -474,13 +522,16 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <?php if (!$lista): ?><div class="p1l" style="color:var(--text-3)">—</div>
             <?php else:
                 $nomes = array_keys($lista); $primeiro = $nomes[0]; ?>
-            <div class="p1l"><?= $esc($primeiro) ?> <b><?= $lista[$primeiro] ?>×</b></div>
+            <div class="p1l">
+                <?php if ($lista[$primeiro]['time']): ?><?= $escudo((int)$lista[$primeiro]['time']) ?><?php endif; ?>
+                <span><?= $esc($primeiro) ?> <b><?= $lista[$primeiro]['n'] ?>×</b></span>
+            </div>
             <?php if (count($nomes) > 1): ?>
-            <div class="resto"><?php
-                $resto = [];
-                foreach (array_slice($nomes, 1, 2) as $nm) $resto[] = $esc($nm) . ' ' . $lista[$nm] . '×';
-                echo implode('<br>', $resto);
-            ?></div>
+            <div class="resto">
+                <?php foreach (array_slice($nomes, 1, 2) as $nm): ?>
+                <div><?php if ($lista[$nm]['time']): ?><?= $escudo((int)$lista[$nm]['time']) ?><?php endif; ?><span><?= $esc($nm) ?> <?= $lista[$nm]['n'] ?>×</span></div>
+                <?php endforeach; ?>
+            </div>
             <?php endif; endif; ?>
         </div>
         <?php endforeach; ?>
@@ -494,13 +545,13 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <table class="tb">
                 <tr><th colspan="2">Melhor campanha · pontos numa temporada</th></tr>
                 <?php foreach ($campanhas as $c): ?>
-                <tr><td class="time"><?= $esc($c['team_name']) ?> <span class="gm">T<?= (int)$c['season_number'] ?></span></td>
+                <tr><td class="time"><div class="cel"><?= $escudo((int)$c['team_id']) ?><span class="nm"><?= $esc($c['team_name']) ?> <span class="gm">T<?= (int)$c['season_number'] ?></span></span></div></td>
                     <td class="num"><?= (int)$c['points'] ?> pts</td></tr>
                 <?php endforeach; ?>
                 <?php if ($cestinhas): ?>
                 <tr><th colspan="2">Maior média de pontos numa temporada</th></tr>
                 <?php foreach ($cestinhas as $c): ?>
-                <tr><td class="time"><?= $esc($c['jogador']) ?> <span class="gm"><?= $esc($c['time']) ?> · T<?= (int)$c['season_number'] ?></span></td>
+                <tr><td class="time"><div class="cel"><?= $escudo((int)$c['team_id']) ?><span class="nm"><?= $esc($c['jogador']) ?> <span class="gm"><?= $esc($nomeTime((int)$c['team_id'])) ?> · T<?= (int)$c['season_number'] ?></span></span></div></td>
                     <td class="num"><?= number_format((float)$c['pts_pg'], 1, ',', '') ?> ppg</td></tr>
                 <?php endforeach; endif; ?>
             </table>
@@ -514,7 +565,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <table class="tb">
                 <tr><th>Quem mais se mexeu</th><th style="text-align:right">Trocas</th></tr>
                 <?php foreach ($maisTrocas as $m): ?>
-                <tr><td class="time"><?= $esc($nomeTime((int)$m['tid'])) ?></td><td class="num"><?= (int)$m['n'] ?></td></tr>
+                <tr><td class="time"><div class="cel"><?= $escudo((int)$m['tid']) ?><span class="nm"><?= $esc($nomeTime((int)$m['tid'])) ?></span></div></td><td class="num"><?= (int)$m['n'] ?></td></tr>
                 <?php endforeach; ?>
             </table>
             <?php endif; ?>
@@ -526,7 +577,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <table class="tb">
                 <tr><th>Time</th><th style="text-align:right">Títulos</th><th style="text-align:right">Vices</th></tr>
                 <?php foreach ($quadro as $tid => $qd): ?>
-                <tr><td class="time"><?= $esc($nomeTime((int)$tid)) ?></td>
+                <tr><td class="time"><div class="cel"><?= $escudo((int)$tid) ?><span class="nm"><?= $esc($nomeTime((int)$tid)) ?></span></div></td>
                     <td class="num"><?= $qd['titulos'] ? '<span class="taco"><i class="bi bi-trophy-fill"></i>' . $qd['titulos'] . '</span>' : '—' ?></td>
                     <td class="num"><?= $qd['vices'] ?: '—' ?></td></tr>
                 <?php endforeach; ?>
