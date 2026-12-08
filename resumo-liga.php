@@ -123,6 +123,40 @@ foreach ($historia as $h) {
 foreach ($premios as &$pl) uasort($pl, fn($a, $b) => $b['n'] <=> $a['n']);
 unset($pl);
 
+/* AS CARAS DOS PREMIADOS. season_history guarda o NOME do jogador, não o id —
+ * então a foto sai de um casamento por nome com players. Duas armadilhas:
+ *
+ *  1. COLLATE EXPLÍCITO. season_history é utf8mb4_uca1400_ai_ci e players é
+ *     utf8mb4_unicode_ci; comparar as duas colunas sem COLLATE derruba a
+ *     consulta inteira com "Illegal mix of collations".
+ *  2. O NOME VOLTA DO BANCO, não do PHP. O casamento é feito com o próprio
+ *     season_history à esquerda, então a chave do mapa é byte a byte a mesma
+ *     string que indexa $premios — comparar em PHP erraria no acento.
+ *
+ * Quem não casa (nome abreviado como "K. Martin", que tanto pode ser Kevin
+ * quanto Kenyon) fica sem foto e aparece com as iniciais. Adivinhar o jogador
+ * seria estampar a cara errada no prêmio de alguém.
+ */
+$FOTOS = [];
+if ($historia) {
+    $un = [];
+    foreach ($PREMIOS_DEF as $def) {
+        $un[] = "SELECT TRIM({$def['campo']}) AS premiado FROM season_history
+                  WHERE league = ? AND sprint_number = ? AND TRIM(COALESCE({$def['campo']},'')) <> ''";
+    }
+    $par = [];
+    foreach ($PREMIOS_DEF as $_) { $par[] = $liga; $par[] = $sprintNum; }
+    foreach ($q("SELECT x.premiado,
+                        MAX(NULLIF(TRIM(p.foto_adicional), '')) AS foto,
+                        MAX(NULLIF(TRIM(p.nba_player_id), '')) AS nba
+                   FROM (" . implode(' UNION ', $un) . ") x
+              LEFT JOIN players p
+                     ON p.name COLLATE utf8mb4_unicode_ci = x.premiado COLLATE utf8mb4_unicode_ci
+               GROUP BY x.premiado", $par) as $r) {
+        $FOTOS[(string)$r['premiado']] = ['foto' => (string)$r['foto'], 'nba' => (string)$r['nba']];
+    }
+}
+
 $quadro = [];
 foreach ($titulos as $tid => $n) $quadro[$tid] = ['titulos' => $n, 'vices' => $vices[$tid] ?? 0];
 foreach ($vices as $tid => $n) if (!isset($quadro[$tid])) $quadro[$tid] = ['titulos' => 0, 'vices' => $n];
@@ -132,13 +166,25 @@ $campanhas = $q("
     SELECT tsp.team_id, tsp.team_name, tsp.points, s.season_number
       FROM team_season_points tsp JOIN seasons s ON s.id = tsp.season_id
      WHERE s.sprint_id = ? ORDER BY tsp.points DESC LIMIT 3", [$sprintId]);
+// Aqui a foto vem pelo id do jogador — sem casar nome, porque
+// player_season_stats guarda player_id.
 $cestinhas = $q("
-    SELECT COALESCE(p.name, '—') AS jogador, pss.pts_pg, pss.season_number, pss.team_id
+    SELECT COALESCE(p.name, '—') AS jogador, pss.pts_pg, pss.season_number, pss.team_id,
+           NULLIF(TRIM(p.foto_adicional), '') AS foto, NULLIF(TRIM(p.nba_player_id), '') AS nba
       FROM player_season_stats pss
       JOIN seasons s ON s.id = pss.season_id
  LEFT JOIN players p ON p.id = pss.player_id
      WHERE s.sprint_id = ? AND pss.games > 0
   ORDER BY pss.pts_pg DESC LIMIT 3", [$sprintId]);
+
+// Os cestinhas entram no mesmo mapa de caras — pela porta do id, que é mais
+// confiável que o nome. Assim o retrato deles usa o caminho dos premiados.
+foreach ($cestinhas as $c) {
+    $nm = (string)$c['jogador'];
+    if ($nm !== '' && $nm !== '—' && empty($FOTOS[$nm]['foto']) && empty($FOTOS[$nm]['nba'])) {
+        $FOTOS[$nm] = ['foto' => (string)$c['foto'], 'nba' => (string)$c['nba']];
+    }
+}
 
 $desde = (string)($sprint['start_date'] ?? '') ?: '2000-01-01';
 $trocas = $q("SELECT COUNT(*) AS n FROM trades
@@ -197,6 +243,38 @@ $podio = array_slice($ranking, 0, 3);
 $escudo = function (int $id, string $classe = 'lg') use ($esc, $logoTime, $nomeTime): string {
     return '<img class="' . $classe . '" src="' . $esc($logoTime($id)) . '" alt="'
          . $esc($nomeTime($id)) . '" loading="lazy" onerror="this.src=\'/img/default-team.png\'">';
+};
+
+/**
+ * A CARA DO PREMIADO, com o escudo do time dele por selo.
+ *
+ * A ordem da foto é a mesma do resto do app (@see getPlayerPhotoUrl, em
+ * players.php): foto que o dono subiu primeiro, headshot oficial da NBA
+ * depois. Sem nenhuma das duas vai um círculo com as iniciais — desenhado
+ * aqui, e não pedido a um gerador de avatar de fora: é mais rápido e não
+ * manda nome nenhum pra serviço de terceiro.
+ */
+$retrato = function (string $nome, int $timeId, bool $grande = false) use ($esc, $FOTOS, $escudo): string {
+    $f = $FOTOS[$nome] ?? null;
+    $url = '';
+    if ($f) {
+        if ($f['foto'] !== '')     $url = $f['foto'];
+        elseif ($f['nba'] !== '')  $url = 'https://cdn.nba.com/headshots/nba/latest/260x190/' . rawurlencode($f['nba']) . '.png';
+    }
+
+    if ($url !== '') {
+        $cara = '<img class="pj-foto" src="' . $esc($url) . '" alt="' . $esc($nome)
+              . '" loading="lazy" onerror="this.src=\'/img/default-avatar.png\'">';
+    } else {
+        $ini = '';
+        foreach (array_slice(preg_split('/\s+/', trim($nome)) ?: [], 0, 2) as $parte) {
+            $ini .= mb_strtoupper(mb_substr($parte, 0, 1));
+        }
+        $cara = '<span class="pj-foto pj-ini">' . $esc($ini ?: '?') . '</span>';
+    }
+
+    return '<span class="pj' . ($grande ? ' pj-g' : '') . '">' . $cara
+         . ($timeId ? $escudo($timeId, 'pj-escudo') : '') . '</span>';
 };
 ?>
 <!DOCTYPE html>
@@ -341,20 +419,40 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 .tl-c b{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text)}
 .tl-c b i{color:var(--amber);font-size:11px;flex-shrink:0}
 .tl-c b span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tl-vice{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text-3);margin-top:3px;min-width:0}
+.tl-vice{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--text-3);margin-top:4px;min-width:0;flex-wrap:wrap}
 .tl-vice .lg{width:15px;height:15px;border-radius:5px}
-.tl-vice span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-vice > span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-vice .tl-mvp{display:flex;align-items:center;gap:5px}
+.tl-vice .pj{width:18px;height:18px}
+.tl-vice .pj-escudo{display:none}
+.conq .pj{width:19px;height:19px;margin-right:1px}
+.conq .pj-escudo{display:none}
+
+/* RETRATO DO JOGADOR — foto redonda com o escudo do time por selo */
+.pj{position:relative;display:inline-block;width:26px;height:26px;flex-shrink:0;vertical-align:middle}
+.pj-foto{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 18%;
+  background:#1a1a22;border:1px solid var(--border-md);display:block}
+.pj-ini{display:flex!important;align-items:center;justify-content:center;font-family:var(--osw);
+  font-size:9px;font-weight:600;letter-spacing:.3px;color:var(--text-2)}
+.pj-escudo{position:absolute;right:-3px;bottom:-3px;width:13px;height:13px;border-radius:4px;
+  object-fit:cover;background:#0d0d12;border:1.5px solid #12121a}
+.pj-g{width:74px;height:74px}
+.pj-g .pj-foto{border:2px solid color-mix(in srgb, var(--liga) 50%, transparent);
+  box-shadow:0 10px 26px -10px color-mix(in srgb, var(--liga) 70%, transparent)}
+.pj-g .pj-ini{font-size:24px}
+.pj-g .pj-escudo{right:-2px;bottom:0;width:26px;height:26px;border-radius:8px;border-width:2px}
 
 /* prêmios */
 .premios{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px}
-.premio{text-align:center;padding:20px 12px 16px}
-.premio .ic{width:40px;height:40px;margin:0 auto 10px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--liga);background:color-mix(in srgb, var(--liga) 11%, transparent);border:1px solid color-mix(in srgb, var(--liga) 26%, transparent)}
-.premio h4{font-size:9.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-3);margin-bottom:10px}
-.premio .p1l{display:flex;align-items:center;justify-content:center;gap:7px;font-size:12.5px;font-weight:700;color:var(--text)}
-.premio .p1l b{font-family:var(--osw);color:var(--liga)}
-.premio .resto{font-size:10.5px;color:var(--text-3);margin-top:8px;line-height:1.7}
-.premio .resto div{display:flex;align-items:center;justify-content:center;gap:5px}
-.premio .resto .lg{width:14px;height:14px;border-radius:5px}
+.premio{text-align:center;padding:16px 12px 16px}
+.premio h4{display:flex;align-items:center;justify-content:center;gap:5px;font-size:9.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--text-3);margin-bottom:14px}
+.premio h4 i{color:var(--liga);font-size:12px}
+.premio .pj-g{margin-bottom:10px}
+.premio .p1l{font-size:13px;font-weight:700;color:var(--text);line-height:1.3}
+.premio .p1l b{display:block;font-family:var(--osw);font-size:15px;color:var(--liga);margin-top:2px}
+.premio .resto{font-size:10.5px;color:var(--text-3);margin-top:12px;padding-top:10px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:7px}
+.premio .resto div{display:flex;align-items:center;justify-content:center;gap:6px}
+.premio .resto span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .rodape{text-align:center;margin-top:60px;font-family:var(--osw);font-size:11px;letter-spacing:3px;color:var(--text-3);text-transform:uppercase}
 .rodape b{color:var(--liga)}
@@ -456,7 +554,8 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <?php if (!$meu['conquistas']): ?>
                 <span class="meu-vazio">O sprint passou em branco nos troféus — o próximo é seu.</span>
             <?php else: foreach ($meu['conquistas'] as $c): ?>
-                <span class="conq <?= $c['ouro'] ? 'ouro' : '' ?>"><i class="bi <?= $c['icone'] ?>"></i>
+                <span class="conq <?= $c['ouro'] ? 'ouro' : '' ?>">
+                    <?= $c['quem'] !== '' ? $retrato($c['quem'], (int)$meu['id']) : '<i class="bi ' . $c['icone'] . '"></i>' ?>
                     <?= $esc($c['oq']) ?><?= $c['quem'] !== '' ? ' · ' . $esc($c['quem']) : '' ?> <small>T<?= $c['t'] ?></small></span>
             <?php endforeach; endif; ?>
         </div>
@@ -508,8 +607,10 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
                 <div class="tl-c">
                     <b><i class="bi bi-trophy-fill"></i><span><?= $esc($cid ? $nomeTime($cid) : '—') ?></span></b>
                     <div class="tl-vice">
-                        <?php if ($vid): ?><?= $escudo($vid) ?><span>vice · <?= $esc($nomeTime($vid)) ?><?= trim((string)$h['mvp_player']) !== '' ? ' · MVP ' . $esc($h['mvp_player']) : '' ?></span>
-                        <?php elseif (trim((string)$h['mvp_player']) !== ''): ?><span>MVP <?= $esc($h['mvp_player']) ?></span><?php endif; ?>
+                        <?php if ($vid): ?><?= $escudo($vid) ?><span>vice · <?= $esc($nomeTime($vid)) ?></span><?php endif; ?>
+                        <?php $mvp = trim((string)$h['mvp_player']); if ($mvp !== ''): ?>
+                        <span class="tl-mvp"><?= $retrato($mvp, (int)($h['mvp_team_id'] ?? 0)) ?>MVP <?= $esc($mvp) ?></span>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -523,19 +624,16 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
     <div class="premios">
         <?php foreach ($PREMIOS_DEF as $k => $def): $lista = $premios[$k]; ?>
         <div class="card premio">
-            <div class="ic"><i class="bi <?= $def['icone'] ?>"></i></div>
-            <h4><?= $def['rotulo'] ?></h4>
+            <h4><i class="bi <?= $def['icone'] ?>"></i><?= $def['rotulo'] ?></h4>
             <?php if (!$lista): ?><div class="p1l" style="color:var(--text-3)">—</div>
             <?php else:
                 $nomes = array_keys($lista); $primeiro = $nomes[0]; ?>
-            <div class="p1l">
-                <?php if ($lista[$primeiro]['time']): ?><?= $escudo((int)$lista[$primeiro]['time']) ?><?php endif; ?>
-                <span><?= $esc($primeiro) ?> <b><?= $lista[$primeiro]['n'] ?>×</b></span>
-            </div>
+            <?= $retrato($primeiro, (int)$lista[$primeiro]['time'], true) ?>
+            <div class="p1l"><?= $esc($primeiro) ?><b><?= $lista[$primeiro]['n'] ?>×</b></div>
             <?php if (count($nomes) > 1): ?>
             <div class="resto">
                 <?php foreach (array_slice($nomes, 1, 2) as $nm): ?>
-                <div><?php if ($lista[$nm]['time']): ?><?= $escudo((int)$lista[$nm]['time']) ?><?php endif; ?><span><?= $esc($nm) ?> <?= $lista[$nm]['n'] ?>×</span></div>
+                <div><?= $retrato($nm, (int)$lista[$nm]['time']) ?><span><?= $esc($nm) ?> <?= $lista[$nm]['n'] ?>×</span></div>
                 <?php endforeach; ?>
             </div>
             <?php endif; endif; ?>
@@ -557,7 +655,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
                 <?php if ($cestinhas): ?>
                 <tr><th colspan="2">Maior média de pontos numa temporada</th></tr>
                 <?php foreach ($cestinhas as $c): ?>
-                <tr><td class="time"><div class="cel"><?= $escudo((int)$c['team_id']) ?><span class="nm"><?= $esc($c['jogador']) ?> <span class="gm"><?= $esc($nomeTime((int)$c['team_id'])) ?> · T<?= (int)$c['season_number'] ?></span></span></div></td>
+                <tr><td class="time"><div class="cel"><?= $retrato((string)$c['jogador'], (int)$c['team_id']) ?><span class="nm"><?= $esc($c['jogador']) ?> <span class="gm"><?= $esc($nomeTime((int)$c['team_id'])) ?> · T<?= (int)$c['season_number'] ?></span></span></div></td>
                     <td class="num"><?= number_format((float)$c['pts_pg'], 1, ',', '') ?> ppg</td></tr>
                 <?php endforeach; endif; ?>
             </table>
