@@ -20,14 +20,11 @@ ensureTeamDirectiveProfileColumns($pdo);
 
 $dashboardShortcuts = getUserShortcuts($user['dashboard_shortcuts'] ?? null);
 
-// Retrospectiva do ano: EM TESTE, só pro dono da liga. O card e o popup só
-// existem pra quem o api/retrospectiva.php também responde — as duas travas
-// batem de propósito, porque esconder o botão sem fechar a porta não é trava.
-// Pra liberar pra todo mundo: tire este if (e o RETRO_SO_DONO da api).
-/* A Retrospectiva 2026: liberada pra todo mundo em 04/12, e o banner (com o
-   popup junto) sai de cena sozinho em 15/12/2026 — pedido do Marcos. Pra
-   estender, é só empurrar a data. */
-$retroLiberado = date('Y-m-d') < '2026-12-15';
+/* A Retrospectiva 2026: liberada pra todo mundo em 04/12, ia sair sozinha em
+   15/12, e o Marcos pediu pra tirar antes, em 08/12. O banner e o popup saem
+   juntos (esconder o botão deixando o popup era porta sem fechadura). Pra
+   reativar numa próxima edição: volte isto pra uma comparação de data. */
+$retroLiberado = false;
 
 // No modo observador o "meu time" é o da liga que está na tela — sem isto
 // esta página mostraria o time do admin, de outra liga, embaixo da barra
