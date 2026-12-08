@@ -506,6 +506,13 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
   .hero-nums{gap:20px}
   .premios{grid-template-columns:minmax(0,1fr)}
   .tb td.time .cel span.nm{white-space:normal}
+  /* A linha do próprio time era a pior do celular: o selo "VOCÊ" fica do lado
+     do nome e sobravam uns 60px pra ele, então "Las Vegas Coyotes" descia em
+     três pedaços e ainda cortava. Pedindo ao nome a linha quase inteira, o
+     selo não cabe mais ao lado e desce inteiro pra linha de baixo. */
+  .tb-cls td.time .cel{flex-wrap:wrap}
+  .tb-cls td.time .cel span.nm{flex:1 1 calc(100% - 34px)}
+  .tb-cls tr.meu-tr td.time .cel::after{margin-left:34px}
   /* Título e explicação lado a lado espremem os dois: no celular a
      explicação desce pra linha de baixo. */
   .sec-h{flex-direction:column;align-items:flex-start;gap:3px}
