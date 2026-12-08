@@ -406,6 +406,18 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 
 /* tabela */
 table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
+/* A CLASSIFICAÇÃO PRECISA DE LARGURA FIXA. Com o escudo, o nome do GM e o
+   selo "VOCÊ" na mesma célula, o cálculo automático da tabela usa a largura
+   MÍNIMA do conteúdo — e `width:100%` perde pra ela. A tabela passava 33px
+   do card e os pontos saíam cortados na borda. Com table-layout:fixed quem
+   manda são estas larguras: o resto sobra pro nome, e o `text-overflow` do
+   .nm finalmente tem onde cortar (ellipsis só funciona com largura dada). */
+.tb-cls{table-layout:fixed}
+.tb-cls th:nth-child(1){width:44px}
+.tb-cls th:nth-child(3){width:76px}
+.tb-cls th:nth-child(4){width:54px}
+.tb-cls td.time{overflow:hidden}
+.tb-cls th,.tb-cls td{padding-left:14px;padding-right:14px}
 .tb th{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--text-3);text-align:left;padding:10px 18px;border-bottom:1px solid var(--border)}
 .tb td{padding:8px 18px;border-bottom:1px solid var(--border);color:var(--text-2)}
 .tb tr:last-child td{border-bottom:none}
@@ -595,7 +607,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
     <div>
         <div class="sec-h"><h2><i class="bi bi-list-ol"></i>Classificação</h2></div>
         <div class="card">
-            <table class="tb">
+            <table class="tb tb-cls">
                 <tr><th></th><th>Time</th><th style="text-align:right">Títulos</th><th style="text-align:right">PTS</th></tr>
                 <?php foreach ($ranking as $r): ?>
                 <tr class="<?= (int)$r['pos'] <= 3 ? 'top3' : '' ?><?= $meu && (int)$r['id'] === (int)$meu['id'] ? ' meu-tr' : '' ?>">
