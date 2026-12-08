@@ -253,9 +253,11 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .hn b{display:block;font-family:var(--osw);font-size:34px;font-weight:700;line-height:1;color:var(--text)}
 .hn span{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-3);margin-top:6px}
 .hn-dono{display:flex;align-items:center;gap:12px;padding:9px 18px 9px 10px;border:1px solid color-mix(in srgb, var(--liga) 36%, transparent);border-radius:999px;background:color-mix(in srgb, var(--liga) 8%, transparent)}
+/* O b/span aqui precisam do display:block que só .hn b tinha — sem isso o
+   nome do dono do sprint e o rótulo saíam colados na mesma linha. */
 .hn-dono .txt{text-align:left}
-.hn-dono .txt b{font-size:19px;color:var(--liga)}
-.hn-dono .txt span{margin-top:3px}
+.hn-dono .txt b{display:block;font-family:var(--osw);font-size:19px;font-weight:700;line-height:1.1;color:var(--liga)}
+.hn-dono .txt span{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-3);margin-top:4px}
 
 /* seções */
 .sec{margin-top:46px}
