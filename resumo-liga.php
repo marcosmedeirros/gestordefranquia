@@ -382,6 +382,10 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
   .hero-nums{gap:20px}
   .premios{grid-template-columns:minmax(0,1fr)}
   .tb td.time .cel span.nm{white-space:normal}
+  /* Título e explicação lado a lado espremem os dois: no celular a
+     explicação desce pra linha de baixo. */
+  .sec-h{flex-direction:column;align-items:flex-start;gap:3px}
+  .sec-h h2{font-size:18px}
 }
 </style>
 </head>
