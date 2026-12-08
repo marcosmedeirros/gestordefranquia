@@ -14,13 +14,17 @@
  * de uma vez pra TODOS os times, não só os da liga: campeão de sprint antigo
  * pode ter mudado de liga, e sem isso ele apareceria sem escudo.
  *
- * ADMIN NUNCA FICA PRESO: sem faixa, sem aviso — só dois controles discretos
- * no topo direito: o botão "Painel admin" (o caminho de volta pro admin.php,
- * que é o que comanda as outras ligas) e as pílulas de liga pra espiar o
- * resumo de qualquer uma (?league=). GM comum não vê nada disso e volta pelo
- * "Dashboard" do topo esquerdo. No dia em que esta tela virar a chegada
- * automática de liga encerrada, o redirecionamento PULA quem tem
- * hasAdminAccess() — admin cai no painel normal, sempre.
+ * CHEGADA AUTOMÁTICA (pedido de 08/12/2026): liga SEM SPRINT ATIVA manda o GM
+ * pra cá em vez do painel — ver o desvio no dashboard.php. Não é prisão: o
+ * "Dashboard" do topo volta com ?painel=1 e a sessão para de desviar.
+ *
+ * ADMIN NUNCA FICA PRESO: o desvio do dashboard PULA quem tem hasAdminAccess()
+ * — admin cai no painel normal, sempre. Aqui ele ganha três controles
+ * discretos no topo direito, e só ele: as pílulas de liga pra espiar o resumo
+ * de qualquer uma (?league=), o "Painel admin" (o admin.php, que é o que
+ * comanda as outras ligas) e o "The Pathetic" — o jornal é o que se escreve
+ * quando um ciclo fecha, e sem menu lateral esta tela seria uma porta sem
+ * maçaneta pra ele. GM comum não vê nada disso.
  *
  * Tudo lido do que o registro de temporada já preenche (team_season_points,
  * season_history, player_season_stats, trades). A página não grava nada.
@@ -45,6 +49,13 @@ $minhaLiga = strtoupper((string)($team['league'] ?? $user['league'] ?? 'ROOKIE')
 if (!in_array($minhaLiga, $LIGAS, true)) $minhaLiga = 'ROOKIE';
 
 $ehAdmin = hasAdminAccess($pdo, $uid);
+
+/* O "Dashboard" do topo leva ?painel=1 quando a liga do GM está sem sprint
+   ativa — é o que destrava o desvio do dashboard.php. Sem isso o clique
+   voltaria pra cá na hora, e o botão viraria um laço. */
+$semSprintAtiva = sprintAtualDaLiga($pdo, $minhaLiga) === null;
+$urlPainel = $semSprintAtiva ? '/dashboard.php?painel=1' : '/dashboard.php';
+
 $liga = $minhaLiga;
 if ($ehAdmin) {
     $pedida = strtoupper(trim((string)($_GET['league'] ?? '')));
@@ -491,13 +502,14 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 <div class="pagina">
 
 <div class="topo">
-    <a class="volta" href="/dashboard.php"><i class="bi bi-arrow-left"></i> Dashboard</a>
+    <a class="volta" href="<?= $esc($urlPainel) ?>"><i class="bi bi-arrow-left"></i> Dashboard</a>
     <?php if ($ehAdmin): ?>
     <div class="topo-dir">
         <?php foreach ($LIGAS as $lg): ?>
         <a class="pill <?= $lg === $liga ? 'on' : '' ?>" href="?league=<?= $lg ?>"><?= $lg ?></a>
         <?php endforeach; ?>
         <a class="pill adm" href="/admin.php" title="O painel continua aberto pra comandar as outras ligas"><i class="bi bi-sliders"></i> Painel admin</a>
+        <a class="pill adm" href="/thepathetic.php" title="O jornal da liga — sem menu lateral, este é o caminho"><i class="bi bi-newspaper"></i> The Pathetic</a>
     </div>
     <?php endif; ?>
 </div>

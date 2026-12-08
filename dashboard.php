@@ -16,6 +16,33 @@ $pdo = db();
 // o admin move o time de liga, o GM tem que ver a liga nova sem deslogar. Como
 // isto também corrige a sessão, o resto do app já carrega certo em seguida.
 $user['league'] = ligaAtualDoUsuario($pdo, $user);
+
+/* ── SPRINT ENCERRADA: a chegada vira o resumo (08/12/2026) ──────────────
+   Liga SEM sprint ativa não tem mais nada pra operar no painel — o ciclo
+   fechou. Então a porta de entrada do GM passa a ser /resumo-liga.php.
+
+   Não é prisão: o "Dashboard" de lá volta com ?painel=1, que marca a sessão
+   e desliga o desvio dali em diante. O desvio renasce no próximo login, que
+   é o que se quer — a primeira coisa que ele vê é o fim do sprint.
+
+   ADMIN NUNCA É DESVIADO (hasAdminAccess): é com o painel que ele comanda as
+   outras ligas, e tirá-lo de lá justo no dia em que o ciclo fecha seria o
+   contrário do que se quer. Só no GET da página, e tolerante a falha: se a
+   consulta da sprint cair, sprintAtualDaLiga() devolve null — por isso o
+   hasAdminAccess() e a checagem de sprint vêm DEPOIS do ?painel=1, e o
+   desvio só acontece com a liga do GM em mãos. */
+$__ligaDoGm = strtoupper((string)$user['league']);
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
+    if (isset($_GET['painel'])) {
+        $_SESSION['resumo_sprint_pulado'][$__ligaDoGm] = true;
+    } elseif (empty($_SESSION['resumo_sprint_pulado'][$__ligaDoGm])
+              && sprintAtualDaLiga($pdo, $__ligaDoGm) === null
+              && !hasAdminAccess($pdo, (int)$user['id'])) {
+        header('Location: /resumo-liga.php');
+        exit;
+    }
+}
+
 ensureTeamDirectiveProfileColumns($pdo);
 
 $dashboardShortcuts = getUserShortcuts($user['dashboard_shortcuts'] ?? null);
