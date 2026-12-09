@@ -49,8 +49,9 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
            O que nasce como RASCUNHO espera você — ninguém mais publica
            sozinho depois de 3h. É na aba ao lado, no botão de publicar.
 
-           O aviso no grupo com @todos sai daqui, porque aposta criada sem
-           ninguém saber é aposta que ninguém faz. @see cron/apostas.php */
+           O aviso no grupo sai daqui, porque aposta criada sem ninguém saber
+           é aposta que ninguém faz. Sem @todos desde 09/12/2026 — ver
+           apostasAutoMandarProGrupo(). @see cron/apostas.php */
         try {
             require_once __DIR__ . '/backend/apostas_auto.php';
             $rDia = apostasAutoCriar($pdo, date('Y-m-d'), true);
@@ -87,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     if (isset($_POST['acao']) && $_POST['acao'] == 'pagar_pendentes') {
         /* O MESMO PASSE DO CRON DE 10 EM 10 MINUTOS, pelo dedo: paga o que o
            banco já sabe — inclusive aposta manual de série adotada — e avisa
-           o grupo com @todos. Só paga o que é certo; o que não casa fica na
+           o grupo. Só paga o que é certo; o que não casa fica na
            fila e continua aqui na tela pra você encerrar à mão.
 
            O apostasAutoPublicarPendentes saiu daqui em 19/10/2026: ele ABRIA

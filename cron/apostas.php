@@ -81,7 +81,7 @@ $log('total: ' . count($r['pagas']) . ' pagas, ' . count($r['esperando'])
    . ' esperando resultado, ' . count($r['fila']) . ' na fila');
 
 if ($aplicar && apostasAutoAvisarPagas($pdo, $r['pagas'])) {
-    $log('grupo avisado das pagas, com @todos');
+    $log('grupo avisado das pagas');
 }
 
 /* A FILA É AVISADA UMA VEZ POR APOSTA, não a cada dez minutos: a mesma

@@ -1128,7 +1128,12 @@ function apostasAutoTextoPagas(array $pagas): string
 }
 
 /**
- * Põe o texto na fila do grupo principal com @todos.
+ * Põe o texto na fila do grupo principal — SEM marcar todo mundo.
+ *
+ * O @todos saiu em 09/12/2026, a pedido do Marcos. Aposta é a mensagem mais
+ * frequente do bot (abre e paga todo dia), e marcar a liga inteira a cada uma
+ * é o caminho mais curto pra alguém silenciar o grupo. Quem quiser apostar
+ * abre a aba Apostas do /games, que a própria mensagem já aponta.
  *
  * Engole a falha: avisar é consequência de abrir e de pagar, não parte. Um
  * WhatsApp fora do ar não pode fazer o cron parar no meio nem deixar aposta
@@ -1139,7 +1144,7 @@ function apostasAutoMandarProGrupo(PDO $pdo, string $texto): bool
     try {
         require_once __DIR__ . '/whatsapp.php';
         if (!function_exists('whatsappParaGrupoPrincipal')) return false;
-        whatsappParaGrupoPrincipal($pdo, $texto, 'apostas', true);
+        whatsappParaGrupoPrincipal($pdo, $texto, 'apostas');
         return true;
     } catch (Throwable $e) {
         error_log('[apostas_auto] avisar grupo: ' . $e->getMessage());
