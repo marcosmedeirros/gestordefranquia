@@ -486,6 +486,10 @@ try {
         @media (max-width: 640px) {
             .cen-grid  { grid-template-columns: 1fr; }
             .cen-times { grid-template-columns: 1fr; }
+            /* O titulo e o filtro "so quem tem punicao" nao cabem lado a lado
+               em 390px: em vez de espremer os dois, o filtro desce pra
+               linha de baixo. */
+            .panel-head { flex-wrap: wrap; row-gap: 8px; }
         }
     </style>
 </head>
