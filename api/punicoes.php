@@ -876,6 +876,13 @@ if ($method === 'POST') {
             exit;
         }
 
+        /* DDL antes da transação: desfazer a anulação grava no diário de
+           reversões, e a tabela dele nasce com CREATE TABLE. Lá dentro, o
+           commit implícito derrubaria a transação no meio. */
+        require_once dirname(__DIR__) . '/backend/trade_revert.php';
+        trRevLogTabela($pdo);
+        $avisosRevert = [];
+
         try {
             $pdo->beginTransaction();
 
@@ -943,15 +950,67 @@ if ($method === 'POST') {
                 $stmt->execute([$teamId, $pun['ban_until_cycle']]);
             }
 
+            /* ─── OS EFEITOS NOVOS (09/12/2026) ───
+               Antes nenhum deles existia de verdade, então o revert não
+               tinha o que desfazer. Agora tem. */
+
+            /* TROCA ANULADA: a troca volta a valer, com a cascata que caiu
+               junto. É o "caso precise" — anulação errada não pode ser uma
+               porta de mão única. Se algum ativo já andou de novo (alguém
+               negociou, dispensou), o motor recusa tudo e diz o que impediu,
+               em vez de refazer metade. */
+            if ($effectType === 'ANULACAO_TRADE') {
+                $tradeId = 0; $tradeTipo = 'simples';
+                foreach ((array)json_decode((string)($pun['efeitos_json'] ?? ''), true) as $e) {
+                    if (strtoupper((string)($e['efeito'] ?? '')) === 'ANULACAO_TRADE') {
+                        $tradeId   = (int)($e['trade_id'] ?? 0);
+                        $tradeTipo = ((string)($e['trade_tipo'] ?? '')) === 'multi' ? 'multi' : 'simples';
+                    }
+                }
+                if ($tradeId > 0) {
+                    $r = trRevDesfazer($pdo, $tradeTipo, $tradeId, 'reversão da punição #' . $punishmentId);
+                    $avisosRevert[] = !empty($r['ok'])
+                        ? 'A troca voltou a valer.'
+                        : 'A punição foi revertida, mas a troca NÃO voltou: ' . ($r['erro'] ?? 'motivo não informado');
+                } else {
+                    $avisosRevert[] = 'Esta punição não tinha troca apontada — não havia o que devolver.';
+                }
+            }
+
+            /* RECUO NO DRAFT: se ainda não foi cobrado, some junto com a
+               punição e acabou. Se JÁ foi aplicado na ordem, a tela diz com
+               todas as letras que a posição não volta sozinha — reordenar o
+               draft de novo, por cima de uma ordem que a liga já viu, faria
+               mais estrago que a pena. */
+            if ($effectType === 'RECUO_PICKS') {
+                $avisosRevert[] = (int)$pun['ja_cumprida'] === 1
+                    ? 'ATENÇÃO: este recuo já tinha sido aplicado na ordem do draft. A punição foi revertida, '
+                    . 'mas a posição do time NÃO volta sozinha — corrija a ordem na tela do draft.'
+                    : 'O recuo ainda não tinha sido cobrado: a punição sai antes de pegar em qualquer draft.';
+            }
+
+            /* ODDS: idem. Antes do sorteio, some sem deixar rastro; depois
+               dele, a urna já rodou e não se desfaz. */
+            if ($effectType === 'REDUCAO_ODDS') {
+                $avisosRevert[] = (int)$pun['ja_cumprida'] === 1
+                    ? 'ATENÇÃO: estas bolinhas já foram descontadas num sorteio que aconteceu. A punição foi '
+                    . 'revertida, mas o sorteio não se desfaz.'
+                    : 'O desconto ainda não tinha valido em sorteio nenhum: a urna volta ao normal.';
+            }
+
             $stmtRev = $pdo->prepare('UPDATE team_punishments SET reverted_at = NOW(), reverted_by = ? WHERE id = ?');
             $stmtRev->execute([$user['id'], $punishmentId]);
 
             $pdo->commit();
-            echo json_encode(['success' => true]);
-        } catch (Exception $e) {
-            $pdo->rollBack();
+            echo json_encode(['success' => true, 'avisos' => $avisosRevert]);
+        } catch (Throwable $e) {
+            /* Throwable, não Exception: desfazer a anulação de uma troca
+               passa pelo motor de reversão, que erra com Error também — e
+               um Error escapando daqui deixaria a transação aberta. */
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('[punicoes] revert #' . $punishmentId . ': ' . $e->getMessage());
             http_response_code(400);
-            echo json_encode(['success' => false, 'error' => 'Erro ao reverter punição']);
+            echo json_encode(['success' => false, 'error' => 'Erro ao reverter: ' . $e->getMessage()]);
         }
         exit;
     }

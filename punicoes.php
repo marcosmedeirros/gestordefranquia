@@ -454,6 +454,42 @@ try {
         .cen-selo.auto { background: rgba(34,197,94,.14); color: #22c55e; }
         .cen-selo.reg  { background: rgba(148,163,184,.14); color: #94a3b8; }
 
+        /* As ligas, no lugar do select que saiu com o formulário antigo.
+           São quatro: botão é mais rápido que abrir uma lista, e deixa
+           visível em qual delas se está prestes a punir alguém. */
+        .cen-ligas { display: flex; flex-wrap: wrap; gap: 6px; }
+        .cen-liga {
+            font-size: 11.5px; font-weight: 700; letter-spacing: .4px;
+            padding: 5px 12px; border-radius: 999px; cursor: pointer;
+            background: var(--panel-2); border: 1px solid var(--border-md);
+            color: var(--text-2); font-family: var(--font);
+            transition: all var(--t) var(--ease);
+        }
+        .cen-liga:hover { color: var(--text); border-color: var(--border-red); }
+        .cen-liga.on { background: var(--red); border-color: var(--red); color: #fff; }
+
+        .cen-time { cursor: pointer; }
+        .cen-time:hover { border-color: var(--border-red); }
+
+        /* A ficha: o histórico do time, que antes era uma lista da liga
+           inteira onde achar um time era rolar até ele. */
+        .cen-ficha-item {
+            display: flex; gap: 12px; align-items: flex-start;
+            padding: 11px 0; border-bottom: 1px solid var(--border);
+        }
+        .cen-ficha-item:last-child { border-bottom: 0; }
+        .cen-ficha-corpo { flex: 1; min-width: 0; }
+        .cen-ficha-titulo { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+        .cen-ficha-meta { font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+        .cen-ficha-estado {
+            font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
+            padding: 2px 7px; border-radius: 4px; white-space: nowrap;
+        }
+        .cen-ficha-estado.vale     { background: var(--red-glow); color: var(--red); }
+        .cen-ficha-estado.esperand { background: rgba(234,179,8,.12); color: #eab308; }
+        .cen-ficha-estado.fim      { background: rgba(148,163,184,.12); color: #94a3b8; }
+        .cen-ficha-estado.revert   { background: rgba(34,197,94,.12); color: #22c55e; }
+
         .cen-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
         .cen-form-head { font-size: 13px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
         .cen-aviso {
@@ -490,6 +526,7 @@ try {
                em 390px: em vez de espremer os dois, o filtro desce pra
                linha de baixo. */
             .panel-head { flex-wrap: wrap; row-gap: 8px; }
+            .cen-ligas { width: 100%; }
         }
     </style>
 </head>
@@ -533,10 +570,12 @@ try {
 
             <!-- ───────── CENTRAL: aplicar direto, sem procurar o artigo ───────── -->
             <div class="panel mb-4">
-                <div class="panel-head">
+                <div class="panel-head" style="justify-content:space-between">
                     <span class="panel-head-title">
-                        <i class="bi bi-lightning-charge-fill"></i> Punir agora — <span id="cenLigaNome">…</span>
+                        <i class="bi bi-lightning-charge-fill"></i> Punir agora
                     </span>
+                    <!-- A liga sai daqui pra tela inteira: botoes, painel e ficha. -->
+                    <div id="cenLigas" class="cen-ligas"></div>
                 </div>
                 <div class="panel-body">
                     <div id="cenEfeitos" class="cen-grid"></div>
@@ -558,135 +597,18 @@ try {
                     <div id="cenPainel" class="cen-vazio">Carregando…</div>
                 </div>
             </div>
-            <div class="row g-4">
 
-                <!-- Coluna esquerda: formulários -->
-                <div class="col-lg-4">
-
-                    <!-- Aplicar punição, pelo quadro do edital -->
-                    <div class="panel mb-3">
-                        <div class="panel-head">
-                            <span class="panel-head-title"><i class="bi bi-plus-circle-fill"></i> Aplicar punição</span>
-                        </div>
-                        <div class="panel-body">
-                            <div class="mb-3">
-                                <label class="form-label">Liga</label>
-                                <select id="punicaoLeague" class="form-select"></select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Time</label>
-                                <select id="punicaoTeam" class="form-select"></select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Infração <span class="lbl-hint">(quadro do edital)</span></label>
-                                <select id="punicaoInfracao" class="form-select"></select>
-                            </div>
-
-                            <!-- A prévia: em que degrau o time está e o que a pena faz -->
-                            <div id="punicaoPrevia" class="previa" style="display:none"></div>
-
-                            <div class="mb-3">
-                                <label class="form-label">Observações <span class="lbl-hint">(opcional)</span></label>
-                                <textarea id="punicaoNotes" class="form-control" rows="2" placeholder="O que aconteceu, print, contexto..."></textarea>
-                            </div>
-                            <?php /* JÁ CUMPRIU: registra sem cobrar. É pra quando o GM já pagou
-                                     a pena fora do sistema — o admin aplicou na mão, ou virou
-                                     acordo no grupo. Nasce DESMARCADO: punição nova pune. */ ?>
-                            <label class="chk-cumprida">
-                                <input type="checkbox" id="punicaoJaCumprida">
-                                <span>Já cumpriu<small>Fica registrada e conta pra reincidência, mas não pune o GM de novo</small></span>
-                            </label>
-                            <button id="punicaoSubmit" class="btn-submit" disabled>
-                                <i class="bi bi-check2-circle"></i> Aplicar punição
-                            </button>
-                            <?php /* Botão, e não link: abrir a avulsa é uma ação
-                                     do mesmo peso que aplicar pelo quadro — só é
-                                     a menos usada. Como texto solto embaixo do
-                                     botão vermelho passava por rodapé, e quem
-                                     precisava do caso omisso não achava. */ ?>
-                            <button type="button" id="punicaoAvancado" class="btn-avulsa" aria-expanded="false" aria-controls="painelAvulsa">
-                                <i class="bi bi-sliders"></i> Punição avulsa (fora do quadro)
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Punição avulsa: o caminho antigo, agora escondido -->
-                    <div class="panel mb-3" id="painelAvulsa" style="display:none">
-                        <div class="panel-head">
-                            <span class="panel-head-title"><i class="bi bi-sliders"></i> Punição avulsa</span>
-                        </div>
-                        <div class="panel-body">
-                            <p class="avulsa-nota">
-                                Para o que o quadro não prevê — o edital chama de caso omisso.
-                                A consequência é escolhida na mão.
-                            </p>
-                            <div class="mb-3">
-                                <label class="form-label">Motivo</label>
-                                <select id="punicaoMotive" class="form-select"></select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Consequência</label>
-                                <select id="punicaoType" class="form-select"></select>
-                            </div>
-                            <div class="mb-3" id="punicaoPickRow" style="display:none;">
-                                <label class="form-label">Pick específica</label>
-                                <select id="punicaoPick" class="form-select"></select>
-                            </div>
-                            <div class="mb-3" id="punicaoScopeRow" style="display:none;">
-                                <label class="form-label">Por quanto tempo</label>
-                                <select id="punicaoDuracao" class="form-select"></select>
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label">Data da punição (manual)</label>
-                                <input type="datetime-local" id="punicaoDate" class="form-control" />
-                            </div>
-                            <?php /* O mesmo check do quadro. Duas caixas e não uma compartilhada:
-                                     os dois painéis abrem juntos, e uma caixa só faria o admin
-                                     marcar aqui e aplicar lá em cima sem perceber. */ ?>
-                            <label class="chk-cumprida">
-                                <input type="checkbox" id="punicaoJaCumpridaAvulsa">
-                                <span>Já cumpriu<small>Só registra — não perde pick, não bloqueia trade nem FA</small></span>
-                            </label>
-                            <button id="punicaoSubmitAvulsa" class="btn-submit-outline">
-                                <i class="bi bi-check2-circle"></i> Registrar avulsa
-                            </button>
-                        </div>
-                    </div>
-
-
+            <!-- A ficha do time, aberta a partir do painel -->
+            <div class="panel mb-4" id="cenFichaPanel" style="display:none">
+                <div class="panel-head" style="justify-content:space-between">
+                    <span class="panel-head-title">
+                        <i class="bi bi-file-earmark-text"></i> <span id="cenFichaNome">Time</span>
+                    </span>
+                    <button type="button" class="btn-link-sm" id="cenFichaFechar">fechar</button>
                 </div>
-
-                <!-- Coluna direita: o que está pegando, e o histórico -->
-                <div class="col-lg-8">
-                    <div class="panel mb-3">
-                        <div class="panel-head">
-                            <span class="panel-head-title"><i class="bi bi-exclamation-octagon-fill"></i> Cumprindo punição agora</span>
-                        </div>
-                        <div class="panel-body">
-                            <div id="punicoesAtivas" style="color:var(--text-2);font-size:13px">Escolha uma liga.</div>
-                        </div>
-                    </div>
-
-                    <div class="panel">
-                        <div class="panel-head" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
-                            <span class="panel-head-title"><i class="bi bi-clock-history"></i> Histórico de punições</span>
-                            <div class="d-flex gap-2 flex-wrap">
-                                <select id="punicaoHistoryLeague" class="form-select form-select-sm" style="width:auto;min-width:120px">
-                                    <option value="">Todas as ligas</option>
-                                </select>
-                                <select id="punicaoHistoryTeam" class="form-select form-select-sm" style="width:auto;min-width:140px">
-                                    <option value="">Todos os times</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="panel-body">
-                            <div id="punicoesList" style="color:var(--text-2);font-size:13px">
-                                Selecione um time para ver as punições.
-                            </div>
-                        </div>
-                    </div>
+                <div class="panel-body">
+                    <div id="cenFicha" class="cen-vazio">Carregando…</div>
                 </div>
-
             </div>
         </div>
     </main>
@@ -707,7 +629,6 @@ try {
         document.querySelectorAll('.sb-nav a').forEach(a => a.addEventListener('click', close));
     })();
 </script>
-<script src="<?= assetUrl('/js/punicoes.js') ?>"></script>
 <script src="<?= assetUrl('/js/punicoes-central.js') ?>"></script>
 </body>
 </html>

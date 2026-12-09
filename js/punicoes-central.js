@@ -320,7 +320,7 @@
            ${esc(p.tag || p.label)}${p.valor ? ' ' + p.valor : ''}${p.cobrada ? ' ✓' : ''}</span>`));
 
       const logo = t.logo || '/img/default-team.png';
-      return `<div class="cen-time${tags.length ? ' punido' : ''}">
+      return `<div class="cen-time${tags.length ? ' punido' : ''}" data-time="${t.team_id}" data-nome="${esc(t.nome)}" title="ver as punições deste time">
           <div class="cen-time-top">
             <img src="${esc(logo)}" alt="" onerror="this.src='/img/default-team.png'">
             <b>${esc(t.nome)}</b>
@@ -330,6 +330,93 @@
             : '<span class="cen-limpo">Sem punição</span>'}
         </div>`;
     }).join('');
+
+    box.querySelectorAll('[data-time]').forEach(c =>
+      c.addEventListener('click', () => abrirFicha(c.dataset.time, c.dataset.nome)));
+  }
+
+  /* ─── A ficha do time ───────────────────────────────────────────────
+     Clicar no card abre tudo que já pesou sobre aquele time, com o botão
+     de reverter em cada uma. Antes isso era uma lista da liga inteira, em
+     ordem de data, onde achar um time era rolar até ele. */
+
+  function estadoDa(p) {
+    if (p.reverted_at) return ['revert', 'revertida'];
+    if ((p.vigencia || '').toUpperCase() === 'EVENTO' || !p.vigencia) {
+      return Number(p.ja_cumprida) === 1 ? ['fim', 'já cobrada'] : ['esperand', 'esperando o momento'];
+    }
+    return Number(p.ja_cumprida) === 1 ? ['fim', 'cumprida'] : ['vale', 'valendo'];
+  }
+
+  async function abrirFicha(teamId, nome) {
+    const painel = $('cenFichaPanel'), box = $('cenFicha');
+    if (!painel || !box) return;
+    painel.style.display = '';
+    $('cenFichaNome').textContent = nome;
+    box.className = 'cen-vazio';
+    box.textContent = 'Carregando…';
+    painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    try {
+      const d = await chamar(`punicoes.php?action=punishments&team_id=${encodeURIComponent(teamId)}`);
+      const lista = d.punishments || [];
+      if (!lista.length) {
+        box.className = 'cen-vazio';
+        box.textContent = 'Este time nunca foi punido.';
+        return;
+      }
+      box.className = '';
+      box.innerHTML = lista.map(p => {
+        const [classe, rotulo] = estadoDa(p);
+        const quando = (p.created_at || '').slice(0, 10).split('-').reverse().join('/');
+        const detalhe = [p.motive, p.punishment_label].filter(Boolean).join(' — ');
+        /* Reverter uma punição já revertida não faz nada; cumprida ainda
+           pode ser revertida, porque o revert sabe devolver pick e troca. */
+        const podeReverter = !p.reverted_at;
+        return `<div class="cen-ficha-item">
+            <div class="cen-ficha-corpo">
+              <div class="cen-ficha-titulo">${esc(p.punishment_label || p.effect_type || p.type)}</div>
+              <div class="cen-ficha-meta">
+                ${esc(quando)}${detalhe ? ' · ' + esc(detalhe) : ''}
+                ${p.notes ? '<br>' + esc(p.notes) : ''}
+              </div>
+            </div>
+            <span class="cen-ficha-estado ${classe}">${rotulo}</span>
+            ${podeReverter
+              ? `<button type="button" class="btn-link-sm" data-reverter="${p.id}"
+                         data-rotulo="${esc(p.punishment_label || p.effect_type || p.type)}">reverter</button>`
+              : ''}
+          </div>`;
+      }).join('');
+
+      box.querySelectorAll('[data-reverter]').forEach(b =>
+        b.addEventListener('click', () => reverter(b.dataset.reverter, b.dataset.rotulo, teamId, nome)));
+    } catch (err) {
+      box.className = 'cen-vazio';
+      box.textContent = 'Não deu pra carregar as punições deste time.';
+    }
+  }
+
+  async function reverter(id, rotulo, teamId, nome) {
+    const pergunta = `Reverter "${rotulo}"? O que a punição tirou volta — pick, troca, trocas do ciclo.`;
+    if (typeof confirmarSite === 'function' && !await confirmarSite(pergunta)) return;
+    try {
+      const d = await chamar('punicoes.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'revert', punishment_id: Number(id) }),
+      });
+      /* O revert também fala: a troca voltou, ou o recuo já estava na ordem
+         do draft e precisa de mão. Mostrar isso é o que separa "revertido"
+         de "revertido pela metade e ninguém avisou". */
+      const avisos = (d.avisos || []).filter(Boolean);
+      avisar('success', 'Punição revertida');
+      if (avisos.length && typeof fbaAlert === 'function') fbaAlert(avisos.join('\n\n'));
+      else avisos.forEach(a => avisar('info', a));
+      await carregarPainel();
+      await abrirFicha(teamId, nome);
+    } catch (err) {
+      avisar('error', err.error || 'Não deu pra reverter.');
+    }
   }
 
   /* ─── Liga aberta ─────────────────────────────────────────────────── */
@@ -337,14 +424,17 @@
   async function trocarLiga(liga) {
     if (!liga || liga === ligaAtual) return;
     ligaAtual = liga;
-    if ($('cenLigaNome')) $('cenLigaNome').textContent = liga;
     if ($('cenPainelLiga')) $('cenPainelLiga').textContent = liga;
+    document.querySelectorAll('.cen-liga').forEach(b =>
+      b.classList.toggle('on', b.dataset.liga === liga));
     fecharForm();
+    if ($('cenFichaPanel')) $('cenFichaPanel').style.display = 'none';
     await carregarPainel();
   }
 
   async function iniciar() {
     if (!$('cenEfeitos')) return;   // não é a punicoes.php
+
     try {
       const d = await chamar('punicoes.php?action=efeitos');
       EFEITOS = d.efeitos || [];
@@ -354,21 +444,29 @@
       $('cenEfeitos').innerHTML = '<div class="cen-vazio">Não deu pra carregar o catálogo de punições.</div>';
     }
 
-    /* A liga sai do mesmo select que o resto da tela usa — duas fontes de
-       "qual liga está aberta" acabariam discordando, e aí o painel mostraria
-       uma liga enquanto o botão punia outra. */
-    const sel = $('punicaoLeague');
-    if (sel) {
-      sel.addEventListener('change', e => trocarLiga((e.target.value || '').toUpperCase()));
-      const tentar = (n) => {
-        const v = (sel.value || '').toUpperCase();
-        if (v) { trocarLiga(v); return; }
-        if (n > 0) setTimeout(() => tentar(n - 1), 300);   // o select é preenchido por outro script
-      };
-      tentar(10);
+    try {
+      const d = await chamar('punicoes.php?action=leagues');
+      const ligas = d.leagues || [];
+      const box = $('cenLigas');
+      if (box) {
+        box.innerHTML = ligas.map(l =>
+          `<button type="button" class="cen-liga" data-liga="${esc(l)}">${esc(l)}</button>`).join('');
+        box.querySelectorAll('.cen-liga').forEach(b =>
+          b.addEventListener('click', () => trocarLiga(b.dataset.liga)));
+      }
+      /* ?league= vem de quem chegou pelo admin: cai na liga que estava
+         aberta lá, em vez de na primeira da lista. */
+      const q = (new URLSearchParams(location.search).get('league') || '').toUpperCase();
+      await trocarLiga(ligas.includes(q) ? q : (ligas[0] || ''));
+    } catch (err) {
+      const box = $('cenLigas');
+      if (box) box.innerHTML = '<span class="cen-limpo">Não deu pra carregar as ligas.</span>';
     }
 
     $('cenSoPunidos')?.addEventListener('change', pintarPainel);
+    $('cenFichaFechar')?.addEventListener('click', () => {
+      $('cenFichaPanel').style.display = 'none';
+    });
   }
 
   if (document.readyState === 'loading') {
