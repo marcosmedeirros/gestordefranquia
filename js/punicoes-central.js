@@ -419,7 +419,9 @@
       box.innerHTML = lista.map(p => {
         const [classe, rotulo] = estadoDa(p);
         const quando = (p.created_at || '').slice(0, 10).split('-').reverse().join('/');
-        const detalhe = [p.motive, p.punishment_label].filter(Boolean).join(' — ');
+        /* Só o motivo: o punishment_label já é o título da linha, e repetir
+           ele embaixo foi o que encheu a ficha de texto igual. */
+        const detalhe = p.motive || '';
         /* Reverter uma punição já revertida não faz nada; cumprida ainda
            pode ser revertida, porque o revert sabe devolver pick e troca. */
         const podeReverter = !p.reverted_at;
