@@ -1978,6 +1978,29 @@ function enviarProposta($pdo, $body, $team_id, $league_id) {
         echo json_encode(['success' => false, 'error' => 'Voce precisa ter um time para enviar propostas']);
         return;
     }
+
+    /* TRAVA DE LEILÃO (BAN_LEILAO) — 09/12/2026.
+       O efeito existia no catálogo desde o começo e NENHUM arquivo o lia: o
+       admin aplicava "proibido de usar o leilão" e o time dava lance no
+       mesmo dia. Agora a régua é a mesma de trades e free agency.
+
+       Fica DENTRO da função, não no switch, porque é por aqui que passa toda
+       proposta — a da tela e a que o WhatsApp empurra. Trava só o LANCE:
+       aceitar ou recusar o que já está na mesa continua liberado, senão um
+       leilão aberto ficaria pendurado sem ninguém poder fechá-lo.
+       @see backend/punicoes_regras.php */
+    require_once __DIR__ . '/../backend/punicoes_regras.php';
+    $banLeilao = punicaoEfeitoAtivo($pdo, (int)$team_id, 'BAN_LEILAO');
+    if ($banLeilao) {
+        $motivo = $banLeilao['label'];
+        if (!empty($banLeilao['infracao'])) {
+            $motivo .= ' — ' . $banLeilao['infracao']
+                     . (!empty($banLeilao['artigo']) ? ' (' . $banLeilao['artigo'] . ')' : '');
+        }
+        echo json_encode(['success' => false,
+            'error' => 'Seu time está proibido de usar o leilão: ' . $motivo . ', ' . $banLeilao['texto']]);
+        return;
+    }
     
     $leilao_id = $body['leilao_id'] ?? null;
     $player_ids = $body['player_ids'] ?? [];

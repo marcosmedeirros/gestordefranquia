@@ -3083,6 +3083,21 @@ if ($method === 'POST') {
                 exit;
             }
 
+            /* AS PUNIÇÕES DE RECUO SÃO COBRADAS AQUI (09/12/2026).
+               Esta é a única janela boa: a ordem já está fechada e ninguém
+               escolheu, então dá pra reordenar sem desencontrar quem passou.
+               Vale também pras penas aplicadas semanas atrás, quando não
+               existia draft nenhum pra descer.
+               @see backend/punicoes_regras.php */
+            try {
+                require_once __DIR__ . '/../backend/punicoes_regras.php';
+                punicaoAplicarRecuosPendentes($pdo, (string)($session['league'] ?? ''), (int)$draftSessionId);
+            } catch (Throwable $e) {
+                // Começar o draft é o que importa: o recuo que falhar fica
+                // pendente e é cobrado no próximo.
+                error_log('[start_draft] recuos pendentes: ' . $e->getMessage());
+            }
+
             $pdo->prepare('UPDATE draft_sessions SET status = "in_progress", started_at = NOW(), current_pick_started_at = NOW() WHERE id = ?')->execute([(int)$draftSessionId]);
 
             // Busca o primeiro time para notificar após resposta

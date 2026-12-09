@@ -896,3 +896,182 @@ function punicaoEfeitosTexto(array $efeitos, int $temporada = 0, int $ciclo = 0)
     }
     return $partes ? implode(' + ', $partes) : 'Sem efeito automático';
 }
+
+/**
+ * RECUO NO DRAFT: o time desce N posições na 1ª rodada.
+ *
+ * Até 09/12/2026 este efeito era uma etiqueta: `RECUO_PICKS` estava no
+ * catálogo, o cadastro gravava certo no `efeitos_json` e **nenhum arquivo do
+ * projeto o aplicava**. A queda era feita na mão, direto na `draft_order`, e
+ * já tinha acontecido três vezes.
+ *
+ * O que esta função faz é exatamente o que a mão fazia, com as regras que o
+ * Marcos firmou nesses precedentes:
+ *
+ *   - **Só a 1ª rodada.** A 2ª nunca é tocada.
+ *   - **Os times do meio sobem uma posição cada** — ninguém some da ordem.
+ *   - **A nota vai em `draft_order.notes`**, que a tela mostra com alerta.
+ *   - **`punida` NÃO se toca.** Aquela coluna quer dizer PERDEU A VAGA; marcar
+ *     numa queda de posição faria o time perder a pick inteira. É o pior erro
+ *     possível aqui, e os dois sentidos se confundem no nome da coluna.
+ *   - **Não castiga quem comprou a pick.** Se a vaga já é de outro
+ *     (`team_id != original_team_id`), a pena não cai nela — foi o caso do
+ *     Mesa Perfects na RISE, cuja pick já era do City Blitz.
+ *   - **`loteria_ordem_travada` não se mexe**: é o retrato do que a urna
+ *     sorteou, para auditoria.
+ *
+ * `draft_order` tem índice único em (draft_session_id, round, pick_position),
+ * então reordenar exige dois passos: as linhas afetadas vão para +100 e só
+ * depois caem nas posições finais.
+ *
+ * @return array ok, de, para, motivo
+ */
+function punicaoRecuarNoDraft(PDO $pdo, int $teamId, int $posicoes,
+                              ?int $draftSessionId = null, ?int $punicaoId = null): array
+{
+    $falha = fn(string $m) => ['ok' => false, 'de' => null, 'para' => null, 'motivo' => $m];
+
+    $posicoes = (int)$posicoes;
+    if ($posicoes <= 0) return $falha('Quantas posições? O recuo precisa de um número maior que zero.');
+
+    try {
+        $st = $pdo->prepare('SELECT league FROM teams WHERE id = ?');
+        $st->execute([$teamId]);
+        $league = strtoupper((string)($st->fetchColumn() ?: ''));
+        if ($league === '') return $falha('Time não encontrado.');
+
+        /* O draft em que a pena cai: o que está aberto na liga. Fechado não
+           se mexe — a ordem dele já virou história. */
+        if ($draftSessionId === null) {
+            $st = $pdo->prepare("SELECT id FROM draft_sessions
+                                  WHERE league = ? AND status IN ('setup','in_progress')
+                               ORDER BY id DESC LIMIT 1");
+            $st->execute([$league]);
+            $draftSessionId = (int)($st->fetchColumn() ?: 0) ?: null;
+        }
+        if (!$draftSessionId) {
+            return $falha('A liga não tem draft aberto agora. A punição fica registrada e o recuo '
+                        . 'é aplicado sozinho quando a ordem do próximo draft for montada.');
+        }
+
+        // A vaga dele na 1ª rodada, e só se ainda for DELE.
+        $st = $pdo->prepare("SELECT id, pick_position, picked_player_id, notes
+                               FROM draft_order
+                              WHERE draft_session_id = ? AND round = 1
+                                AND team_id = ? AND original_team_id = ?
+                           ORDER BY pick_position ASC LIMIT 1");
+        $st->execute([$draftSessionId, $teamId, $teamId]);
+        $vaga = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!$vaga) {
+            return $falha('O time não tem vaga própria na 1ª rodada deste draft — a pick dele já é de '
+                        . 'outro, e rebaixá-la castigaria quem a comprou.');
+        }
+        if (!empty($vaga['picked_player_id'])) {
+            return $falha('Ele já escolheu nesta vaga. Recuar agora não pune nada.');
+        }
+
+        $de = (int)$vaga['pick_position'];
+
+        $st = $pdo->prepare('SELECT COALESCE(MAX(pick_position),0) FROM draft_order
+                              WHERE draft_session_id = ? AND round = 1');
+        $st->execute([$draftSessionId]);
+        $ultima = (int)$st->fetchColumn();
+
+        $para = min($de + $posicoes, $ultima);
+        if ($para <= $de) {
+            return $falha('Ele já está na última posição da 1ª rodada — não há para onde descer.');
+        }
+
+        /* Ninguém no trecho pode ter escolhido. Com o draft rodando, mexer na
+           ordem depois de uma escolha feita desencontra quem já passou. */
+        $st = $pdo->prepare('SELECT COUNT(*) FROM draft_order
+                              WHERE draft_session_id = ? AND round = 1
+                                AND pick_position BETWEEN ? AND ? AND picked_player_id IS NOT NULL');
+        $st->execute([$draftSessionId, $de, $para]);
+        if ((int)$st->fetchColumn() > 0) {
+            return $falha('O draft já passou por alguma dessas posições. Aplique o recuo no próximo draft.');
+        }
+
+        $minhaTransacao = !$pdo->inTransaction();
+        if ($minhaTransacao) $pdo->beginTransaction();
+
+        // Passo 1: tira o trecho do caminho (o índice único não perdoa).
+        $pdo->prepare('UPDATE draft_order SET pick_position = pick_position + 100
+                        WHERE draft_session_id = ? AND round = 1 AND pick_position BETWEEN ? AND ?')
+            ->execute([$draftSessionId, $de, $para]);
+
+        // Passo 2: os do meio sobem uma casa cada.
+        $pdo->prepare('UPDATE draft_order SET pick_position = pick_position - 101
+                        WHERE draft_session_id = ? AND round = 1 AND pick_position BETWEEN ? AND ?')
+            ->execute([$draftSessionId, $de + 101, $para + 100]);
+
+        // Passo 3: o punido assume a posição de baixo, com o carimbo.
+        $nota = 'PUNIDO ' . "\u{2212}" . $posicoes . ' POSIÇÕES';
+        $pdo->prepare('UPDATE draft_order SET pick_position = ?, notes = ? WHERE id = ?')
+            ->execute([$para, $nota, (int)$vaga['id']]);
+
+        /* A pena foi paga: baixa na punição. Sem isto ela continuava de pé e o
+           time corria o risco de cair o dobro pela mesma falta — foi o que
+           aconteceu com o Nuggets, que tinha duas de −5 e uma já cumprida. */
+        if ($punicaoId) {
+            try {
+                $pdo->prepare('UPDATE team_punishments SET ja_cumprida = 1 WHERE id = ?')->execute([$punicaoId]);
+            } catch (Throwable $e) {
+                error_log('[punicoes] baixar recuo cumprido: ' . $e->getMessage());
+            }
+        }
+
+        if ($minhaTransacao) $pdo->commit();
+        return ['ok' => true, 'de' => $de, 'para' => $para, 'motivo' => ''];
+    } catch (Throwable $e) {
+        if (isset($minhaTransacao) && $minhaTransacao && $pdo->inTransaction()) $pdo->rollBack();
+        error_log('[punicoes] recuar no draft: ' . $e->getMessage());
+        return $falha('Erro ao reordenar o draft: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Cobra os recuos pendentes da liga na ordem deste draft.
+ *
+ * Chamada quando o draft COMEÇA: ali a ordem está fechada e ninguém escolheu
+ * ainda, que é a única janela em que dá pra reordenar sem desencontrar quem
+ * já passou. É o que faz a punição valer mesmo quando foi aplicada semanas
+ * antes de existir draft.
+ *
+ * Quem não pôde ser recuado (pick já vendida, sem vaga própria) continua
+ * pendente, sem baixa — a pena não se perde, espera o próximo draft.
+ *
+ * @return array<int,array> team_id => resultado de punicaoRecuarNoDraft
+ */
+function punicaoAplicarRecuosPendentes(PDO $pdo, string $league, int $draftSessionId): array
+{
+    $saida = [];
+    if (!punicaoGarantirEsquema($pdo)) return $saida;
+
+    try {
+        $st = $pdo->prepare("SELECT DISTINCT tp.team_id
+                               FROM team_punishments tp
+                               JOIN teams t ON t.id = tp.team_id
+                              WHERE t.league = ?
+                                AND tp.reverted_at IS NULL
+                                AND tp.ja_cumprida = 0
+                                AND tp.efeitos_json LIKE '%RECUO_PICKS%'
+                           ORDER BY tp.team_id");
+        $st->execute([strtoupper($league)]);
+
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $teamId) {
+            $teamId = (int)$teamId;
+            $ef = punicaoEfeitoAtivo($pdo, $teamId, 'RECUO_PICKS');
+            if (!$ef) continue;                       // vigência já passou
+            $n = (int)($ef['valor'] ?? 0);
+            if ($n <= 0) continue;
+
+            $saida[$teamId] = punicaoRecuarNoDraft($pdo, $teamId, $n, $draftSessionId, (int)$ef['punicao_id']);
+            error_log('[punicoes] recuo no draft ' . $draftSessionId . ' time=' . $teamId
+                      . ' -' . $n . ' => ' . ($saida[$teamId]['ok'] ? 'aplicado' : $saida[$teamId]['motivo']));
+        }
+    } catch (Throwable $e) {
+        error_log('[punicoes] recuos pendentes: ' . $e->getMessage());
+    }
+    return $saida;
+}
