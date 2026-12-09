@@ -606,6 +606,40 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .sec-cat:hover{color:var(--text);border-color:var(--text-2)}
 .sec-cat.on{background:var(--red);border-color:var(--red);color:#fff}
 .section-block.sec-fora{display:none !important}
+
+/* LÍDERES DA TEMPORADA e os gráficos novos. */
+.ld-painel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:22px}
+.ld-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+.ld-top h2{font-family:'Oswald',sans-serif;font-size:17px;font-weight:700;margin:0;letter-spacing:.3px}
+.ld-top select{margin-left:auto;background:var(--panel-2);border:1px solid var(--border-md);color:var(--text);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer}
+.ld-nota{font-size:11.5px;color:var(--text-3);margin-bottom:14px}
+.ld-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.ld-card{background:var(--panel-2);border:1px solid var(--border);border-radius:11px;padding:12px}
+.ld-cab{font-family:'Oswald',sans-serif;font-size:11.5px;font-weight:600;letter-spacing:.4px;color:var(--text-3);text-transform:uppercase;margin-bottom:10px}
+.ld-ico{margin-right:5px}
+.ld-primeiro{display:flex;align-items:center;gap:10px}
+.ld-foto{width:44px;height:44px;border-radius:9px;object-fit:cover;background:var(--bg);flex:0 0 auto}
+.ld-foto.escudo{object-fit:contain;padding:5px}
+.ld-quem{flex:1;min-width:0}
+.ld-quem b{display:block;font-size:13.5px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-quem span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-3);margin-top:3px}
+.ld-quem span img{width:14px;height:14px;object-fit:contain}
+.ld-num{font-family:'Oswald',sans-serif;font-size:23px;font-weight:700;line-height:1;white-space:nowrap}
+.ld-num i{font-size:9.5px;font-style:normal;font-weight:500;color:var(--text-3);margin-left:3px}
+.ld-resto{margin-top:9px;padding-top:9px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:5px}
+.ld-linha{display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-2)}
+.ld-pos{color:var(--text-3);width:11px}
+.ld-linha img{width:16px;height:16px;object-fit:contain}
+.ld-nome{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ld-v{font-weight:600}
+.ld-vazio{color:var(--text-3);font-size:12.5px;padding:24px 0;text-align:center;grid-column:1/-1}
+.gx-outroTime{fill:none;stroke:#60a5fa;stroke-width:2;stroke-dasharray:6 4;stroke-linejoin:round}
+.gx-bolaB{fill:#60a5fa;stroke:#0b0b0f;stroke-width:1.2}
+.gx-teto{fill:none;stroke:var(--text-3);stroke-width:1.6;stroke-dasharray:3 3;opacity:.8}
+.gx-bolaOvr{fill:var(--red);stroke:#0b0b0f;stroke-width:1.4}
+.gx-amostraB{display:inline-block;width:14px;height:0;border-top:2px dashed #60a5fa;margin-right:6px;vertical-align:middle}
+#gxTimeB{background:var(--panel-2);border:1px solid var(--border-md);color:var(--text-2);border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer;max-width:200px}
+@media(max-width:860px){.ld-grid{grid-template-columns:1fr}.ld-top select{margin-left:0}}
 .leagues-grid{display:block}
 
 /* Card */
@@ -690,6 +724,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
   </div>
   <div class="bq-chips" id="bqChips"></div>
   <div class="bq-resultado" id="bqResultado"></div>
+<div class="ld-painel" id="ldPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
+  <div class="ld-top">
+    <h2>Líderes da temporada</h2>
+    <select id="ldTemporada"></select>
+  </div>
+  <div class="ld-nota" id="ldNota"></div>
+  <div class="ld-grid" id="ldGrid"></div>
+</div>
 <div class="gx-painel" id="gxPainel"
      data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>"
      data-minha-liga="<?= htmlspecialchars($myTeamLeague) ?>"
@@ -699,6 +741,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
     <div class="gx-sel">
       <img id="gxLogo" src="/img/default-team.png" alt="">
       <select id="gxTime"></select>
+      <select id="gxTimeB" title="comparar com outro time"></select>
     </div>
     <div class="gx-sub">Onde terminou cada temporada e quanto pontuou, dentro desta edição.</div>
   </div>
@@ -716,7 +759,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
       <span><i style="background:#60a5fa"></i>Semifinal</span>
       <span><i style="background:#34d399"></i>Primeira rodada</span>
       <span><i style="background:#64748b"></i>Fora dos playoffs</span>
+      <span id="gxRotuloB"></span>
     </div>
+  </div>
+
+  <div class="gx-bloco">
+    <h3>Força do elenco</h3>
+    <div class="gx-hint">A posição diz como o time terminou; isto diz com o que ele jogou. Linha cheia é a média de OVR do elenco, pontilhada clara é o melhor jogador, tracejada vermelha é a média da liga.</div>
+    <div id="gxOvr"></div>
   </div>
 
   <div class="gx-bloco">
@@ -1316,6 +1366,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
   });
 });
 </script>
+<script src="/js/estatisticas-lideres.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-secoes.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-busca.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-graficos.js?v=<?= time() ?>"></script>

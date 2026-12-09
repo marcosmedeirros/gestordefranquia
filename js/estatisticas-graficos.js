@@ -36,6 +36,7 @@
   let DADOS = null;
   let ligaAtual = '';
   let timeAtual = 0;
+  let timeB = 0;           // o time comparado, quando há
 
   const api = async (url) => {
     const r = await fetch(url, { credentials: 'same-origin' });
@@ -93,6 +94,20 @@
     const meus = (porTime[timeAtual] || []).filter(i => temps.includes(i.temporada))
       .sort((a, b) => a.temporada - b.temporada);
 
+    /* O COMPARADO ENTRA NO MESMO EIXO, não numa segunda tela.
+       Dois gráficos lado a lado têm escalas próprias, e a mesma queda de
+       três posições parece maior num do que no outro. */
+    let linhaB = '';
+    if (timeB) {
+      const dele = (porTime[timeB] || []).filter(i => temps.includes(i.temporada))
+        .sort((a, b) => a.temporada - b.temporada);
+      if (dele.length > 1) {
+        linhaB = `<polyline points="${dele.map(i => `${px(i.temporada).toFixed(1)},${py(posDe(i)).toFixed(1)}`).join(' ')}" class="gx-outroTime"/>`
+          + dele.map(i => `<circle cx="${px(i.temporada).toFixed(1)}" cy="${py(posDe(i)).toFixed(1)}" r="3.5" class="gx-bolaB">
+                <title>Temporada ${i.temporada} — ${i.posicao}º · ${esc(i.estagio_label)}</title></circle>`).join('');
+      }
+    }
+
     let linha = '', bolas = '';
     if (meus.length) {
       linha = `<polyline points="${meus.map(i => `${px(i.temporada).toFixed(1)},${py(posDe(i)).toFixed(1)}`).join(' ')}" class="gx-meu"/>`;
@@ -119,7 +134,7 @@
       .map(t => `<text x="${px(t)}" y="${H - 8}" class="gx-eixo" text-anchor="middle">T${t}</text>`).join('');
 
     box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="gx-svg" preserveAspectRatio="xMidYMid meet">
-        ${grade}${eixoX}${fundo}${linha}${bolas}
+        ${grade}${eixoX}${fundo}${linhaB}${linha}${bolas}
       </svg>`;
   }
 
@@ -181,6 +196,63 @@
       </svg>`;
   }
 
+  /* ─── Gráfico 3: a força do elenco ────────────────────────────────── */
+
+  /* A posição final diz como o time TERMINOU; o OVR diz com o que ele
+     JOGOU. Separar as duas perguntas é o ponto de ter os dois gráficos:
+     juntos, eles mostram quando um elenco forte rendeu menos do que devia. */
+  function desenharOvr() {
+    const box = $('gxOvr');
+    if (!box || !DADOS) return;
+    const dados = DADOS.ovr || [];
+    if (!dados.length) { box.innerHTML = '<div class="gx-vazio">Sem histórico de elenco nesta edição.</div>'; return; }
+
+    const temps = DADOS.temporadas;
+    const meus = dados.filter(o => o.team_id === timeAtual).sort((a, b) => a.temporada - b.temporada);
+    if (!meus.length) { box.innerHTML = '<div class="gx-vazio">Este time não tem elenco registrado nesta edição.</div>'; return; }
+
+    // A média da liga por temporada: o OVR sobe com a liga inteira ao longo
+    // das edições, então subir sozinho não quer dizer nada sem ela.
+    const soma = {}, cont = {};
+    dados.forEach(o => { soma[o.temporada] = (soma[o.temporada] || 0) + o.media; cont[o.temporada] = (cont[o.temporada] || 0) + 1; });
+
+    const vals = dados.map(o => o.media).concat(meus.map(o => o.teto));
+    const min = Math.floor(Math.min(...vals) - 1), max = Math.ceil(Math.max(...vals) + 1);
+
+    const estreito = (box.clientWidth || 760) < 560;
+    const W = 760, H = estreito ? 420 : 280, ML = 32, MR = 14, MT = 14, MB = 26;
+    const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
+                        : (W - ML - MR) * temps.indexOf(t) / (temps.length - 1));
+    const py = v => MT + (H - MT - MB) * (1 - (v - min) / Math.max(1, max - min));
+
+    const linhaDe = (pts, cls) => pts.length > 1
+      ? `<polyline points="${pts.join(' ')}" class="${cls}"/>` : '';
+
+    const pMedia = temps.filter(t => cont[t]).map(t => `${px(t).toFixed(1)},${py(soma[t] / cont[t]).toFixed(1)}`);
+    const pMeu   = meus.map(o => `${px(o.temporada).toFixed(1)},${py(o.media).toFixed(1)}`);
+    const pTeto  = meus.map(o => `${px(o.temporada).toFixed(1)},${py(o.teto).toFixed(1)}`);
+
+    const bolas = meus.map(o => `<circle cx="${px(o.temporada).toFixed(1)}" cy="${py(o.media).toFixed(1)}" r="4" class="gx-bolaOvr">
+        <title>Temporada ${o.temporada} — elenco ${o.media.toFixed(1)} de média, melhor ${o.teto} · ${o.jogadores} jogadores</title></circle>`).join('');
+
+    const guias = [min, Math.round((min + max) / 2), max].filter((v, i, a) => a.indexOf(v) === i);
+    const grade = guias.map(v =>
+      `<line x1="${ML}" y1="${py(v)}" x2="${W - MR}" y2="${py(v)}" class="gx-grade"/>
+       <text x="${ML - 6}" y="${py(v) + 3.5}" class="gx-eixo" text-anchor="end">${v}</text>`).join('');
+
+    const passo = Math.ceil(temps.length / 8);
+    const eixoX = temps.filter((_, i) => i % passo === 0 || i === temps.length - 1)
+      .map(t => `<text x="${px(t)}" y="${H - 8}" class="gx-eixo" text-anchor="middle">T${t}</text>`).join('');
+
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="gx-svg" preserveAspectRatio="xMidYMid meet">
+        ${grade}${eixoX}
+        ${linhaDe(pMedia, 'gx-media')}
+        ${linhaDe(pTeto, 'gx-teto')}
+        ${linhaDe(pMeu, 'gx-meu')}
+        ${bolas}
+      </svg>`;
+  }
+
   /* ─── O resumo em números ─────────────────────────────────────────── */
 
   function desenharResumo() {
@@ -215,13 +287,14 @@
     const alvo = $('gxTrajetoria');
     if (alvo) alvo.innerHTML = '<div class="gx-vazio">Carregando…</div>';
     try {
-      DADOS = await api(`/api/stats-historico.php?league=${encodeURIComponent(liga)}&team_id=${encodeURIComponent(teamId || 0)}`);
+      DADOS = await api(`/api/stats-historico.php?league=${encodeURIComponent(liga)}&team_id=${encodeURIComponent(teamId || 0)}&team_id2=${encodeURIComponent(timeB || 0)}`);
       ligaAtual = liga;
       timeAtual = Number(teamId || 0);
       pintarSeletor();
       desenharResumo();
       desenharTrajetoria();
       desenharPontos();
+      desenharOvr();
     } catch (e) {
       if (alvo) alvo.innerHTML = '<div class="gx-vazio">Não deu pra carregar o histórico desta liga.</div>';
     }
@@ -232,6 +305,18 @@
     if (!sel || !DADOS) return;
     sel.innerHTML = DADOS.times.map(t =>
       `<option value="${t.id}"${t.id === timeAtual ? ' selected' : ''}>${esc(t.nome)}</option>`).join('');
+    const selB = $('gxTimeB');
+    if (selB) {
+      selB.innerHTML = '<option value="0">comparar com…</option>' + DADOS.times
+        .filter(t => t.id !== timeAtual)
+        .map(t => `<option value="${t.id}"${t.id === timeB ? ' selected' : ''}>${esc(t.nome)}</option>`).join('');
+    }
+    const rot = $('gxRotuloB');
+    if (rot) {
+      const b = DADOS.times.find(x => x.id === timeB);
+      rot.innerHTML = b ? `<i class="gx-amostraB"></i>${esc(b.nome)}` : '';
+    }
+
     const img = $('gxLogo');
     const t = DADOS.times.find(x => x.id === timeAtual);
     if (img) { img.src = t ? t.logo : '/img/default-team.png'; img.style.visibility = t ? '' : 'hidden'; }
@@ -244,7 +329,12 @@
     const liga = raiz.dataset.liga || 'ELITE';
     const meu  = Number(raiz.dataset.meuTime || 0);
 
-    $('gxTime')?.addEventListener('change', e => carregar(ligaAtual, Number(e.target.value)));
+    $('gxTime')?.addEventListener('change', e => { timeB = 0; carregar(ligaAtual, Number(e.target.value)); });
+    $('gxTimeB')?.addEventListener('change', e => {
+      timeB = Number(e.target.value) || 0;
+      // Já temos a liga inteira em mãos: comparar não precisa de outra ida.
+      pintarSeletor(); desenharTrajetoria();
+    });
 
     /* As abas de liga da página mandam no gráfico também: ver o ranking de
        uma liga com o gráfico de outra seria duas telas no mesmo lugar. */
@@ -262,7 +352,7 @@
   let t = null;
   window.addEventListener('resize', () => {
     clearTimeout(t);
-    t = setTimeout(() => { if (DADOS) { desenharTrajetoria(); desenharPontos(); } }, 180);
+    t = setTimeout(() => { if (DADOS) { desenharTrajetoria(); desenharPontos(); desenharOvr(); } }, 180);
   });
 
   if (document.readyState === 'loading') {
