@@ -66,7 +66,7 @@ try {
 
     // O flag vem daqui porque a consulta ao playoff mora no banco, e
     // loteriaMontarGrupos() só recebe as linhas da classificação.
-    $g = loteriaMontarGrupos($standings, !loteriaTemporadaFoiJogada($pdo, (int)$temporada['id']));
+    $g = loteriaMontarGrupos($standings, !loteriaTemporadaFoiJogada($pdo, (int)$temporada['id']), $pdo);
     if (!$g['elegiveis']) {
         echo json_encode(['success' => false, 'error' => "Ninguém ficou fora do playoff na {$liga}."]);
         exit;

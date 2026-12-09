@@ -1061,17 +1061,218 @@ function punicaoAplicarRecuosPendentes(PDO $pdo, string $league, int $draftSessi
 
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $teamId) {
             $teamId = (int)$teamId;
-            $ef = punicaoEfeitoAtivo($pdo, $teamId, 'RECUO_PICKS');
-            if (!$ef) continue;                       // vigência já passou
-            $n = (int)($ef['valor'] ?? 0);
-            if ($n <= 0) continue;
+            /* Pena de evento: quem diz que ainda deve é `ja_cumprida = 0`,
+               não a vigência — evento nunca é "vigente".
+               @see punicaoEventosPendentes */
+            foreach (punicaoEventosPendentes($pdo, $teamId, 'RECUO_PICKS') as $p) {
+                $n = (int)$p['valor'];
+                if ($n <= 0) continue;
 
-            $saida[$teamId] = punicaoRecuarNoDraft($pdo, $teamId, $n, $draftSessionId, (int)$ef['punicao_id']);
-            error_log('[punicoes] recuo no draft ' . $draftSessionId . ' time=' . $teamId
-                      . ' -' . $n . ' => ' . ($saida[$teamId]['ok'] ? 'aplicado' : $saida[$teamId]['motivo']));
+                $r = punicaoRecuarNoDraft($pdo, $teamId, $n, $draftSessionId, (int)$p['punicao_id']);
+                $saida[$teamId] = $r;
+                error_log('[punicoes] recuo no draft ' . $draftSessionId . ' time=' . $teamId
+                          . ' -' . $n . ' => ' . ($r['ok'] ? 'aplicado' : $r['motivo']));
+
+                /* Uma de cada vez: a segunda pena cai no próximo draft. Duas
+                   quedas na mesma ordem embaralhariam o trecho que a primeira
+                   acabou de reorganizar. */
+                if ($r['ok']) break;
+            }
         }
     } catch (Throwable $e) {
         error_log('[punicoes] recuos pendentes: ' . $e->getMessage());
     }
     return $saida;
+}
+
+/**
+ * OS DDLs QUE OS EFEITOS PRECISAM, rodados ANTES da transação.
+ *
+ * Chamar isto antes de `beginTransaction` não é capricho: `trRevExecutar`
+ * garante a tabela do diário com um CREATE TABLE, e no MySQL todo DDL dá
+ * commit implícito — mesmo quando não altera nada. Rodando de dentro da
+ * transação, ela acabaria no meio e o `commit()` do fim estouraria "There is
+ * no active transaction", com a punição meio gravada. Já aconteceu no
+ * finalizar edição (09/12/2026); aqui o erro seria pior, porque o efeito que
+ * sobra é uma troca anulada pela metade.
+ */
+function punicaoPrepararEsquemaDosEfeitos(PDO $pdo, array $efeitos): void
+{
+    foreach ($efeitos as $e) {
+        if (strtoupper((string)($e['efeito'] ?? '')) === 'ANULACAO_TRADE') {
+            require_once __DIR__ . '/trade_revert.php';
+            trRevLogTabela($pdo);
+            break;
+        }
+    }
+}
+
+/**
+ * CUMPRE OS EFEITOS DE UMA PUNIÇÃO — a régua única.
+ *
+ * Nasceu de um loop que morava só dentro da ação 'aplicar' de
+ * api/punicoes.php. Com a central mandando punição direta (sem passar pelo
+ * quadro do edital), duas cópias do mesmo loop iam divergir na primeira
+ * pressa — e divergir aqui quer dizer uma tela cobrar a pena e a outra só
+ * fingir que cobrou.
+ *
+ * `$efeitos` entra por referência porque duas penas descobrem o próprio valor
+ * na hora de cumprir: CICLO_SEM_TROCA só sabe quantas trocas tirou depois de
+ * tirar, e o revert precisa devolver exatamente isso.
+ *
+ * O que corre no tempo (bans, rotação) não aparece aqui: nada a cumprir no
+ * ato, quem lê é `punicaoEfeitosAtivos` na hora que o time tenta agir.
+ *
+ * @return array{avisos: string[], regravar: bool}
+ */
+function punicaoExecutarEfeitos(PDO $pdo, int $teamId, int $punicaoId, array &$efeitos): array
+{
+    $avisos   = [];
+    $regravar = false;
+
+    foreach ($efeitos as $i => $e) {
+        $nome = strtoupper((string)($e['efeito'] ?? ''));
+
+        if ($nome === 'PERDA_PICK_1R' || $nome === 'PERDA_PICK_ESPECIFICA') {
+            $r = punicaoPerderPick($pdo, $teamId, $punicaoId, isset($e['pick_id']) ? (int)$e['pick_id'] : null);
+            if (!$r['ok']) $avisos[] = $r['motivo'];
+        }
+
+        /* PERDA_MOEDAS zera o saldo; a multa desconta. O saldo mora em
+           `teams.moedas`: quem paga é a franquia, e ela troca de dono. */
+        if ($nome === 'PERDA_MOEDAS') {
+            $pdo->prepare('UPDATE teams SET moedas = 0 WHERE id = ?')->execute([$teamId]);
+        }
+        if ($nome === 'MULTA_MOEDAS' && (int)($e['valor'] ?? 0) > 0) {
+            $pdo->prepare('UPDATE teams SET moedas = GREATEST(0, COALESCE(moedas,0) - ?) WHERE id = ?')
+                ->execute([(int)$e['valor'], $teamId]);
+        }
+
+        if ($nome === 'CICLO_SEM_TROCA') {
+            $r = punicaoZerarTrocasDoCiclo($pdo, $teamId);
+            if (!$r['ok'] || $r['motivo']) $avisos[] = $r['motivo'];
+            $efeitos[$i]['valor'] = $r['tiradas'];
+            $regravar = true;
+        }
+
+        /* RECUO NO DRAFT: cai agora se a liga tem draft aberto. Se não tem,
+           NÃO é erro — fica pendente e `start_draft` cobra quando a ordem do
+           próximo estiver montada. O aviso existe pro admin saber qual dos
+           dois aconteceu. */
+        if ($nome === 'RECUO_PICKS') {
+            $n = (int)($e['valor'] ?? 0);
+            $r = punicaoRecuarNoDraft($pdo, $teamId, $n, null, $punicaoId);
+            $avisos[] = $r['ok']
+                ? "Recuo aplicado no draft: da posição {$r['de']} para a {$r['para']}."
+                : $r['motivo'];
+        }
+
+        /* TROCA ANULADA: desfaz a troca apontada pelo admin, com a cascata
+           que o motor já sabe calcular (as trocas que dependiam dela caem
+           junto). `devolverBase = false`: a troca anulada por punição CONTA
+           no saldo do time — ele gastou a vaga e ainda levou a pena. */
+        if ($nome === 'ANULACAO_TRADE') {
+            $tradeId = (int)($e['trade_id'] ?? 0);
+            if ($tradeId <= 0) {
+                $avisos[] = 'Troca anulada: nenhuma troca foi apontada, então nada foi desfeito.';
+            } else {
+                require_once __DIR__ . '/trade_revert.php';
+                $tipo = ((string)($e['trade_tipo'] ?? '')) === 'multi' ? 'multi' : 'simples';
+                $r = trRevExecutar($pdo, $tipo, $tradeId, false, 'punição #' . $punicaoId);
+                $avisos[] = !empty($r['ok'])
+                    ? 'Troca anulada e ativos devolvidos.'
+                    : 'Não deu pra anular a troca: ' . ($r['erro'] ?? 'motivo não informado');
+            }
+        }
+    }
+
+    return ['avisos' => $avisos, 'regravar' => $regravar];
+}
+
+/**
+ * AS PENAS DE EVENTO QUE AINDA NÃO FORAM PAGAS.
+ *
+ * `punicaoEfeitoAtivo` não serve para elas, e isso é de propósito: evento não
+ * corre no tempo, então `punicaoVigente` devolve false para todo efeito de
+ * duração `evento` (perder a pick, recuar no draft, menos bolinhas). Quem
+ * perguntasse por ali levaria sempre null e a pena jamais seria cobrada —
+ * foi o que aconteceu na primeira versão do recuo automático, que só o teste
+ * pegou.
+ *
+ * O que marca "ainda devo" numa pena de evento é `ja_cumprida = 0`. A baixa é
+ * de quem cobra: o recuo baixa ao reordenar o draft, as odds baixam quando o
+ * sorteio é travado.
+ *
+ * @return array<int,array{punicao_id:int,valor:int}> na ordem em que foram aplicadas
+ */
+function punicaoEventosPendentes(PDO $pdo, int $teamId, string $efeito): array
+{
+    $efeito = strtoupper(trim($efeito));
+    $saida  = [];
+    if (!punicaoGarantirEsquema($pdo)) return $saida;
+
+    try {
+        $st = $pdo->prepare("SELECT id, efeitos_json FROM team_punishments
+                              WHERE team_id = ? AND reverted_at IS NULL AND ja_cumprida = 0
+                                AND efeitos_json LIKE ?
+                           ORDER BY id ASC");
+        $st->execute([$teamId, '%' . $efeito . '%']);
+
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $efeitos = json_decode((string)$p['efeitos_json'], true);
+            if (!is_array($efeitos)) continue;
+            foreach ($efeitos as $e) {
+                if (strtoupper(trim((string)($e['efeito'] ?? ''))) !== $efeito) continue;
+                $saida[] = ['punicao_id' => (int)$p['id'], 'valor' => (int)($e['valor'] ?? 0)];
+            }
+        }
+    } catch (Throwable $e) {
+        error_log('[punicoes] eventos pendentes: ' . $e->getMessage());
+    }
+    return $saida;
+}
+
+/**
+ * Quantas bolinhas o time perde na loteria por punição ainda não cobrada.
+ *
+ * Soma, e não "fica a maior": duas penas de −2 tiram 4. Perdoar a segunda
+ * seria decidir que a reincidência não custa nada, que é o oposto do que os
+ * editais dizem.
+ */
+function punicaoBolinhasAMenos(PDO $pdo, int $teamId): int
+{
+    $total = 0;
+    foreach (punicaoEventosPendentes($pdo, $teamId, 'REDUCAO_ODDS') as $p) {
+        $total += max(0, (int)$p['valor']);
+    }
+    return $total;
+}
+
+/**
+ * Baixa as penas de odds da liga: o sorteio aconteceu, elas foram pagas.
+ *
+ * Chamada de `loteriaTravarOrdem`, que é o momento em que a urna vira fato.
+ * Montar a tela ou responder ao bot NÃO baixa nada — ali a urna é só uma
+ * previsão, e dar baixa faria a pena sumir antes do sorteio.
+ */
+function punicaoBaixarOddsDaLiga(PDO $pdo, string $league): int
+{
+    $n = 0;
+    try {
+        $st = $pdo->prepare("SELECT tp.id, tp.team_id, tp.efeitos_json
+                               FROM team_punishments tp
+                               JOIN teams t ON t.id = tp.team_id
+                              WHERE t.league = ? AND tp.reverted_at IS NULL
+                                AND tp.ja_cumprida = 0
+                                AND tp.efeitos_json LIKE '%REDUCAO_ODDS%'");
+        $st->execute([strtoupper($league)]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $pdo->prepare('UPDATE team_punishments SET ja_cumprida = 1 WHERE id = ?')->execute([(int)$p['id']]);
+            $n++;
+            error_log('[punicoes] odds cobradas no sorteio: punicao #' . $p['id'] . ' time=' . $p['team_id']);
+        }
+    } catch (Throwable $e) {
+        error_log('[punicoes] baixar odds: ' . $e->getMessage());
+    }
+    return $n;
 }

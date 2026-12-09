@@ -140,7 +140,11 @@ const PUNICAO_EFEITOS = [
     ],
     'ANULACAO_TRADE' => [
         'label' => 'Troca anulada',
-        'modo' => 'registra', 'duracao' => 'evento', 'valor' => null,
+        /* 09/12/2026: deixou de ser só registro. O motor de reverter troca
+           (backend/trade_revert.php) desfaz a troca apontada e a cascata que
+           dependia dela. A troca anulada CONTA no saldo: o time gastou a vaga
+           e ainda levou a pena. */
+        'modo' => 'aplica', 'duracao' => 'evento', 'valor' => null,
         'tag' => 'Troca anulada',
     ],
     'PERDA_MOEDAS' => [
@@ -155,7 +159,11 @@ const PUNICAO_EFEITOS = [
     ],
     'REDUCAO_ODDS' => [
         'label' => 'Menos chances na loteria',
-        'modo' => 'registra', 'duracao' => 'evento', 'valor' => null,
+        /* 09/12/2026: deixou de ser só registro. O desconto entra na urna em
+           loteriaMontarGrupos(), antes das odds serem calculadas, pra tela,
+           bot e sorteio contarem a mesma história. Piso de uma bolinha:
+           ninguém sai da loteria por punição de odds. */
+        'modo' => 'aplica', 'duracao' => 'evento', 'valor' => 'quantas bolinhas a menos',
         'tag' => 'Odds reduzidas',
     ],
     'SUSPENSAO_CANAIS' => [

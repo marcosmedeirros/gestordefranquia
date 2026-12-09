@@ -1357,7 +1357,7 @@ function projLoteriaTexto(PDO $pdo, string $ligaPedida, string $ligaGrupo): stri
 
     $l = [];
     if ($standings && loteriaTemporadaFoiJogada($pdo, $sid)) {
-        $g = loteriaMontarGrupos($standings, false);
+        $g = loteriaMontarGrupos($standings, false, $pdo);
         if (!$g['elegiveis']) return "Ninguém ficou fora do playoff na {$liga}: não há loteria.";
         // Nome com a cidade, como nas outras projeções: a urna vem só com a alcunha.
         foreach ($g['elegiveis'] as $t) $g['nomes'][$t] = $nomes[$t] ?? $g['nomes'][$t] ?? '?';
@@ -1398,7 +1398,7 @@ function projLoteriaTexto(PDO $pdo, string $ligaPedida, string $ligaGrupo): stri
                          'points_for' => 0, 'points_against' => 0, 'overall_position' => null, 'lottery_group' => null,
                          'team_name' => $times[$id]['nome']];
         }
-        $g = loteriaMontarGrupos($linhas, false);
+        $g = loteriaMontarGrupos($linhas, false, $pdo);
         foreach ($g['elegiveis'] as $t) {
             $fora[$t]++;
             $soma1[$t] += $g['top1'][$t];

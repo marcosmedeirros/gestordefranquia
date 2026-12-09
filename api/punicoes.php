@@ -464,6 +464,11 @@ if ($method === 'POST') {
             exit;
         }
 
+        /* ANTES da transação: alguns efeitos garantem tabela com CREATE
+           TABLE, e DDL dá commit implícito no MySQL. Rodando lá dentro, a
+           transação morreria no meio. @see punicaoPrepararEsquemaDosEfeitos */
+        punicaoPrepararEsquemaDosEfeitos($pdo, $jaCumprida ? [] : $efeitos);
+
         try {
             $pdo->beginTransaction();
             $rotulo = $infracao['titulo'] . ($infracao['artigo'] ? ' (' . $infracao['artigo'] . ')' : '');
@@ -483,36 +488,17 @@ if ($method === 'POST') {
                 ]);
             $punicaoId = (int)$pdo->lastInsertId();
 
-            $avisos = [];
             /* Marcada como já cumprida, nada é cobrado: a pick não cai, o
                saldo não mexe. O que corre no tempo (ban, rotação) já fica
-               fora sozinho — punicaoEfeitosAtivos ignora a linha. */
-            foreach ($jaCumprida ? [] : $efeitos as $i => $e) {
-                if ($e['efeito'] === 'PERDA_PICK_1R') {
-                    $r = punicaoPerderPick($pdo, $teamId, $punicaoId);
-                    if (!$r['ok']) $avisos[] = $r['motivo'];
-                }
-                /* PERDA_MOEDAS zera o saldo na hora; multa desconta. As duas
-                   mexem em dado de verdade, então ficam dentro da transação.
-                   O saldo mora em `teams.moedas`, não no usuário: quem paga a
-                   multa é a franquia, e ela troca de dono. */
-                if ($e['efeito'] === 'PERDA_MOEDAS') {
-                    $pdo->prepare('UPDATE teams SET moedas = 0 WHERE id = ?')->execute([$teamId]);
-                }
-                if ($e['efeito'] === 'MULTA_MOEDAS' && (int)$e['valor'] > 0) {
-                    $pdo->prepare('UPDATE teams SET moedas = GREATEST(0, COALESCE(moedas,0) - ?) WHERE id = ?')
-                        ->execute([(int)$e['valor'], $teamId]);
-                }
-                /* CICLO SEM TROCA gasta o saldo de trocas do ciclo. Quantas
-                   foram tiradas volta pro efeito, porque o revert precisa
-                   devolver exatamente isso — o time podia já ter gasto
-                   algumas antes, e devolver o limite daria troca de graça. */
-                if ($e['efeito'] === 'CICLO_SEM_TROCA') {
-                    $r = punicaoZerarTrocasDoCiclo($pdo, $teamId);
-                    if (!$r['ok'] || $r['motivo']) $avisos[] = $r['motivo'];
-                    $efeitos[$i]['valor'] = $r['tiradas'];
-                    $regravar = true;
-                }
+               fora sozinho — punicaoEfeitosAtivos ignora a linha.
+               A execução é a mesma da central: uma régua só.
+               @see backend/punicoes_regras.php */
+            $avisos   = [];
+            $regravar = false;
+            if (!$jaCumprida) {
+                $exec     = punicaoExecutarEfeitos($pdo, $teamId, $punicaoId, $efeitos);
+                $avisos   = $exec['avisos'];
+                $regravar = $exec['regravar'];
             }
             /* Só reescreve quando algum efeito mudou de valor na aplicação —
                é uma volta ao banco por punição, e só esta pena precisa. */

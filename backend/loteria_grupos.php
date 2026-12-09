@@ -222,7 +222,7 @@ function loteriaTexto(PDO $pdo, string $liga): string
 
     // O /loteria do grupo responde a mesma coisa que a tela: se a temporada
     // ainda não foi jogada, a chance é igual pra todo mundo lá também.
-    $g = loteriaMontarGrupos($standings, !loteriaTemporadaFoiJogada($pdo, (int)$temp['id']));
+    $g = loteriaMontarGrupos($standings, !loteriaTemporadaFoiJogada($pdo, (int)$temp['id']), $pdo);
     if (!$g['elegiveis']) return "Ninguém ficou fora do playoff na *{$liga}*.";
 
     /* UMA LINHA POR TIME, com uma porcentagem só.
@@ -392,7 +392,7 @@ function loteriaTemporadaFoiJogada(PDO $pdo, int $seasonId): bool
  * @param bool $semCampanhaForcado A temporada ainda não foi disputada. Quem
  *        sabe disso é quem consulta o banco; ver loteriaTemporadaFoiJogada().
  */
-function loteriaMontarGrupos(array $standings, bool $semCampanhaForcado = false): array
+function loteriaMontarGrupos(array $standings, bool $semCampanhaForcado = false, ?PDO $pdo = null): array
 {
     $byConf = [];
     foreach ($standings as $row) {
@@ -473,6 +473,28 @@ function loteriaMontarGrupos(array $standings, bool $semCampanhaForcado = false)
         // Urna igual pra todos sem campanha, como na oficial.
         $g = $grupoDe[$t] ?? 2;
         $bolinhas[$t] = $semCampanha ? 1 : LOTERIA_GRUPOS_META[$g]['balls'];
+    }
+
+    /* PUNIÇÃO DE ODDS (REDUCAO_ODDS) — 09/12/2026.
+       Tira bolinhas da urna do time punido. Entra AQUI, antes de
+       loteriaOdds(), porque as chances são calculadas em cima desta urna:
+       descontar depois faria a tela e o bot mostrarem uma porcentagem que
+       não é a do sorteio, que é exatamente a divergência que este arquivo
+       existe pra evitar.
+
+       PISO DE UMA BOLINHA. Zerar seria tirar o time da loteria, que é pena
+       de outro tamanho e não está no catálogo — ninguém sai da urna por uma
+       punição de odds.
+
+       Sem `$pdo` nada muda: quem chama sem conexão (um cálculo hipotético)
+       continua vendo a urna limpa. */
+    if ($pdo instanceof PDO && !$semCampanha) {
+        require_once __DIR__ . '/punicoes_regras.php';
+        foreach ($bolinhas as $t => $qtd) {
+            $tirar = punicaoBolinhasAMenos($pdo, (int)$t);
+            if ($tirar <= 0) continue;
+            $bolinhas[$t] = max(1, (int)$qtd - $tirar);
+        }
     }
     $odds = loteriaOdds($bolinhas);
 
@@ -888,7 +910,7 @@ function loteriaTravarOrdem(PDO $pdo, int $seasonId, string $liga): void
         $standings = $st->fetchAll(PDO::FETCH_ASSOC);
         if (!$standings) return;
 
-        $g = loteriaMontarGrupos($standings, false);
+        $g = loteriaMontarGrupos($standings, false, $pdo);
         if (empty($g['bolinhas'])) return;
 
         $ordem = loteriaSortearDaUrna($g['bolinhas']);
@@ -902,6 +924,14 @@ function loteriaTravarOrdem(PDO $pdo, int $seasonId, string $liga): void
 
         $pdo->prepare("INSERT IGNORE INTO loteria_ordem_travada (season_id, league, ordem, bolinhas) VALUES (?,?,?,?)")
             ->execute([$seasonId, strtoupper(trim($liga)), json_encode($ordem), json_encode($bolinhas)]);
+
+        /* A URNA VIROU FATO: as penas de odds foram pagas.
+           A baixa é aqui e em nenhum outro lugar. A tela e o bot montam a
+           urna o tempo todo pra mostrar chance; se dessem baixa, a pena
+           sumiria antes do sorteio e o time puniria em porcentagem mas
+           sortearia com a urna cheia. @see backend/punicoes_regras.php */
+        require_once __DIR__ . '/punicoes_regras.php';
+        punicaoBaixarOddsDaLiga($pdo, (string)$liga);
     } catch (Throwable $e) {
         error_log('[loteria/travada] gravar: ' . $e->getMessage());
     }
