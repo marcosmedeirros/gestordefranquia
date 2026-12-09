@@ -202,7 +202,7 @@
     const alvo = $('gxTrajetoria');
     if (alvo) alvo.innerHTML = '<div class="gx-vazio">Carregando…</div>';
     try {
-      DADOS = await api(`stats-historico.php?league=${encodeURIComponent(liga)}&team_id=${encodeURIComponent(teamId || 0)}`);
+      DADOS = await api(`/api/stats-historico.php?league=${encodeURIComponent(liga)}&team_id=${encodeURIComponent(teamId || 0)}`);
       ligaAtual = liga;
       timeAtual = Number(teamId || 0);
       pintarSeletor();
