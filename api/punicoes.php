@@ -387,6 +387,22 @@ if ($method === 'GET') {
             error_log('[punicoes] painel picks cobradas: ' . $e->getMessage());
         }
 
+        /* DESDE QUANDO UMA PENA CUMPRIDA AINDA CONTA NO CARD.
+           O recuo no draft é cobrado no mesmo instante em que é aplicado,
+           quando a liga tem draft aberto — e saía do painel na hora, com o
+           card voltando a dizer "Sem punição" num time que acabou de perder
+           14 posições. Cumprida não é inexistente: ela continua sendo o que
+           pesa sobre o time nesta temporada. O corte é o começo da
+           temporada mais recente da liga, pra o card não virar arquivo. */
+        $desdeTemporada = null;
+        try {
+            $stD = $pdo->prepare('SELECT start_date FROM seasons WHERE league = ? ORDER BY id DESC LIMIT 1');
+            $stD->execute([$league]);
+            $desdeTemporada = $stD->fetchColumn() ?: null;
+        } catch (Throwable $e) {
+            error_log('[punicoes] painel temporada: ' . $e->getMessage());
+        }
+
         $saida = [];
         foreach ($times as $t) {
             $tid    = (int)$t['id'];
@@ -394,7 +410,9 @@ if ($method === 'GET') {
 
             $pendentes = [];
             foreach ($porTime[$tid] ?? [] as $p) {
-                if ((int)$p['ja_cumprida'] === 1) continue;
+                $jaCumprida = (int)$p['ja_cumprida'] === 1;
+                // Cumprida há mais de uma temporada já é história: fica na ficha.
+                if ($jaCumprida && (!$desdeTemporada || substr((string)$p['created_at'], 0, 10) < substr((string)$desdeTemporada, 0, 10))) continue;
                 $efeitos = json_decode((string)$p['efeitos_json'], true);
                 if (!is_array($efeitos)) continue;
                 foreach ($efeitos as $e) {
@@ -402,7 +420,7 @@ if ($method === 'GET') {
                     $meta = PUNICAO_EFEITOS[$nome] ?? null;
                     if (!$meta || $meta['duracao'] !== 'evento') continue;   // o que corre no tempo já está em ativos
                     $ehPick  = ($nome === 'PERDA_PICK_1R' || $nome === 'PERDA_PICK_ESPECIFICA');
-                    $cobrada = $ehPick ? isset($picksCobradas[(int)$p['id']]) : false;
+                    $cobrada = $ehPick ? isset($picksCobradas[(int)$p['id']]) : $jaCumprida;
                     $pendentes[] = [
                         'efeito'     => $nome,
                         'label'      => $meta['label'],
