@@ -3606,6 +3606,24 @@ try {
                A liga sem edição ativa é um estado previsto — é ele que leva o
                GM pro /resumo-liga.php. @see dashboard.php */
 
+            /* UMA FINALIZAÇÃO POR VEZ, POR LIGA.
+               Se o clique repetido chegar enquanto a primeira ainda roda, as
+               duas acham a mesma temporada aberta e saem apagando elenco em
+               paralelo. Este lock é do MySQL e vale entre processos: a segunda
+               espera até 30s, e quando entrar vai encontrar a liga já
+               finalizada e responder sucesso (ver logo abaixo).
+
+               Não precisa de RELEASE_LOCK: o MySQL solta o lock sozinho quando
+               a conexão termina, que é o fim desta requisição. Se o banco não
+               responder ao GET_LOCK (NULL), segue em frente — o lock é uma
+               proteção a mais, não pode virar o motivo de a liga não fechar. */
+            $stLock = $pdo->prepare('SELECT GET_LOCK(?, 30)');
+            $stLock->execute(['fba_finalize_' . $league]);
+            if ((int)$stLock->fetchColumn() === 0) {
+                throw new Exception('Já existe uma finalização desta liga em andamento. '
+                                  . 'Espere ela terminar e recarregue a página.');
+            }
+
             // A última temporada ativa da liga — deve ser de fato a última da edição atual
             $stmtFinSeason = $pdo->prepare("
                 SELECT s.id, s.season_number, s.sprint_id, s.year, sp.sprint_number
@@ -3616,7 +3634,42 @@ try {
             ");
             $stmtFinSeason->execute([$league]);
             $finSeason = $stmtFinSeason->fetch(PDO::FETCH_ASSOC);
-            if (!$finSeason) throw new Exception('Nenhuma temporada ativa encontrada para esta liga');
+
+            /* JÁ FINALIZADA NÃO É ERRO (09/12/2026, ao fechar a ROOKIE).
+               O Marcos levou um 400 e, ao olhar, a liga estava finalizada do
+               mesmo jeito. Este passo é longo (snapshot do elenco, congelar
+               ranking, meia dúzia de DELETEs); quem espera e não vê resposta
+               manda de novo — e a segunda chamada não achava temporada aberta
+               e virava erro vermelho POR CIMA de um trabalho que deu certo.
+
+               Então, quando a liga está no estado de destino — nenhuma
+               temporada aberta E nenhuma edição ativa —, a resposta é SUCESSO,
+               dizendo que já estava feito. É o mesmo princípio dos INSERTs
+               idempotentes que este arquivo já usa: repetir o pedido não pode
+               ser pior que fazê-lo uma vez.
+
+               Se existe edição ativa sem temporada aberta, aí é outra coisa
+               (liga no meio do caminho) e o erro continua — ele é informação
+               de verdade. */
+            if (!$finSeason) {
+                $stmtJaFim = $pdo->prepare("SELECT sprint_number, status FROM sprints
+                                             WHERE league = ? ORDER BY sprint_number DESC LIMIT 1");
+                $stmtJaFim->execute([$league]);
+                $ultima = $stmtJaFim->fetch(PDO::FETCH_ASSOC) ?: null;
+
+                if ($ultima && $ultima['status'] !== 'active') {
+                    echo json_encode([
+                        'success'       => true,
+                        'ja_estava'     => true,
+                        'season_id'     => null,
+                        'sprint_number' => (int)$ultima['sprint_number'],
+                        'message'       => "A edição {$ultima['sprint_number']} da {$league} já estava finalizada. "
+                                         . 'A liga está limpa e sem edição ativa — use "Iniciar Edição" quando quiser começar a próxima.',
+                    ]);
+                    break;
+                }
+                throw new Exception('Nenhuma temporada ativa encontrada para esta liga');
+            }
 
             $stmtMaxSeasons = $pdo->prepare("SELECT max_seasons FROM league_sprint_config WHERE league = ?");
             $stmtMaxSeasons->execute([$league]);
