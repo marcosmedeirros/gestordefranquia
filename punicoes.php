@@ -541,6 +541,15 @@ try {
         .cen-time-top { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
         .cen-time-top img { width: 26px; height: 26px; object-fit: contain; flex: 0 0 auto; }
         .cen-time-top b { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+        /* A ficha corrida do time, em número grande: reincidência se lê de
+           relance, sem abrir time por time. Fica na ponta porque é o único
+           número do card — competir com as tags tiraria os dois de foco. */
+        .cen-num {
+            margin-left: auto; flex: 0 0 auto;
+            font-size: 30px; font-weight: 800; line-height: 1;
+            color: var(--red); font-variant-numeric: tabular-nums;
+        }
+        .cen-num.zero { color: var(--text-3); opacity: .35; font-weight: 700; }
         .cen-tags { display: flex; flex-wrap: wrap; gap: 5px; }
         .cen-tag {
             font-size: 10.5px; font-weight: 600; padding: 3px 7px; border-radius: 4px;

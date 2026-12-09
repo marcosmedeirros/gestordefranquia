@@ -380,10 +380,16 @@
       });
 
       const logo = t.logo || '/img/default-team.png';
+      /* A FICHA CORRIDA, em número grande.
+         As tags dizem o que pesa agora; este número diz quantas vezes o time
+         já foi punido — reincidência se lê de relance, sem abrir time por
+         time. Conta tudo que não foi revertido, de qualquer temporada. */
+      const n = Number(t.total || 0);
       return `<div class="cen-time${tags.length ? ' punido' : ''}" data-time="${t.team_id}" data-nome="${esc(t.nome)}" title="ver as punições deste time">
           <div class="cen-time-top">
             <img src="${esc(logo)}" alt="" onerror="this.src='/img/default-team.png'">
             <b>${esc(t.nome)}</b>
+            <span class="cen-num${n ? '' : ' zero'}" title="${n} punição${n === 1 ? '' : 'ões'} no histórico">${n}</span>
           </div>
           ${tags.length
             ? `<div class="cen-tags">${tags.join('')}</div>`
