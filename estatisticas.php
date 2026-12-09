@@ -598,6 +598,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .gx-legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text-3);margin-top:6px}
 .gx-legenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
 @media(max-width:860px){.gx-kpis{grid-template-columns:repeat(3,1fr)}.gx-sel{margin-left:0;width:100%}.gx-sel select{flex:1;min-width:0}}
+
+/* A BARRA DE CATEGORIAS dos rankings. Vinte e oito quadros em sequencia
+   viravam uma rolagem sem fim; agrupados, cada assunto cabe numa tela. */
+.sec-barra{display:flex;gap:7px;flex-wrap:wrap;margin:4px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--border)}
+.sec-cat{font-family:'Oswald',sans-serif;font-size:11.5px;font-weight:600;letter-spacing:.3px;padding:7px 14px;border-radius:999px;border:1px solid var(--border-md);background:var(--panel-2);color:var(--text-2);cursor:pointer;transition:all var(--t) var(--ease)}
+.sec-cat:hover{color:var(--text);border-color:var(--text-2)}
+.sec-cat.on{background:var(--red);border-color:var(--red);color:#fff}
+.section-block.sec-fora{display:none !important}
 .leagues-grid{display:block}
 
 /* Card */
@@ -1308,6 +1316,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
   });
 });
 </script>
+<script src="/js/estatisticas-secoes.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-busca.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-graficos.js?v=<?= time() ?>"></script>
 </body>

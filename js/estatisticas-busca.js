@@ -28,10 +28,13 @@
 
   /* O número vem como float do banco: 16.9 é média, 6 é contagem. Mostrar
      "6.0 vezes" faria a contagem parecer uma média. */
+  const CONTAGENS = new Set(['vezes', 'OVR', 'J']);
   const num = (v, unidade) => {
     const n = Number(v);
-    if (unidade === 'vezes' || unidade === 'OVR' || unidade === 'J' || Number.isInteger(n)) return String(Math.round(n));
-    return n.toFixed(1);
+    /* Contagem é inteira; média não. Deixar o Number.isInteger decidir fazia
+       uma média de 14.0 rebotes virar "14" no meio de uma lista de 16.9 e
+       15.3, como se fosse outra coisa que se mede. */
+    return CONTAGENS.has(unidade) ? String(Math.round(n)) : n.toFixed(1);
   };
 
   function pintarChips() {
