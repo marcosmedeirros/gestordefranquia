@@ -100,10 +100,17 @@
            </select>
          </div>` : '';
 
+    /* Pena de saldo ganha o botão "tudo" ao lado do número e o saldo do GM
+       logo abaixo: dá pra levar o que ele tem sem o admin ter que ir
+       conferir em outra tela e copiar o valor na mão. */
     const valor = e.pede_valor
       ? `<div class="col-md-4 mb-3">
            <label class="form-label">${esc(e.pede_valor)}</label>
-           <input type="number" min="1" id="cenValor" class="form-control" placeholder="ex.: 5">
+           <div class="cen-valor-linha">
+             <input type="number" min="1" id="cenValor" class="form-control" placeholder="ex.: 500">
+             ${e.moeda ? '<button type="button" class="cen-tudo" id="cenTudo">tudo</button>' : ''}
+           </div>
+           ${e.moeda ? '<div class="cen-saldo" id="cenSaldo">Escolha o time pra ver o saldo.</div>' : ''}
          </div>` : '';
 
     const trade = e.pede_trade
@@ -162,6 +169,14 @@
     $('cenTime').addEventListener('change', ev => {
       if (e.pede_trade) carregarTrocas(ev.target.value);
       if (e.pede_pick) carregarPicks(ev.target.value);
+      if (e.moeda) carregarSaldo(ev.target.value, e.moeda);
+    });
+    $('cenTudo')?.addEventListener('click', () => {
+      if (saldoAtual == null) {
+        $('cenSaldo').textContent = 'Escolha o time primeiro.';
+        return;
+      }
+      $('cenValor').value = saldoAtual;
     });
 
     box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -172,6 +187,29 @@
     const box = $('cenForm');
     if (box) { box.style.display = 'none'; box.innerHTML = ''; }
     document.querySelectorAll('.cen-efeito').forEach(b => b.classList.remove('on'));
+  }
+
+  /* O saldo do GM escolhido, pra "tudo" saber quanto é tudo. */
+  let saldoAtual = null;
+
+  async function carregarSaldo(teamId, moeda) {
+    const txt = $('cenSaldo');
+    saldoAtual = null;
+    if (!txt) return;
+    if (!teamId) { txt.textContent = 'Escolha o time pra ver o saldo.'; return; }
+    txt.textContent = 'Vendo o saldo…';
+    try {
+      const d = await chamar(`punicoes.php?action=saldo&team_id=${encodeURIComponent(teamId)}`);
+      if (!d.tem_gm) {
+        txt.textContent = 'Este time está sem GM — não há de quem tirar.';
+        return;
+      }
+      saldoAtual = Number(d[moeda] || 0);
+      const nome = moeda === 'moedas' ? 'moedas' : 'FBA Points';
+      txt.textContent = `O GM tem ${saldoAtual.toLocaleString('pt-BR')} ${nome}.`;
+    } catch (err) {
+      txt.textContent = 'Não deu pra ver o saldo.';
+    }
   }
 
   async function carregarTrocas(teamId) {
@@ -227,11 +265,14 @@
     };
     if (escolhido.pede_valor) {
       const v = Number($('cenValor')?.value || 0);
-      if (!v || v <= 0) {
+      /* Pena de saldo aceita o campo vazio: significa levar tudo. Nas
+         outras, número vazio não quer dizer nada — recuar o time em
+         "nenhuma" posição não é uma pena, é um registro em branco. */
+      if ((!v || v <= 0) && !escolhido.moeda) {
         saida.innerHTML = `<div class="cen-aviso err">Esta punição precisa de um número: ${esc(escolhido.pede_valor)}.</div>`;
         return;
       }
-      corpo.valor = v;
+      if (v > 0) corpo.valor = v;
     }
     if (escolhido.pede_prazo) corpo.duracao = $('cenPrazo')?.value || 'TEMPORADA';
     if (escolhido.pede_pick && $('cenPick')?.value) corpo.pick_id = Number($('cenPick').value);
@@ -247,7 +288,16 @@
     }
 
     const time = TIMES.find(t => String(t.id) === String(teamId));
-    const pergunta = `Aplicar "${escolhido.label}" no ${time ? time.nome : 'time'}?`;
+    /* Pena de saldo diz na confirmação quanto sai: "tudo" sem número ao
+       lado é o tipo de clique de que a gente se arrepende depois. */
+    let quanto = '';
+    if (escolhido.moeda) {
+      const nome = escolhido.moeda === 'moedas' ? 'moedas' : 'FBA Points';
+      quanto = corpo.valor
+        ? ` Saem ${corpo.valor.toLocaleString('pt-BR')} ${nome}.`
+        : ` Sai o saldo INTEIRO de ${nome}${saldoAtual != null ? ' (' + saldoAtual.toLocaleString('pt-BR') + ')' : ''}.`;
+    }
+    const pergunta = `Aplicar "${escolhido.label}" no ${time ? time.nome : 'time'}?${quanto}`;
     if (typeof confirmarSite === 'function' && !await confirmarSite(pergunta)) return;
 
     btn.disabled = true;
@@ -383,7 +433,7 @@
             </div>
             <span class="cen-ficha-estado ${classe}">${rotulo}</span>
             ${podeReverter
-              ? `<button type="button" class="btn-link-sm" data-reverter="${p.id}"
+              ? `<button type="button" class="cen-btn-txt" data-reverter="${p.id}"
                          data-rotulo="${esc(p.punishment_label || p.effect_type || p.type)}">reverter</button>`
               : ''}
           </div>`;

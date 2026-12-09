@@ -1138,14 +1138,44 @@ function punicaoExecutarEfeitos(PDO $pdo, int $teamId, int $punicaoId, array &$e
             if (!$r['ok']) $avisos[] = $r['motivo'];
         }
 
-        /* PERDA_MOEDAS zera o saldo; a multa desconta. O saldo mora em
-           `teams.moedas`: quem paga é a franquia, e ela troca de dono. */
-        if ($nome === 'PERDA_MOEDAS') {
-            $pdo->prepare('UPDATE teams SET moedas = 0 WHERE id = ?')->execute([$teamId]);
-        }
-        if ($nome === 'MULTA_MOEDAS' && (int)($e['valor'] ?? 0) > 0) {
-            $pdo->prepare('UPDATE teams SET moedas = GREATEST(0, COALESCE(moedas,0) - ?) WHERE id = ?')
-                ->execute([(int)$e['valor'], $teamId]);
+        /* AS DUAS MOEDAS DO GM (09/12/2026).
+           Antes as duas penas faziam `UPDATE teams SET moedas = 0`, e
+           `teams.moedas` não é nem uma coisa nem outra: o que o GM gasta no
+           Games é games_usuarios.pontos, e o que ele junta na liga é
+           games_usuarios.fba_points. A pena ia pro histórico e o saldo dele
+           não mudava.
+           Sem valor = leva tudo. Com valor = desconta até o piso de zero:
+           ninguém fica devendo moeda. O saldo é do USUÁRIO, não da franquia,
+           então time sem dono não tem de quem cobrar. */
+        if ($nome === 'PERDA_MOEDAS' || $nome === 'MULTA_MOEDAS') {
+            $coluna = $nome === 'PERDA_MOEDAS' ? 'pontos' : 'fba_points';
+            $comoChama = $nome === 'PERDA_MOEDAS' ? 'moedas' : 'FBA Points';
+            $uid = (int)($pdo->query('SELECT COALESCE(user_id, 0) FROM teams WHERE id = ' . $teamId)->fetchColumn() ?: 0);
+            if (!$uid) {
+                $avisos[] = 'Este time não tem GM no momento: não há de quem tirar ' . $comoChama . '.';
+            } else {
+                $pdo->prepare('INSERT IGNORE INTO games_usuarios (id, pontos) VALUES (?, 0)')->execute([$uid]);
+                $antes = (int)($pdo->query("SELECT COALESCE({$coluna}, 0) FROM games_usuarios WHERE id = {$uid}")->fetchColumn() ?: 0);
+                $pedido = (int)($e['valor'] ?? 0);
+                $tirar  = $pedido > 0 ? min($pedido, $antes) : $antes;
+
+                if ($tirar <= 0) {
+                    $avisos[] = 'O GM já estava sem ' . $comoChama . ': não havia o que tirar.';
+                } else {
+                    $pdo->prepare("UPDATE games_usuarios SET {$coluna} = GREATEST(0, COALESCE({$coluna}, 0) - ?) WHERE id = ?")
+                        ->execute([$tirar, $uid]);
+                    if ($pedido > 0 && $tirar < $pedido) {
+                        $avisos[] = 'O GM só tinha ' . $tirar . ' ' . $comoChama . ' — foi o que deu pra tirar, '
+                                  . 'dos ' . $pedido . ' da pena.';
+                    } else {
+                        $avisos[] = $tirar . ' ' . $comoChama . ' tirados' . ($pedido > 0 ? '' : ' (o saldo inteiro)') . '.';
+                    }
+                    /* Grava o que REALMENTE saiu: é por esse número que a
+                       reversão devolve, e "tudo" não diz quanto era. */
+                    $efeitos[$i]['valor'] = $tirar;
+                    $regravar = true;
+                }
+            }
         }
 
         if ($nome === 'CICLO_SEM_TROCA') {

@@ -248,6 +248,9 @@ if ($method === 'GET') {
                 'pede_prazo'   => ($info['duracao'] === 'periodo' && $nome !== 'CICLO_SEM_TROCA') ? 1 : 0,
                 'pede_pick'    => $nome === 'PERDA_PICK_ESPECIFICA' ? 1 : 0,
                 'pede_trade'   => $nome === 'ANULACAO_TRADE' ? 1 : 0,
+                /* Qual saldo a pena come, pro campo mostrar quanto o GM tem
+                   e o botão "tudo" ter o que preencher. */
+                'moeda'        => $info['moeda'] ?? null,
             ];
         }
         echo json_encode(['success' => true, 'efeitos' => $lista, 'duracoes' => PUNICAO_DURACOES]);
@@ -499,6 +502,30 @@ if ($method === 'GET') {
        desfaz movimentação de elenco não pode depender de ele acertar um
        número de cabeça. Só as aceitas: as outras nunca saíram do papel.
        `multi_trades` entra quando a instalação tem — nem toda tem. */
+    /* O SALDO DO GM, pro botão "tudo" e pra tela dizer quanto ele tem antes
+       de o admin escolher o número. Punir às cegas é como a multa virava um
+       número redondo tirado do nada. */
+    if ($action === 'saldo') {
+        $teamId = (int)($_GET['team_id'] ?? 0);
+        if (!$teamId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe o time']);
+            exit;
+        }
+        punBarrarLiga(punLigaDoTime($pdo, $teamId));
+
+        $uid = (int)($pdo->query('SELECT COALESCE(user_id, 0) FROM teams WHERE id = ' . $teamId)->fetchColumn() ?: 0);
+        if (!$uid) {
+            echo json_encode(['success' => true, 'tem_gm' => false, 'moedas' => 0, 'fba_points' => 0]);
+            exit;
+        }
+        require_once dirname(__DIR__) . '/backend/fantasy.php';
+        $s = fanSaldo($pdo, $uid);
+        echo json_encode(['success' => true, 'tem_gm' => true,
+                          'moedas' => (int)$s['moedas'], 'fba_points' => (int)$s['fba_points']]);
+        exit;
+    }
+
     if ($action === 'trocas') {
         $teamId = (int)($_GET['team_id'] ?? 0);
         if (!$teamId) {
@@ -747,7 +774,9 @@ if ($method === 'POST') {
            com valor vazio viraria uma punição que não faz nada, que é
            exatamente o que a central veio consertar. */
         $valor = isset($body['valor']) && $body['valor'] !== '' ? (int)$body['valor'] : null;
-        if ($meta['valor'] !== null && ($valor === null || $valor <= 0)) {
+        /* Menos a pena de saldo: ali o campo vazio quer dizer "leva tudo",
+           e o executor grava quanto saiu de fato. */
+        if ($meta['valor'] !== null && empty($meta['moeda']) && ($valor === null || $valor <= 0)) {
             http_response_code(400);
             echo json_encode(['success' => false, 'error' => 'Esta punição precisa de um número: ' . $meta['valor']]);
             exit;
@@ -974,6 +1003,28 @@ if ($method === 'POST') {
                         : 'A punição foi revertida, mas a troca NÃO voltou: ' . ($r['erro'] ?? 'motivo não informado');
                 } else {
                     $avisosRevert[] = 'Esta punição não tinha troca apontada — não havia o que devolver.';
+                }
+            }
+
+            /* MOEDAS E FBA POINTS: devolve exatamente o que saiu. O executor
+               grava no efeitos_json quanto tirou de fato, justamente pra
+               reversão não ter que adivinhar o que "tudo" queria dizer. */
+            if ($effectType === 'PERDA_MOEDAS' || $effectType === 'MULTA_MOEDAS') {
+                $coluna = $effectType === 'PERDA_MOEDAS' ? 'pontos' : 'fba_points';
+                $comoChama = $effectType === 'PERDA_MOEDAS' ? 'moedas' : 'FBA Points';
+                $qtd = 0;
+                foreach ((array)json_decode((string)($pun['efeitos_json'] ?? ''), true) as $e) {
+                    if (strtoupper((string)($e['efeito'] ?? '')) === $effectType) $qtd = (int)($e['valor'] ?? 0);
+                }
+                $uid = (int)($pdo->query('SELECT COALESCE(user_id, 0) FROM teams WHERE id = ' . $teamId)->fetchColumn() ?: 0);
+                if ($qtd > 0 && $uid) {
+                    $pdo->prepare("UPDATE games_usuarios SET {$coluna} = COALESCE({$coluna}, 0) + ? WHERE id = ?")
+                        ->execute([$qtd, $uid]);
+                    $avisosRevert[] = $qtd . ' ' . $comoChama . ' devolvidos ao GM.';
+                } elseif (!$uid) {
+                    $avisosRevert[] = 'O time está sem GM: não há a quem devolver ' . $comoChama . '.';
+                } else {
+                    $avisosRevert[] = 'A punição não chegou a tirar ' . $comoChama . ': não havia o que devolver.';
                 }
             }
 

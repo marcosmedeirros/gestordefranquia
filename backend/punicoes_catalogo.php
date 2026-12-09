@@ -147,15 +147,26 @@ const PUNICAO_EFEITOS = [
         'modo' => 'aplica', 'duracao' => 'evento', 'valor' => null,
         'tag' => 'Troca anulada',
     ],
+    /* 09/12/2026: as duas apontavam pra `teams.moedas`, que não é nem uma
+       coisa nem outra — o GM tem MOEDAS (games_usuarios.pontos, o que ele
+       gasta no Games) e FBA POINTS (games_usuarios.fba_points, o que ele
+       junta na liga). "Perde os FBA Points" zerava uma terceira coluna que
+       ninguém gasta: a pena saía no histórico e o saldo dele não mudava.
+       As chaves ficam como estão — mudá-las quebraria o efeitos_json de
+       toda punição já aplicada e os degraus do quadro. */
     'PERDA_MOEDAS' => [
-        'label' => 'Perde os FBA Points',
-        'modo' => 'aplica', 'duracao' => 'evento', 'valor' => null,
-        'tag' => 'Sem FBA Points',
+        'label' => 'Perder moedas',
+        'modo' => 'aplica', 'duracao' => 'evento',
+        'valor' => 'quantas moedas (vazio = todas)',
+        'moeda' => 'moedas',
+        'tag' => 'Perdeu moedas',
     ],
     'MULTA_MOEDAS' => [
-        'label' => 'Multa em FBA Points',
-        'modo' => 'aplica', 'duracao' => 'evento', 'valor' => 'quantos pontos',
-        'tag' => 'Multado',
+        'label' => 'Perder FBA Points',
+        'modo' => 'aplica', 'duracao' => 'evento',
+        'valor' => 'quantos FBA Points (vazio = todos)',
+        'moeda' => 'fba_points',
+        'tag' => 'Perdeu FBA Points',
     ],
     'REDUCAO_ODDS' => [
         'label' => 'Menos chances na loteria',

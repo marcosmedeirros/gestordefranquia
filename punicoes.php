@@ -472,15 +472,40 @@ try {
         .cen-time:hover { border-color: var(--border-red); }
 
         /* A ficha: o histórico do time, que antes era uma lista da liga
-           inteira onde achar um time era rolar até ele. */
+           inteira onde achar um time era rolar até ele.
+           Grid, não flex: .btn-link-sm da tela nasce com width:100%, e num
+           flex ele tomava 1150px e espremia o texto da punição numa coluna
+           de uma letra. Aqui a largura é da grade, não do filho. */
         .cen-ficha-item {
-            display: flex; gap: 12px; align-items: flex-start;
+            display: grid; grid-template-columns: 1fr auto auto;
+            gap: 12px; align-items: start;
             padding: 11px 0; border-bottom: 1px solid var(--border);
         }
         .cen-ficha-item:last-child { border-bottom: 0; }
-        .cen-ficha-corpo { flex: 1; min-width: 0; }
+        .cen-ficha-corpo { min-width: 0; overflow-wrap: anywhere; }
         .cen-ficha-titulo { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
         .cen-ficha-meta { font-size: 11.5px; color: var(--text-3); line-height: 1.5; }
+        /* Botão de texto próprio: o da tela é um bloco de largura cheia,
+           feito pra ficar sozinho embaixo de um painel. */
+        .cen-btn-txt {
+            background: none; border: 1px solid transparent; padding: 3px 9px;
+            border-radius: 5px; font-family: var(--font); font-size: 11.5px;
+            color: var(--text-3); cursor: pointer; white-space: nowrap;
+            transition: all var(--t) var(--ease);
+        }
+        .cen-btn-txt:hover { color: var(--red); border-color: var(--border-red); background: var(--red-glow); }
+
+        /* O número e o "tudo" na mesma linha. */
+        .cen-valor-linha { display: flex; gap: 6px; }
+        .cen-valor-linha .form-control { flex: 1; min-width: 0; }
+        .cen-tudo {
+            flex: 0 0 auto; padding: 0 14px; border-radius: var(--radius-sm);
+            background: var(--panel-2); border: 1px solid var(--border-md);
+            color: var(--text-2); font-family: var(--font); font-size: 12px;
+            font-weight: 600; cursor: pointer; transition: all var(--t) var(--ease);
+        }
+        .cen-tudo:hover { color: var(--red); border-color: var(--border-red); }
+        .cen-saldo { margin-top: 6px; font-size: 11.5px; color: var(--text-3); }
         .cen-ficha-estado {
             font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
             padding: 2px 7px; border-radius: 4px; white-space: nowrap;
@@ -527,6 +552,11 @@ try {
                linha de baixo. */
             .panel-head { flex-wrap: wrap; row-gap: 8px; }
             .cen-ligas { width: 100%; }
+            /* Estado e botão descem pra baixo do texto da punição: lado a
+               lado em 390px sobraria uma coluna de uma palavra por linha. */
+            .cen-ficha-item { grid-template-columns: 1fr; gap: 8px; }
+            .cen-ficha-item .cen-ficha-estado { justify-self: start; }
+            .cen-ficha-item .cen-btn-txt { justify-self: start; padding-left: 0; }
         }
     </style>
 </head>
@@ -604,7 +634,7 @@ try {
                     <span class="panel-head-title">
                         <i class="bi bi-file-earmark-text"></i> <span id="cenFichaNome">Time</span>
                     </span>
-                    <button type="button" class="btn-link-sm" id="cenFichaFechar">fechar</button>
+                    <button type="button" class="cen-btn-txt" id="cenFichaFechar">fechar</button>
                 </div>
                 <div class="panel-body">
                     <div id="cenFicha" class="cen-vazio">Carregando…</div>
