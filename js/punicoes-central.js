@@ -390,16 +390,30 @@
      de reverter em cada uma. Antes isso era uma lista da liga inteira, em
      ordem de data, onde achar um time era rolar até ele. */
 
+  /* Só duas penas têm gatilho futuro: o recuo espera o draft abrir, as
+     bolinhas esperam a loteria rodar. Todas as outras são cobradas no
+     instante em que são aplicadas — se não foram, ninguém vai cobrar. */
+  const ESPERA_EVENTO = new Set(['RECUO_PICKS', 'REDUCAO_ODDS']);
+
   function estadoDa(p) {
     if (p.reverted_at) return ['revert', 'revertida'];
     if (p.cobrada) return ['fim', 'cumprida'];
+
+    const tipo = String(p.effect_type || p.type || '').toUpperCase();
+    const meta = EFEITOS.find(e => e.efeito === tipo);
+
+    // Pena que o sistema nunca cumpriu: quem executa é ele, e a tag diz isso.
+    if (meta && meta.modo === 'registra') return ['esperand', 'você executa'];
+    if (meta && ESPERA_EVENTO.has(tipo)) return ['esperand', 'esperando o momento'];
+
     const v = (p.vigencia || '').toUpperCase();
-    if (v === 'EVENTO') return ['esperand', 'esperando o momento'];
-    /* Punição anterior ao quadro não tem vigência gravada. Dizer dela
-       "esperando o momento" seria inventar um estado que ninguém conferiu —
-       o que se sabe é que está registrada, e é só isso que a tela diz. */
-    if (!v) return ['fim', 'registrada'];
-    return ['vale', 'valendo'];
+    if (v && v !== 'EVENTO') return ['vale', 'valendo'];
+
+    /* Automática, de evento, e não consta cobrada: é de antes de o efeito
+       ganhar executor. Nada vai cobrá-la — dizer "esperando o momento"
+       prometeria uma cobrança que não vem. */
+    if (meta && meta.modo === 'aplica') return ['fim', 'não foi executada'];
+    return ['fim', 'registrada'];
   }
 
   async function abrirFicha(teamId, nome) {
