@@ -540,6 +540,35 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .section-sub{font-size:11px;color:var(--text);margin-top:2px}
 
 /* Grid — sempre 1 card por vez (filtrado por liga) */
+/* O PAINEL DE GRÁFICOS — a história de um time, antes dos rankings.
+   Os 29 quadros abaixo dizem quem é o maior em cada coisa; nenhum conta se
+   um time subiu, caiu ou ficou no meio a vida toda. */
+.gx-painel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 18px 10px;margin-bottom:22px}
+.gx-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.gx-top h2{font-family:'Oswald',sans-serif;font-size:17px;font-weight:700;margin:0;letter-spacing:.3px}
+.gx-top .gx-sub{font-size:12px;color:var(--text-3);width:100%;margin-top:-6px}
+.gx-sel{display:flex;align-items:center;gap:8px;margin-left:auto}
+.gx-sel img{width:26px;height:26px;object-fit:contain;flex:0 0 auto}
+.gx-sel select{background:var(--panel-2);border:1px solid var(--border-md);color:var(--text);border-radius:8px;padding:7px 10px;font-size:13px;min-width:200px;cursor:pointer}
+.gx-kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:16px}
+.gx-kpi{background:var(--panel-2);border:1px solid var(--border);border-radius:10px;padding:10px 8px;text-align:center}
+.gx-kpi-n{font-family:'Oswald',sans-serif;font-size:22px;font-weight:700;line-height:1.1}
+.gx-kpi-r{font-size:10.5px;color:var(--text-3);text-transform:uppercase;letter-spacing:.4px;margin-top:2px}
+.gx-kpi-x{font-size:10px;color:var(--text-3);opacity:.7}
+.gx-bloco{margin-bottom:18px}
+.gx-bloco h3{font-family:'Oswald',sans-serif;font-size:13px;font-weight:600;letter-spacing:.4px;margin:0 0 2px;color:var(--text-2)}
+.gx-bloco .gx-hint{font-size:11.5px;color:var(--text-3);margin-bottom:8px}
+.gx-svg{width:100%;height:auto;display:block;overflow:visible}
+.gx-outro{fill:none;stroke:var(--text-3);stroke-width:1.1;opacity:.17;stroke-linejoin:round}
+.gx-meu{fill:none;stroke:var(--red);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
+.gx-media{fill:none;stroke:#f87171;stroke-width:1.8;stroke-dasharray:5 4;opacity:.85}
+.gx-grade{stroke:var(--border-md);stroke-width:1;opacity:.55}
+.gx-eixo{fill:var(--text-3);font-size:10px;font-family:inherit}
+.gx-total{fill:var(--text-2);font-size:10px;font-weight:600;font-family:inherit}
+.gx-vazio{color:var(--text-3);font-size:12.5px;padding:28px 0;text-align:center}
+.gx-legenda{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:var(--text-3);margin-top:6px}
+.gx-legenda i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+@media(max-width:860px){.gx-kpis{grid-template-columns:repeat(3,1fr)}.gx-sel{margin-left:0;width:100%}.gx-sel select{flex:1;min-width:0}}
 .leagues-grid{display:block}
 
 /* Card */
@@ -613,6 +642,47 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
   <?php foreach ($leagues as $lg): ?>
   <button class="league-tab<?= $lg === $myTeamLeague ? ' active' : '' ?>" data-league="<?= htmlspecialchars($lg) ?>"><?= htmlspecialchars($lg) ?></button>
   <?php endforeach; ?>
+</div>
+<div class="gx-painel" id="gxPainel"
+     data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>"
+     data-minha-liga="<?= htmlspecialchars($myTeamLeague) ?>"
+     data-meu-time="<?= (int)($myTeam['id'] ?? 0) ?>">
+  <div class="gx-top">
+    <h2>A história do time</h2>
+    <div class="gx-sel">
+      <img id="gxLogo" src="/img/default-team.png" alt="">
+      <select id="gxTime"></select>
+    </div>
+    <div class="gx-sub">Onde terminou cada temporada e quanto pontuou, dentro desta edição.</div>
+  </div>
+
+  <div class="gx-kpis" id="gxResumo"></div>
+
+  <div class="gx-bloco">
+    <h3>Trajetória</h3>
+    <div class="gx-hint">A liga inteira em cinza atrás — 8º lugar é bom ou ruim dependendo de onde estavam os outros.</div>
+    <div id="gxTrajetoria"></div>
+    <div class="gx-legenda">
+      <span><i style="background:#fbbf24"></i>Campeão</span>
+      <span><i style="background:#cbd5e1"></i>Vice</span>
+      <span><i style="background:#a855f7"></i>Final de conferência</span>
+      <span><i style="background:#60a5fa"></i>Semifinal</span>
+      <span><i style="background:#34d399"></i>Primeira rodada</span>
+      <span><i style="background:#64748b"></i>Fora dos playoffs</span>
+    </div>
+  </div>
+
+  <div class="gx-bloco">
+    <h3>Pontos por temporada</h3>
+    <div class="gx-hint">De onde vieram: campanha, playoff e prêmios. A linha tracejada é a média da liga naquela temporada.</div>
+    <div id="gxPontos"></div>
+    <div class="gx-legenda">
+      <span><i style="background:#475569"></i>Campanha</span>
+      <span><i style="background:#60a5fa"></i>Playoff</span>
+      <span><i style="background:#fbbf24"></i>Prêmios</span>
+      <span><i style="background:#f87171"></i>Média da liga</span>
+    </div>
+  </div>
 </div>
 <?php
 
@@ -1199,5 +1269,6 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
   });
 });
 </script>
+<script src="/js/estatisticas-graficos.js?v=<?= time() ?>"></script>
 </body>
 </html>
