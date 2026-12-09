@@ -393,7 +393,10 @@
           </div>
           ${tags.length
             ? `<div class="cen-tags">${tags.join('')}</div>`
-            : '<span class="cen-limpo">Sem punição</span>'}
+            /* Com histórico e nada correndo, "Sem punição" contradiz o
+               número ao lado. São coisas diferentes: o número é a ficha
+               corrida, a linha é o que pesa hoje. */
+            : `<span class="cen-limpo">${n ? 'Nada em aberto' : 'Nunca foi punido'}</span>`}
         </div>`;
     }).join('');
 
