@@ -1564,8 +1564,11 @@ function SystemFBA() {
   const CARDS = [
     {
       icon: "bi-calendar-range",
-      title: "20 Temporadas",
-      body: "Cada edição da Elite e da Next dura 20 temporadas. Na Rise, 15. Ao final da edição, os times são reclassificados de acordo com a pontuação acumulada.",
+      // Os números saem de league_sprint_config (max_seasons): ELITE 25,
+      // NEXT 20, RISE 20, ROOKIE 15. Estavam errados aqui desde antes de
+      // 09/12/2026 — se a config mudar, este card precisa mudar junto.
+      title: "20 a 25 Temporadas",
+      body: "Cada edição da Elite dura 25 temporadas. Na Next e na Rise, 20. Ao final da edição, os times são reclassificados de acordo com a pontuação acumulada.",
     },
     {
       icon: "bi-person-plus-fill",
