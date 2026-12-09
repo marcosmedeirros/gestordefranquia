@@ -423,6 +423,70 @@ try {
             .content { padding: 16px 16px 40px; }
         }
     <?php include __DIR__ . '/includes/accent-color.php'; ?>
+
+        /* ───────── CENTRAL DE CONTROLE (09/12/2026) ─────────
+           A tela era só um formulário: liga, time, infração, salvar. Não dava
+           pra ver quem estava punido sem abrir time por time, e metade do
+           catálogo era rótulo que nenhum arquivo cumpria. */
+        .cen-grid {
+            display: grid; gap: 10px;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+        }
+        .cen-efeito {
+            display: flex; align-items: flex-start; gap: 10px; text-align: left;
+            padding: 12px; border-radius: var(--radius-sm);
+            background: var(--panel-2); border: 1px solid var(--border-md);
+            color: var(--text); font-family: var(--font); cursor: pointer;
+            transition: all var(--t) var(--ease);
+        }
+        .cen-efeito:hover { border-color: var(--border-red); transform: translateY(-1px); }
+        .cen-efeito.on { border-color: var(--red); background: var(--red-glow); }
+        .cen-efeito i { font-size: 17px; color: var(--red); margin-top: 1px; flex: 0 0 auto; }
+        .cen-efeito b { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+        /* O selo é a promessa da tela: "automático" quer dizer que o sistema
+           cumpre sozinho. Pena que só registra diz isso com todas as letras,
+           em vez de deixar o admin achar que foi cobrada. */
+        .cen-selo {
+            display: inline-block; margin-top: 5px; font-size: 9.5px; font-weight: 700;
+            letter-spacing: .4px; text-transform: uppercase; padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .cen-selo.auto { background: rgba(34,197,94,.14); color: #22c55e; }
+        .cen-selo.reg  { background: rgba(148,163,184,.14); color: #94a3b8; }
+
+        .cen-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+        .cen-form-head { font-size: 13px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+        .cen-aviso {
+            margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm);
+            background: rgba(148,163,184,.10); border: 1px solid var(--border-md);
+            font-size: 12px; color: var(--text-2); line-height: 1.5;
+        }
+        .cen-aviso.ok  { background: rgba(34,197,94,.10); border-color: rgba(34,197,94,.30); color: #22c55e; }
+        .cen-aviso.err { background: var(--red-glow); border-color: var(--border-red); color: var(--red); }
+
+        .cen-times { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+        .cen-time {
+            padding: 12px; border-radius: var(--radius-sm);
+            background: var(--panel-2); border: 1px solid var(--border);
+        }
+        .cen-time.punido { border-color: var(--border-red); }
+        .cen-time-top { display: flex; align-items: center; gap: 9px; margin-bottom: 8px; }
+        .cen-time-top img { width: 26px; height: 26px; object-fit: contain; flex: 0 0 auto; }
+        .cen-time-top b { font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+        .cen-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+        .cen-tag {
+            font-size: 10.5px; font-weight: 600; padding: 3px 7px; border-radius: 4px;
+            background: var(--red-glow); color: var(--red); border: 1px solid var(--border-red);
+        }
+        .cen-tag.evento { background: rgba(234,179,8,.12); color: #eab308; border-color: rgba(234,179,8,.30); }
+        .cen-tag.paga   { background: rgba(148,163,184,.12); color: #94a3b8; border-color: var(--border-md); }
+        .cen-limpo { font-size: 11.5px; color: var(--text-3); }
+        .cen-vazio { font-size: 13px; color: var(--text-2); padding: 8px 0; }
+
+        @media (max-width: 640px) {
+            .cen-grid  { grid-template-columns: 1fr; }
+            .cen-times { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -462,6 +526,34 @@ try {
         </div>
 
         <div class="content">
+
+            <!-- ───────── CENTRAL: aplicar direto, sem procurar o artigo ───────── -->
+            <div class="panel mb-4">
+                <div class="panel-head">
+                    <span class="panel-head-title">
+                        <i class="bi bi-lightning-charge-fill"></i> Punir agora — <span id="cenLigaNome">…</span>
+                    </span>
+                </div>
+                <div class="panel-body">
+                    <div id="cenEfeitos" class="cen-grid"></div>
+                    <div id="cenForm" class="cen-form" style="display:none"></div>
+                </div>
+            </div>
+
+            <!-- ───────── PAINEL: quem está punido, time a time ───────── -->
+            <div class="panel mb-4">
+                <div class="panel-head" style="justify-content:space-between">
+                    <span class="panel-head-title">
+                        <i class="bi bi-shield-exclamation"></i> Punições por time — <span id="cenPainelLiga">…</span>
+                    </span>
+                    <label style="display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-2);cursor:pointer">
+                        <input type="checkbox" id="cenSoPunidos"> só quem tem punição
+                    </label>
+                </div>
+                <div class="panel-body">
+                    <div id="cenPainel" class="cen-vazio">Carregando…</div>
+                </div>
+            </div>
             <div class="row g-4">
 
                 <!-- Coluna esquerda: formulários -->
@@ -612,5 +704,6 @@ try {
     })();
 </script>
 <script src="<?= assetUrl('/js/punicoes.js') ?>"></script>
+<script src="<?= assetUrl('/js/punicoes-central.js') ?>"></script>
 </body>
 </html>

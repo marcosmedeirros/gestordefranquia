@@ -229,6 +229,30 @@ if ($method === 'GET') {
         echo json_encode(['success' => true, 'motives' => $motives, 'types' => $types]);
         exit;
     }
+    /* O CATÁLOGO INTEIRO, pra central.
+       Diferente de 'catalog', que corta pelo que a punição avulsa sabe
+       cumprir: a central aplica pela régua completa
+       (punicaoExecutarEfeitos), então pode oferecer tudo. O que ela NÃO
+       pode é esconder a diferença — por isso cada efeito vai com o `modo`,
+       e a tela diz na cara quando a pena é só registro. */
+    if ($action === 'efeitos') {
+        $lista = [];
+        foreach (PUNICAO_EFEITOS as $nome => $info) {
+            $lista[] = [
+                'efeito'       => $nome,
+                'label'        => $info['label'],
+                'tag'          => $info['tag'],
+                'modo'         => $info['modo'],          // aplica | registra
+                'duracao'      => $info['duracao'],       // periodo | evento
+                'pede_valor'   => $info['valor'],         // texto do que o número significa, ou null
+                'pede_prazo'   => ($info['duracao'] === 'periodo' && $nome !== 'CICLO_SEM_TROCA') ? 1 : 0,
+                'pede_pick'    => $nome === 'PERDA_PICK_ESPECIFICA' ? 1 : 0,
+                'pede_trade'   => $nome === 'ANULACAO_TRADE' ? 1 : 0,
+            ];
+        }
+        echo json_encode(['success' => true, 'efeitos' => $lista, 'duracoes' => PUNICAO_DURACOES]);
+        exit;
+    }
     if ($action === 'leagues') {
         try {
             $stmt = $pdo->query("SELECT name FROM leagues ORDER BY FIELD(name,'ELITE','NEXT','RISE','ROOKIE')");
@@ -325,6 +349,20 @@ if ($method === 'GET') {
             $porTime[(int)$p['team_id']][] = $p;
         }
 
+        /* QUAIS PENAS DE PICK JÁ FORAM COBRADAS.
+           `ja_cumprida` não serve pra elas: a perda de pick marca a pick e
+           nunca baixa a punição — está assim desde o começo. Chamar de
+           "pendente" uma pena já paga seria a tela mentindo, que é
+           exatamente o que esta reforma veio tirar daqui. Quem sabe a
+           verdade é a própria pick, que carrega o `punicao_id`. */
+        $picksCobradas = [];
+        try {
+            $st = $pdo->query('SELECT DISTINCT punicao_id FROM picks WHERE punicao_id IS NOT NULL');
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pid) $picksCobradas[(int)$pid] = true;
+        } catch (Throwable $e) {
+            error_log('[punicoes] painel picks cobradas: ' . $e->getMessage());
+        }
+
         $saida = [];
         foreach ($times as $t) {
             $tid    = (int)$t['id'];
@@ -339,6 +377,8 @@ if ($method === 'GET') {
                     $nome = strtoupper(trim((string)($e['efeito'] ?? '')));
                     $meta = PUNICAO_EFEITOS[$nome] ?? null;
                     if (!$meta || $meta['duracao'] !== 'evento') continue;   // o que corre no tempo já está em ativos
+                    $ehPick  = ($nome === 'PERDA_PICK_1R' || $nome === 'PERDA_PICK_ESPECIFICA');
+                    $cobrada = $ehPick ? isset($picksCobradas[(int)$p['id']]) : false;
                     $pendentes[] = [
                         'efeito'     => $nome,
                         'label'      => $meta['label'],
@@ -347,6 +387,10 @@ if ($method === 'GET') {
                         'valor'      => isset($e['valor']) ? (int)$e['valor'] : null,
                         'punicao_id' => (int)$p['id'],
                         'rotulo'     => $p['punishment_label'] ?: $p['motive'],
+                        /* cobrada: a pena já foi paga de fato. Só a perda de
+                           pick precisa desta pergunta — as outras baixam o
+                           `ja_cumprida` e nem chegam aqui. */
+                        'cobrada'    => $cobrada,
                     ];
                 }
             }
@@ -447,6 +491,73 @@ if ($method === 'GET') {
             'pick_alvo'  => $pickAlvo,
             'momento'    => $m,
         ]);
+        exit;
+    }
+
+    /* AS TROCAS DO TIME, pra punição de anular escolher uma.
+       Sem isto o admin teria que digitar o id da troca na mão, e uma pena que
+       desfaz movimentação de elenco não pode depender de ele acertar um
+       número de cabeça. Só as aceitas: as outras nunca saíram do papel.
+       `multi_trades` entra quando a instalação tem — nem toda tem. */
+    if ($action === 'trocas') {
+        $teamId = (int)($_GET['team_id'] ?? 0);
+        if (!$teamId) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe o time']);
+            exit;
+        }
+        punBarrarLiga(punLigaDoTime($pdo, $teamId));
+
+        $lista = [];
+        try {
+            $st = $pdo->prepare("SELECT tr.id, tr.created_at, tr.season_year,
+                                        tf.city AS from_city, tf.name AS from_name,
+                                        tt.city AS to_city,   tt.name AS to_name
+                                   FROM trades tr
+                                   JOIN teams tf ON tf.id = tr.from_team_id
+                                   JOIN teams tt ON tt.id = tr.to_team_id
+                                  WHERE (tr.from_team_id = ? OR tr.to_team_id = ?)
+                                    AND tr.status = 'accepted'
+                               ORDER BY tr.id DESC LIMIT 25");
+            $st->execute([$teamId, $teamId]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $lista[] = [
+                    'id'    => (int)$r['id'],
+                    'tipo'  => 'simples',
+                    'quando'=> substr((string)$r['created_at'], 0, 10),
+                    'rotulo'=> trim($r['from_city'] . ' ' . $r['from_name']) . ' ⇄ '
+                             . trim($r['to_city'] . ' ' . $r['to_name'])
+                             . ' (T' . (int)$r['season_year'] . ')',
+                ];
+            }
+        } catch (Throwable $e) {
+            error_log('[punicoes] trocas: ' . $e->getMessage());
+        }
+
+        try {
+            require_once dirname(__DIR__) . '/backend/trade_revert.php';
+            if (trRevTemMulti($pdo)) {
+                $st = $pdo->prepare("SELECT DISTINCT mt.id, mt.created_at
+                                       FROM multi_trades mt
+                                       JOIN multi_trade_items mi ON mi.multi_trade_id = mt.id
+                                      WHERE (mi.from_team_id = ? OR mi.to_team_id = ?)
+                                        AND mt.status = 'accepted'
+                                   ORDER BY mt.id DESC LIMIT 15");
+                $st->execute([$teamId, $teamId]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    $lista[] = [
+                        'id'     => (int)$r['id'],
+                        'tipo'   => 'multi',
+                        'quando' => substr((string)$r['created_at'], 0, 10),
+                        'rotulo' => trRevRotulo($pdo, 'multi', (int)$r['id']),
+                    ];
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[punicoes] trocas multi: ' . $e->getMessage());
+        }
+
+        echo json_encode(['success' => true, 'trocas' => $lista]);
         exit;
     }
 
