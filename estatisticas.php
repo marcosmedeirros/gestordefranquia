@@ -643,15 +643,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .pair-b{font-size:11px;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pair-row.my-team{background:color-mix(in srgb, var(--red) 10%, transparent);border-left:3px solid var(--red)}
 .pair-row.my-team .pair-a{color:#fff;font-weight:700}
-<div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
-  <h2>Perguntar à liga</h2>
-  <div class="bq-intro">Escreva o que quer saber. Vale "maiores pontuações", "mais rebotes na temporada 5", "time que ficou mais em 6º".</div>
-  <div class="bq-campo-wrap">
-    <i class="bi bi-search"></i>
-    <input type="text" id="bqCampo" autocomplete="off" placeholder="o que você quer saber?">
-  </div>
-  <div class="bq-chips" id="bqChips"></div>
-  <div class="bq-resultado" id="bqResultado"></div>
 </div>
 .pair-row.my-team .rn{color:var(--red)}
 
@@ -682,6 +673,15 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
   <button class="league-tab<?= $lg === $myTeamLeague ? ' active' : '' ?>" data-league="<?= htmlspecialchars($lg) ?>"><?= htmlspecialchars($lg) ?></button>
   <?php endforeach; ?>
 </div>
+<div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
+  <h2>Perguntar à liga</h2>
+  <div class="bq-intro">Escreva o que quer saber. Vale "maiores pontuações", "mais rebotes na temporada 5", "time que ficou mais em 6º".</div>
+  <div class="bq-campo-wrap">
+    <i class="bi bi-search"></i>
+    <input type="text" id="bqCampo" autocomplete="off" placeholder="o que você quer saber?">
+  </div>
+  <div class="bq-chips" id="bqChips"></div>
+  <div class="bq-resultado" id="bqResultado"></div>
 <div class="gx-painel" id="gxPainel"
      data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>"
      data-minha-liga="<?= htmlspecialchars($myTeamLeague) ?>"
