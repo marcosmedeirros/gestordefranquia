@@ -1214,6 +1214,7 @@ const useNewFreeAgency = true;
 <script src="/js/admin.js?v=<?= time() ?>"></script>
 <script src="/js/free-agency.js?v=<?= time() ?>"></script>
 <script src="/js/seasons.js?v=<?= time() ?>"></script>
+<script src="/js/combo-times.js?v=<?= time() ?>"></script>
 <script src="/js/punicoes.js?v=<?= time() ?>"></script>
 <script src="<?= assetUrl('/js/pwa.js') ?>"></script>
 </div><!-- /.app -->
