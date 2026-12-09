@@ -1053,10 +1053,6 @@ async function showFinalizarSprint(league) {
 
     const seasonLabel = `T${season.season_number} · Sprint ${season.sprint_number || '?'} · ${season.year || ''}`;
 
-    // Sugestão: continuar a contagem de anos da liga (que é fictícia e pode
-    // estar bem à frente do ano real), mas quem decide é o admin.
-    const proximoAnoSugerido = Number(season.year) ? Number(season.year) + 1 : new Date().getFullYear();
-
     if (!histRegistered) {
         container.innerHTML = `
             <div class="mb-3">
@@ -1096,16 +1092,8 @@ async function showFinalizarSprint(league) {
                     <li><strong style="color:var(--text)">O elenco de todos os times da liga ${league} é apagado.</strong></li>
                     <li>Picks, trocas, propostas de Free Agency e táticas salvas da liga são removidas.</li>
                     <li>Pontos/títulos de ranking, moedas e contadores dos times zeram.</li>
-                    <li>Um novo sprint começa, e você será direcionado pra configurar o novo Draft Inicial.</li>
+                    <li><strong style="color:var(--text)">Nenhum sprint novo começa.</strong> A liga fica limpa e parada, e os GMs passam a ver o resumo de fim de sprint. Quando você quiser, o botão <strong style="color:var(--text)">Iniciar Sprint</strong> abre o próximo e pergunta o ano.</li>
                 </ul>
-            </div>
-            <div style="margin-bottom:16px">
-                <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:6px">Ano inicial do novo sprint</label>
-                <input type="number" id="finalizarSprintStartYear" value="${proximoAnoSugerido}" min="1900" max="2200"
-                       style="background:var(--panel-3);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text);font-size:15px;width:160px">
-                <div style="font-size:11.5px;color:var(--text-3);margin-top:6px">
-                    A temporada 1 do novo sprint começa nesse ano, e as picks são geradas a partir dele.
-                </div>
             </div>
             <div style="margin-bottom:16px">
                 <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:6px">Digite <strong>${league}</strong> pra confirmar</label>
@@ -1122,18 +1110,12 @@ async function showFinalizarSprint(league) {
 }
 
 async function _confirmFinalizeSprint(league) {
-    const startYear = parseInt(document.getElementById('finalizarSprintStartYear')?.value, 10);
-    if (!startYear || startYear < 1900 || startYear > 2200) {
-        alert('Informe o ano inicial do novo sprint (entre 1900 e 2200).');
-        return;
-    }
-
     const input = document.getElementById('finalizarSprintConfirmInput');
     if (!input || input.value.trim().toUpperCase() !== league.toUpperCase()) {
         alert(`Digite "${league}" no campo pra confirmar.`);
         return;
     }
-    if (!await confirmarSite(`Finalizar o sprint da liga ${league} agora?\n\nO novo sprint vai começar em ${startYear}. O elenco de todos os times será apagado. Essa ação não pode ser desfeita.`)) return;
+    if (!await confirmarSite(`Finalizar o sprint da liga ${league} agora?\n\nO elenco de todos os times será apagado e a liga fica sem sprint ativa — nenhum sprint novo começa. Essa ação não pode ser desfeita.`)) return;
 
     const btn = document.getElementById('btnFinalizeSprintConfirm');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Finalizando...'; }
@@ -1141,48 +1123,20 @@ async function _confirmFinalizeSprint(league) {
     try {
         const data = await api('seasons.php?action=finalize_sprint', {
             method: 'POST',
-            body: JSON.stringify({ league, start_year: startYear })
+            body: JSON.stringify({ league })
         });
         seasonsState._finalizingSeason = null;
         showAlert('success', data.message || 'Sprint finalizado!');
 
-        // Mesmo padrão de _submitCriarSprint: cria (ou recupera) a sessão de Draft
-        // Inicial da nova temporada e leva o admin direto pra configurá-la.
-        const seasonId = data.season_id;
-        let token = null;
-        if (seasonId) {
-            try {
-                const created = await api('initdraft.php', {
-                    method: 'POST',
-                    body: JSON.stringify({ action: 'create_session', season_id: seasonId })
-                });
-                token = created.token || null;
-            } catch (e) {
-                // Sessão pode já existir — recupera o token existente.
-            }
-            if (!token) {
-                try {
-                    const existing = await api(`initdraft.php?action=session_for_season&season_id=${seasonId}`);
-                    token = existing?.session?.access_token || null;
-                } catch (e) {}
-            }
-        }
-
-        if (token) {
-            window.location.href = 'initdraftselecao.php?token=' + encodeURIComponent(token);
-        } else {
-            showAlert('danger', 'Sprint finalizado, mas não consegui abrir o Draft Inicial automaticamente. Use o card "Draft Inicial" na aba da liga.');
-            setTimeout(() => showLeague(league), 1000);
-        }
+        /* Finalizar não abre mais o Draft Inicial: não há temporada nova pra
+           configurar. O admin volta pra aba da liga, onde o "Iniciar Sprint"
+           está esperando o dia em que ele quiser começar a próxima. */
+        setTimeout(() => showLeague(league), 1200);
     } catch (e) {
         if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-flag-fill me-1"></i> Finalizar Sprint'; }
         // A API já manda a mensagem pronta — só prefixa quando não veio nada.
         const msg = e?.error || e?.message;
         alert(msg || 'Erro ao finalizar o sprint. Tente de novo.');
-        // Se o ano bateu com uma temporada que já existe, a API sugere um livre.
-        const sugerido = e?.suggested_start_year;
-        const campo = document.getElementById('finalizarSprintStartYear');
-        if (sugerido && campo) { campo.value = sugerido; campo.focus(); }
     }
 }
 

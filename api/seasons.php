@@ -3591,14 +3591,20 @@ try {
             if (!$league || !in_array($league, ['ELITE', 'NEXT', 'RISE', 'ROOKIE'], true)) {
                 throw new Exception('Liga inválida');
             }
-            $requestedStartYear = isset($input['start_year']) ? (int)$input['start_year'] : 0;
-            if ($requestedStartYear !== 0 && ($requestedStartYear < 1900 || $requestedStartYear > 2200)) {
-                // Resposta direta: o catch geral desta API troca a mensagem por
-                // um "Erro interno do servidor" que não ajuda quem digitou errado.
-                http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'Ano inicial inválido — informe um ano entre 1900 e 2200.']);
-                exit;
-            }
+            /* FINALIZAR NÃO COMEÇA NADA (decisão do Marcos, 09/12/2026).
+               Até aqui este passo fechava o sprint E já criava o seguinte com a
+               temporada 1 e as picks dele — o admin era jogado direto no Draft
+               Inicial, sem ter dito que queria outro ciclo. Agora a liga só
+               fica LIMPA e sem sprint ativa; quem decide quando (e com que ano)
+               começar o próximo é o admin, pelo "Iniciar Sprint", que já existe
+               e já pede o ano (@see o ramo new_sprint do create_season).
+
+               Com isso o `start_year` deixou de ser usado aqui. Continua aceito
+               e ignorado em silêncio: uma tela velha em cache que ainda mande o
+               campo não pode virar erro no passo mais destrutivo do sistema.
+
+               A liga sem sprint ativa é um estado previsto — é ele que leva o
+               GM pro /resumo-liga.php. @see dashboard.php */
 
             // A última temporada ativa da liga — deve ser de fato a última do sprint atual
             $stmtFinSeason = $pdo->prepare("
@@ -3626,52 +3632,11 @@ try {
             $seasonId = (int)$finSeason['id'];
             $sprintId = (int)$finSeason['sprint_id'];
             $finishedSprintNumber = (int)$finSeason['sprint_number'];
-            $nextSprintNumber = $finishedSprintNumber + 1;
-            $newSeasonId = null;
 
-            // O ano inicial do novo sprint. Sem escolha do admin, continua a
-            // contagem da liga (ano da última temporada + 1).
-            $newStartYear = ($requestedStartYear >= 1900 && $requestedStartYear <= 2200)
-                ? $requestedStartYear
-                : (int)$finSeason['year'] + 1;
-
-            // Repetir o ano de um sprint anterior é permitido de propósito: um
-            // ciclo novo pode recomeçar o calendário da liga no mesmo ano. A
-            // migração troca o UNIQUE(year, league) por UNIQUE(sprint_id,
-            // season_number), que é a identidade real da temporada. Aqui só
-            // garante que o banco já está com a restrição nova antes de mexer
-            // em qualquer coisa destrutiva.
-            $anoNovaTemporada = calculateSeasonYear($newStartYear, 1);
-            $temIndiceAntigo = false;
-            try {
-                foreach ($pdo->query("SHOW INDEX FROM seasons")->fetchAll(PDO::FETCH_ASSOC) as $ix) {
-                    if (($ix['Key_name'] ?? '') === 'uniq_season_year_league') { $temIndiceAntigo = true; break; }
-                }
-            } catch (Throwable $e) {}
-
-            if ($temIndiceAntigo) {
-                $stmtAnoLivre = $pdo->prepare("
-                    SELECT s.id FROM seasons s
-                    JOIN sprints sp ON sp.id = s.sprint_id
-                    WHERE s.league = ? AND s.year = ? AND sp.sprint_number <> ?
-                    LIMIT 1
-                ");
-                $stmtAnoLivre->execute([$league, $anoNovaTemporada, $nextSprintNumber]);
-                if ($stmtAnoLivre->fetch()) {
-                    $stmtUltimoAno = $pdo->prepare("SELECT COALESCE(MAX(year), 0) FROM seasons WHERE league = ?");
-                    $stmtUltimoAno->execute([$league]);
-                    $sugestao = (int)$stmtUltimoAno->fetchColumn() + 1;
-
-                    http_response_code(400);
-                    echo json_encode([
-                        'success' => false,
-                        'error' => "A liga {$league} já tem uma temporada no ano {$anoNovaTemporada}. "
-                                 . "Escolha outro ano inicial — o primeiro livre é {$sugestao}.",
-                        'suggested_start_year' => $sugestao,
-                    ]);
-                    exit;
-                }
-            }
+            /* A checagem do ano do novo sprint saiu daqui junto com a criação
+               dele: não há mais ano novo pra validar. Ela não se perdeu — o
+               "Iniciar Sprint" (ramo new_sprint do create_season) faz a mesma
+               conferência, no momento em que o ano é de fato escolhido. */
 
             // congelarRankingDaSprint() e snapshotPlayersForSeason() fazem CREATE TABLE IF NOT
             // EXISTS (ranking_snapshots / player_season_log) — DDL sempre causa commit implícito
@@ -3753,39 +3718,11 @@ try {
                     error_log('[finalize_sprint] zerar punições/avisos: ' . $e->getMessage());
                 }
 
-                // 4. Cria o novo sprint (sprint_number seguinte) e a temporada 1 dele.
-                // O ano continua de onde a sprint anterior parou (não é o ano civil real
-                // — a liga já pode estar em qualquer ano fictício, ex. 2044) — evita
-                // colidir com o UNIQUE (year, league) de temporadas antigas preservadas.
-                // Idempotente por (league, sprint_number)/(sprint_id, season_number): se uma
-                // tentativa anterior já tiver criado o sprint/temporada novos (ex. falhou
-                // depois disso), reaproveita em vez de tentar inserir de novo e colidir.
-                // $newStartYear já foi calculado e validado antes da transação.
-                $stmtExistingSprint = $pdo->prepare("SELECT id FROM sprints WHERE league = ? AND sprint_number = ?");
-                $stmtExistingSprint->execute([$league, $nextSprintNumber]);
-                $newSprintId = (int)($stmtExistingSprint->fetchColumn() ?: 0);
-                if (!$newSprintId) {
-                    $pdo->prepare("INSERT INTO sprints (league, sprint_number, start_year, start_date) VALUES (?, ?, ?, CURDATE())")
-                        ->execute([$league, $nextSprintNumber, $newStartYear]);
-                    $newSprintId = (int)$pdo->lastInsertId();
-                }
-
-                $newSeasonNumber = 1;
-                $newYear = calculateSeasonYear($newStartYear, $newSeasonNumber);
-                $stmtExistingSeason = $pdo->prepare("SELECT id FROM seasons WHERE sprint_id = ? AND season_number = ?");
-                $stmtExistingSeason->execute([$newSprintId, $newSeasonNumber]);
-                $newSeasonId = (int)($stmtExistingSeason->fetchColumn() ?: 0);
-                if (!$newSeasonId) {
-                    $pdo->prepare("INSERT INTO seasons (sprint_id, league, season_number, year, start_date, status, current_phase)
-                                   VALUES (?, ?, ?, ?, CURDATE(), 'draft', 'draft')")
-                        ->execute([$newSprintId, $league, $newSeasonNumber, $newYear]);
-                    $newSeasonId = (int)$pdo->lastInsertId();
-                }
-
-                $teams = fetchLeagueTeams($pdo, $league);
-                if (!empty($teams)) {
-                    syncAutoGeneratedPicks($pdo, $league, $teams, $newSeasonId, getPickWindowYears($newStartYear, $newSeasonNumber, $maxSeasons));
-                }
+                /* 4. NÃO EXISTE MAIS: aqui o código criava o sprint seguinte,
+                   a temporada 1 dele e as picks. A liga agora para aqui, limpa
+                   e sem sprint ativa — é o admin que decide quando começar o
+                   próximo, pelo "Iniciar Sprint". Ver o comentário no topo
+                   deste case. */
 
                 $pdo->commit();
             } catch (Throwable $e) {
@@ -3799,11 +3736,16 @@ try {
                 exit;
             }
 
+            /* season_id continua na resposta, agora sempre null: a tela antiga
+               usava ele pra abrir o Draft Inicial da temporada nova, e um
+               navegador com o JS velho em cache precisa receber "não tem" em
+               vez de um campo que sumiu. */
             echo json_encode([
-                'success' => true,
-                'season_id' => $newSeasonId,
-                'sprint_number' => $nextSprintNumber,
-                'message' => "Sprint {$finishedSprintNumber} finalizada! Sprint {$nextSprintNumber} criada — configure o Draft Inicial."
+                'success'       => true,
+                'season_id'     => null,
+                'sprint_number' => $finishedSprintNumber,
+                'message'       => "Sprint {$finishedSprintNumber} da {$league} finalizada. A liga está limpa e sem sprint ativa — "
+                                 . 'use "Iniciar Sprint" quando quiser começar a próxima.',
             ]);
             break;
 
