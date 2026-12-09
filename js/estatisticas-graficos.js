@@ -56,15 +56,21 @@
     /* O eixo vai até o maior número de times que a liga já teve na edição:
        uma liga que cresceu de 16 pra 32 mudaria de escala no meio do
        gráfico, e a linha pareceria despencar sem ninguém ter perdido nada. */
-    const maxTimes = Math.max(...DADOS.liga.map(i => i.times_na_liga || 1), 2);
+    const maxTimes = Math.max(...DADOS.liga.map(i => i.posicao || 1), 2);
 
     const W = 760, H = 320, ML = 34, MR = 14, MT = 14, MB = 26;
     const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
                         : (W - ML - MR) * (temps.indexOf(t)) / (temps.length - 1));
     const py = p => MT + (H - MT - MB) * ((p - 1) / Math.max(1, maxTimes - 1));
 
-    // A posição que conta é a geral; onde ela não existe, a da conferência.
-    const posDe = i => i.geral || i.posicao;
+    /* UMA RÉGUA SÓ, O GRÁFICO INTEIRO.
+       A posição geral só passou a ser gravada da 6ª temporada em diante.
+       Usar "a geral quando existe" misturava duas escalas no mesmo eixo: 8º
+       de 16 na conferência virava 12º de 32 na temporada seguinte, e todas
+       as linhas despencavam de uma vez num degrau que ninguém jogou. A
+       posição na conferência existe em todas as temporadas e é a que a
+       tabela mostra — é essa que vale. A geral entra no balão, onde há. */
+    const posDe = i => i.posicao;
 
     const porTime = {};
     DADOS.liga.forEach(i => { (porTime[i.team_id] = porTime[i.team_id] || []).push(i); });
@@ -89,7 +95,7 @@
         const cor = COR[i.estagio] || COR.fora;
         const r = i.estagio === 'campeao' ? 6.5 : 5;
         return `<circle cx="${x}" cy="${y}" r="${r}" fill="${cor}" stroke="#0b0b0f" stroke-width="1.5">
-                  <title>Temporada ${i.temporada} — ${posDe(i)}º de ${i.times_na_liga} · ${esc(i.estagio_label)} · ${i.pontos} pts</title>
+                  <title>Temporada ${i.temporada} — ${i.posicao}º${i.conferencia ? ' no ' + esc(i.conferencia) : ''}${i.geral ? ' (' + i.geral + 'º geral)' : ''} · ${esc(i.estagio_label)} · ${i.pontos} pts</title>
                 </circle>`;
       }).join('');
     }
@@ -176,7 +182,7 @@
     const s = DADOS.serie;
     if (!s.length) { box.innerHTML = ''; return; }
 
-    const posDe = i => i.geral || i.posicao;
+    const posDe = i => i.posicao;
     const melhor = s.reduce((a, b) => posDe(b) < posDe(a) ? b : a);
     const pior   = s.reduce((a, b) => posDe(b) > posDe(a) ? b : a);
     const medPos = (s.reduce((a, i) => a + posDe(i), 0) / s.length).toFixed(1);
