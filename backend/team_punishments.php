@@ -1,7 +1,7 @@
 <?php
 /**
  * Reset em massa de punições e avisos (FBA SERASA) de uma liga — usado no
- * fim de sprint (automático, via api/seasons.php) e no botão manual do
+ * fim de edição (automático, via api/seasons.php) e no botão manual do
  * admin (api/punicoes.php). Fica fora de api/punicoes.php de propósito:
  * aquele arquivo roda como endpoint completo (auth + exit no topo), então
  * não dá pra incluir como biblioteca sem disparar o gate dele.
@@ -10,7 +10,7 @@
  * com type='AVISO_TRADE'. Zerar = apagar de vez todo o histórico de
  * punições/avisos da liga (ativos e já revertidos) — não é um revert em
  * massa, é limpeza mesmo, sem deixar rastro pra trás. Não mexe em picks
- * perdidas por punição: no fim de sprint o pool de picks inteiro da liga
+ * perdidas por punição: no fim de edição o pool de picks inteiro da liga
  * já é recriado do zero.
  */
 

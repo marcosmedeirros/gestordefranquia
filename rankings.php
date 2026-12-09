@@ -191,7 +191,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
         /* As cinco temporadas numa linha só, sempre as cinco: a faixa é o que
            dá forma ao ciclo, e esconder as vazias faria "faltam duas" virar
            conta de cabeça. */
-        /* auto-fit: a sprint tem 3 ciclos hoje e tera mais depois — coluna
+        /* auto-fit: a edição tem 3 ciclos hoje e tera mais depois — coluna
            fixa deixaria tres cards espremidos num terco da largura. */
         .ct-slots { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
         .ct-slot {
@@ -254,7 +254,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
            é curta, e lado a lado o nome do time quebrava no meio. */
         @media (max-width:560px){ .sb-cols { grid-template-columns:1fr; gap:12px; } }
 
-        /* As duas visões da tabela: por bloco e a geral da sprint. */
+        /* As duas visões da tabela: por bloco e a geral da edição. */
         .ct-abas { display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; }
         .ct-aba { padding:8px 14px; border-radius:10px; border:1px solid var(--border);
             background:var(--panel); color:var(--text-3); font-size:12.5px; font-weight:700;
@@ -303,7 +303,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
         .rank-pos { font-size: 13px; font-weight: 800; color: var(--text-3); text-align: center; width: 24px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
         .rank-pos.gold { color: var(--ct-accent); font-size: 15px; }
         .rank-pos.silver { color: #94a3b8; font-size: 15px; }
-        /* Variacao de posicao em relacao ao fim da sprint anterior */
+        /* Variacao de posicao em relacao ao fim da edição anterior */
         .rk-var { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800;
             padding: 2px 6px; border-radius: 999px; line-height: 1; white-space: nowrap; }
         .rk-var i { font-size: 9px; }
@@ -622,7 +622,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
        poucas linhas e não mudam enquanto a página está aberta — e porque o
        jogador clica de um bloco pro outro em sequência, o que com API seria
        uma ida ao servidor por clique. */
-    <?php /* As temporadas da sprint e o que cada time fez em cada uma — a
+    <?php /* As temporadas da edição e o que cada time fez em cada uma — a
        parcela que o Editar Ranking corrige nas ligas de bloco. Só pro admin:
        é a única pessoa que abre aquele modal. */ ?>
     const EDIT_TEMPORADAS = <?= ($user['user_type'] ?? '') === 'admin'
@@ -705,7 +705,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
 
     /**
      * A aba de BLOCOS de uma liga: os cards de campeão por bloco, mais duas
-     * visões da tabela — por bloco e a geral da sprint.
+     * visões da tabela — por bloco e a geral da edição.
      *
      * Não passa por loadRanking porque não é uma liga — é outra janela de
      * tempo sobre a mesma liga, com colunas próprias.
@@ -839,7 +839,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
         ).join('') || `<li class="sb-vazio">Ninguém esperando vaga.</li>`;
 
         // OS 4 DA GERAL: parcial enquanto a edição corre, e a tela diz isso —
-        // anunciar "sobe" com a sprint em andamento seria prometer vaga.
+        // anunciar "sobe" com a edição em andamento seria prometer vaga.
         const geral = (S.geral || []).map((g, i) => `
             <li><span class="sb-n">${i + 1}º</span> <strong>${esc(g.nome)}</strong>
                 <span class="sb-obs">${g.pontos} pts${g.trocou ? ' · cadeira trocou no meio' : ''}</span></li>`
@@ -927,7 +927,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
               </div>`;
         }).join('');
 
-        // ── A tabela: do bloco aberto, ou a geral da sprint ───────────
+        // ── A tabela: do bloco aberto, ou a geral da edição ───────────
         const dados = aba === 'geral' ? (B.geral || []) : ((B.tabelas || {})[sel] || []);
 
         // Só pontos e títulos: as colunas de regular, playoffs e prêmios são a
@@ -940,7 +940,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
         // o ranking normal usa um total acumulado (teams.ranking_points),
         // enquanto o bloco precisa de pontuação POR TEMPORADA. Sem dizer
         // isso, a aba parece quebrada quando na verdade falta lançar.
-        const vazioMsg = `Nenhuma pontuação lançada ${aba === 'geral' ? 'nesta sprint' : 'nesta ' + esc(B.rotulo)} ainda.<br>
+        const vazioMsg = `Nenhuma pontuação lançada ${aba === 'geral' ? 'nesta edição' : 'nesta ' + esc(B.rotulo)} ainda.<br>
                <span style="font-size:11.5px">A conta soma a pontuação <strong>de cada temporada</strong>.
                O total da aba da liga é um acumulado e não dá pra fatiar —
                as temporadas precisam ser lançadas em <em>Editar Ranking → pontuação da temporada</em>.</span>`;
@@ -958,13 +958,13 @@ $seasonDisplayYear = (string)$currentSeasonYear;
             ? 'Classificação geral'
             : `${esc(B.rotulo)} ${blocoSel.ciclo}`;
         currentRankingRotulo = aba === 'geral' ? 'geral' : `${B.rotulo} ${blocoSel.ciclo}`;
-        /* A geral soma a liga inteira numa (ROOKIE) e só a sprint corrente
+        /* A geral soma a liga inteira numa (ROOKIE) e só a edição corrente
            noutra (ELITE) — o subtítulo diz qual das duas, senão ele promete um
            recorte que a tabela não usa. @see CICLO_CONFIG */
         const sub = aba === 'geral'
             ? (B.geral_desde_sempre
                 ? `Tudo que cada franquia já pontuou na liga · todas as ${esc(B.rotulo.toLowerCase())}s somadas`
-                : `Todas as temporadas da sprint somadas · continua valendo normalmente`)
+                : `Todas as temporadas da edição somadas · continua valendo normalmente`)
             : `${blocoSel.de === blocoSel.ate ? `Temporada ${blocoSel.de}` : `Temporadas ${blocoSel.de} a ${blocoSel.ate}`}` +
               `${faltam > 0 ? ` · faltam ${faltam} pra fechar` : ''}` +
               `${B.premio ? ` · R$ ${B.premio} pra quem ganhar` : ' · zera no fim do bloco'}`;
@@ -1009,7 +1009,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
         loadCiclo(liga);
     }
 
-    /** Abre a classificação geral da sprint. */
+    /** Abre a classificação geral da edição. */
     function abrirGeral(liga) {
         _blocoAba[liga] = 'geral';
         loadCiclo(liga);
@@ -1202,7 +1202,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
 
             let html = '';
             filtered.forEach((s, si) => {
-                const sprintLabel = s.sprint_number ? `Sprint ${s.sprint_number}` : '';
+                const sprintLabel = s.sprint_number ? `Edição ${s.sprint_number}` : '';
                 const tempLabel   = s.season_number ? `Temp ${s.season_number}` : '';
                 const yearLabel   = s.year ? ` · ${s.year}` : '';
                 const title       = [sprintLabel, tempLabel].filter(Boolean).join(' · ') + yearLabel || `Temporada ${si + 1}`;
@@ -1280,7 +1280,7 @@ $seasonDisplayYear = (string)$currentSeasonYear;
             </div>`;
 
             filtered.forEach((s) => {
-                const sprintLabel = s.sprint_number ? `Sprint ${s.sprint_number}` : '';
+                const sprintLabel = s.sprint_number ? `Edição ${s.sprint_number}` : '';
                 const tempLabel   = s.season_number ? `Temp ${s.season_number}` : '';
                 const yearLabel   = s.year ? ` · ${s.year}` : '';
                 const title   = [sprintLabel, tempLabel].filter(Boolean).join(' · ') + yearLabel || 'Temporada';
@@ -1342,13 +1342,13 @@ $seasonDisplayYear = (string)$currentSeasonYear;
                    tela esconde o que o GM anterior fez, e o editor mostra o que
                    está gravado. Sem dizer isso, o número "errado" vira bug. */
                 const comCorte = Object.keys(T.cortes || {}).length;
-                aviso.innerHTML = `Os pontos abaixo são o <strong>total da classificação geral</strong> desta sprint.
+                aviso.innerHTML = `Os pontos abaixo são o <strong>total da classificação geral</strong> desta edição.
                     Salvando, o acerto entra nas temporadas mais recentes.`
                     + (comCorte ? `<br><span style="color:var(--text-3)">Time que trocou de GM aparece com menos
                         pontos na tabela do que aqui — lá a conta começa de quando o GM atual assumiu.</span>` : '');
                 aviso.style.display = 'block';
                 document.getElementById('editColTitulos').textContent = 'Títulos';
-                document.getElementById('editColPontos').textContent = 'Total na sprint';
+                document.getElementById('editColPontos').textContent = 'Total na edição';
             } else {
                 aviso.style.display = 'none';
                 document.getElementById('editColTitulos').textContent = 'Títulos';

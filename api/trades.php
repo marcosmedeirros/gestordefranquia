@@ -1352,11 +1352,11 @@ function isPickLastYearOfSprint(PDO $pdo, int $pickId): bool
         $pick = $stmtPick->fetch(PDO::FETCH_ASSOC);
         if (!$pick) return false;
 
-        // Último ano DE VERDADE do sprint: início da sprint + total de temporadas
+        // Último ano DE VERDADE da edição: início da edição + total de temporadas
         // dela (league_sprint_config.max_seasons). NÃO é o maior season_year que
         // já existe em `picks` — esse número é só o fim da janela rolante de
         // geração (5 anos à frente do calendário), então bate praticamente
-        // sempre com a pick mais distante gerada, mesmo no começo da sprint, e
+        // sempre com a pick mais distante gerada, mesmo no começo da edição, e
         // travava trade de pick que não tinha nada de especial.
         $sprint = sprintAtualDaLiga($pdo, (string)$pick['league']);
         if (!$sprint || empty($sprint['start_year'])) return false;
@@ -2549,7 +2549,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') !== 'multi_trades') {
         $params[] = $teamId;
     }
 
-    // Só a sprint atual: sem isso, trade de sprint passada nunca some da tela.
+    // Só a edição atual: sem isso, trade de edição passada nunca some da tela.
     $sprintAtualTrades = sprintAtualDaLiga($pdo, (string)($user['league'] ?? ''));
     if ($sprintAtualTrades && !empty($sprintAtualTrades['start_date'])) {
         $conditions[] = 't.created_at >= ?';
@@ -2711,7 +2711,7 @@ if ($method === 'GET' && ($_GET['action'] ?? '') === 'multi_trades') {
         $params[] = $teamId;
     }
 
-    // Só a sprint atual: mesma regra da listagem de trades simples acima.
+    // Só a edição atual: mesma regra da listagem de trades simples acima.
     $sprintAtualMulti = sprintAtualDaLiga($pdo, (string)($user['league'] ?? ''));
     if ($sprintAtualMulti && !empty($sprintAtualMulti['start_date'])) {
         $conditions[] = 'mt.created_at >= ?';
@@ -3243,7 +3243,7 @@ if ($method === 'POST' && ($_GET['action'] ?? '') === 'multi_trades') {
                     throw new Exception('Uma das picks está travada para swap e não pode ser negociada.');
                 }
                 if (isPickLastYearOfSprint($pdo, $pickId)) {
-                    throw new Exception('A pick do último ano do sprint não pode ser negociada.');
+                    throw new Exception('A pick do último ano da edição não pode ser negociada.');
                 }
             }
 
@@ -3539,7 +3539,7 @@ if ($method === 'POST') {
             }
             if (isPickLastYearOfSprint($pdo, $pickId)) {
                 http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'A pick do último ano do sprint não pode ser negociada.']);
+                echo json_encode(['success' => false, 'error' => 'A pick do último ano da edição não pode ser negociada.']);
                 exit;
             }
             $erroProt = protecaoValidarNaTroca($pdo, $pickRow, $pickEntry['protection'] ?? null, $ligaDaTroca);

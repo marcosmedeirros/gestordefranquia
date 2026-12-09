@@ -822,12 +822,12 @@ async function load(){
   }
 
   // ── Trades por ciclo ──
-  // A API manda só a sprint ativa, e o "Trades por Time" sai desse mesmo
+  // A API manda só a edição ativa, e o "Trades por Time" sai desse mesmo
   // conjunto — por isso os dois badges mostram o mesmo total.
   // Não filtra mais o "Sem ciclo": ele era a vida inteira do time, registro
-  // de antes de o ciclo existir, e dentro da sprint não aparece. Se um dia
+  // de antes de o ciclo existir, e dentro da edição não aparece. Se um dia
   // aparecer, vira barra própria em vez de sumir da soma. O ciclo 0 (a RISE
-  // tem trades assim nesta sprint) também conta — o filtro antigo o descartava.
+  // tem trades assim nesta edição) também conta — o filtro antigo o descartava.
   const ciclos = tradesByCycle;
   const totalTradesSprint = ciclos.reduce((acc, c) => acc + (c.total || 0), 0);
   if (ciclos.length) {
@@ -847,7 +847,7 @@ async function load(){
   // ── Trades por time parceiro (mostra 8, com opção de ver todos) ──
   if (tradesByPartner.length) {
     document.getElementById('partner-acc-item').style.display = 'block';
-    // Badge = total de trades da sprint, o mesmo número do "por Ciclo". Não
+    // Badge = total de trades da edição, o mesmo número do "por Ciclo". Não
     // é a soma das linhas: numa multi-trade cada parceiro recebe 1, então as
     // linhas podem somar mais. Antes era tradesByPartner.length — o número
     // de times da liga (31 na ELITE), que parecia contagem de trade.

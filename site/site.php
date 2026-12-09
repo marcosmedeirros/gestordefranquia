@@ -1565,7 +1565,7 @@ function SystemFBA() {
     {
       icon: "bi-calendar-range",
       title: "20 Temporadas",
-      body: "Cada ciclo (sprint) da Elite e da Next dura 20 temporadas. Na Rise, 15. Ao final do sprint, os times são reclassificados de acordo com a pontuação acumulada.",
+      body: "Cada ciclo (sprint) da Elite e da Next dura 20 temporadas. Na Rise, 15. Ao final da edição, os times são reclassificados de acordo com a pontuação acumulada.",
     },
     {
       icon: "bi-person-plus-fill",

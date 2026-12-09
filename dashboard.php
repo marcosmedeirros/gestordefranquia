@@ -23,13 +23,13 @@ $user['league'] = ligaAtualDoUsuario($pdo, $user);
 
    Não é prisão: o "Dashboard" de lá volta com ?painel=1, que marca a sessão
    e desliga o desvio dali em diante. O desvio renasce no próximo login, que
-   é o que se quer — a primeira coisa que ele vê é o fim do sprint.
+   é o que se quer — a primeira coisa que ele vê é o fim da edição.
 
    ADMIN NUNCA É DESVIADO (hasAdminAccess): é com o painel que ele comanda as
    outras ligas, e tirá-lo de lá justo no dia em que o ciclo fecha seria o
    contrário do que se quer. Só no GET da página, e tolerante a falha: se a
-   consulta da sprint cair, sprintAtualDaLiga() devolve null — por isso o
-   hasAdminAccess() e a checagem de sprint vêm DEPOIS do ?painel=1, e o
+   consulta da edição cair, sprintAtualDaLiga() devolve null — por isso o
+   hasAdminAccess() e a checagem de edição vêm DEPOIS do ?painel=1, e o
    desvio só acontece com a liga do GM em mãos. */
 $__ligaDoGm = strtoupper((string)$user['league']);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
@@ -97,11 +97,13 @@ if ($team) {
     }
 }
 
-// Revisão de dados no início de cada sprint: na primeira vez que o GM entra
-// numa sprint nova, cobra uma conferida em nome/cidade/mascote/GM/e-mail/logo.
-// O que marca "já revisou" é o id da sprint ativa da liga gravado no time —
-// quando finalize_sprint cria a sprint seguinte, o id muda e a cobrança volta
-// sozinha, sem precisar resetar flag nenhuma.
+// Revisão de dados no início de cada edição: na primeira vez que o GM entra
+// numa edição nova, cobra uma conferida em nome/cidade/mascote/GM/e-mail/logo.
+// O que marca "já revisou" é o id da edição ativa da liga gravado no time —
+// quando o admin abre a edição seguinte, o id muda e a cobrança volta sozinha,
+// sem precisar resetar flag nenhuma. (Desde 09/12/2026 quem cria a edição nova
+// é o "Iniciar Edição", não mais o finalizar — o id novo chega mais tarde, mas
+// chega igual.)
 $precisaRevisarSprint = false;
 $sprintAtual = null;
 if ($team) {
@@ -126,7 +128,7 @@ if ($team) {
     }
 }
 
-// Enquanto a revisão da sprint não for feita, ela é a única cobrança na tela
+// Enquanto a revisão da edição não for feita, ela é a única cobrança na tela
 // (é bloqueante) — as outras voltam a aparecer no carregamento seguinte.
 if ($precisaRevisarSprint) {
     $precisaLogo = false;
@@ -173,7 +175,7 @@ if ($team) {
         ? queridometroBloqueados($pdo, $queridoLeague, (int)$team['id'])
         : [];
 }
-// A revisão de sprint é bloqueante — enquanto ela não sai da tela, o popup
+// A revisão de edição é bloqueante — enquanto ela não sai da tela, o popup
 // do Queridômetro espera o próximo carregamento (mesma regra da logo/elenco acima).
 if ($precisaRevisarSprint) {
     $precisaVotarQuerido = false;
@@ -480,10 +482,10 @@ try {
 // O card do Último Rumor saiu do painel, e a consulta dele foi junto. O feed
 // continua inteiro em /mercado.php — o que saiu foi a vitrine de um rumor só.
 
-// Vencedores da última temporada FECHADA — e só da sprint atual. Antes a busca
-// pegava a temporada mais recente da liga inteira, então no começo de uma sprint
-// o card ficava exibindo o campeão da sprint anterior como se fosse o atual.
-// Sem temporada fechada nesta sprint ainda, o card mostra "em breve".
+// Vencedores da última temporada FECHADA — e só da edição atual. Antes a busca
+// pegava a temporada mais recente da liga inteira, então no começo de uma edição
+// o card ficava exibindo o campeão da edição anterior como se fosse o atual.
+// Sem temporada fechada nesta edição ainda, o card mostra "em breve".
 $lastChampion = null; $lastRunnerUp = null; $lastMVP = null; $lastSprintInfo = null;
 try {
     $sprintIdAtual = (int)($sprintAtual['id'] ?? 0);
@@ -2102,7 +2104,7 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
                     </div>
                 </div>
 
-                <!-- ── Última Temporada (só da sprint atual) ── -->
+                <!-- ── Última Temporada (só da edição atual) ── -->
                 <div class="bc" style="animation-delay:.34s">
                     <div class="bc-head">
                         <div class="bc-title"><i class="bi bi-award-fill"></i> Última Temporada</div>
@@ -2148,7 +2150,7 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
                         <?php endif; ?>
                         <?php else: ?>
                         <div class="empty"><i class="bi bi-hourglass-split"></i><p>Em breve</p>
-                            <span style="font-size:11px;color:var(--text-3)">Os vencedores aparecem quando a primeira temporada desta sprint fechar.</span>
+                            <span style="font-size:11px;color:var(--text-3)">Os vencedores aparecem quando a primeira temporada desta edição fechar.</span>
                         </div>
                         <?php endif; ?>
                     </div>
@@ -2686,7 +2688,7 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
 </script>
 
 <?php if ($precisaRevisarSprint): ?>
-<!-- Revisão obrigatória de início de sprint: não dá pra fechar sem salvar. -->
+<!-- Revisão obrigatória de início de edição: não dá pra fechar sem salvar. -->
 <style>
 .rev-overlay{position:fixed;inset:0;z-index:5200;background:rgba(0,0,0,.82);backdrop-filter:blur(5px);
   display:flex;align-items:flex-start;justify-content:center;padding:24px 16px;overflow-y:auto}
@@ -2743,7 +2745,7 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
       <div class="rev-icon"><i class="bi bi-clipboard-check"></i></div>
       <h2 id="revTitle">Confira os dados do seu time</h2>
     </div>
-    <p class="rev-sub">Começou a Sprint <?= (int)($sprintAtual['sprint_number'] ?? 0) ?> da <?= htmlspecialchars((string)($team['league'] ?? ''), ENT_QUOTES, 'UTF-8') ?>. Antes de seguir, revise as informações abaixo e corrija o que estiver desatualizado.</p>
+    <p class="rev-sub">Começou a Edição <?= (int)($sprintAtual['sprint_number'] ?? 0) ?> da <?= htmlspecialchars((string)($team['league'] ?? ''), ENT_QUOTES, 'UTF-8') ?>. Antes de seguir, revise as informações abaixo e corrija o que estiver desatualizado.</p>
 
     <div class="rev-grid">
       <div class="rev-field full">
@@ -3258,7 +3260,7 @@ $playersPct = $maxPlayers > 0 ? min(100, round(($totalPlayers / $maxPlayers) * 1
 <?php
 /* ── O PALPITE DA EDIÇÃO ─────────────────────────────────────────────────
    Popup de uma vez só: some pra sempre quando a pessoa responde ou diz "agora
-   não". Fica por trás da revisão obrigatória de sprint (que não dá pra
+   não". Fica por trás da revisão obrigatória de edição (que não dá pra
    dispensar) — as duas juntas empilhariam dois popups, e a revisão vem antes.
    @see backend/previsao_edicao.php */
 require_once __DIR__ . '/backend/previsao_edicao.php';

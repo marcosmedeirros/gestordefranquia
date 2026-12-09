@@ -72,8 +72,8 @@ function getLeagueNameById(PDO $pdo, ?int $league_id): ?string
 }
 
 /**
- * Data de corte da sprint em andamento. leilao_jogadores não tem season_id nem
- * sprint_id, então o critério é a data de início da sprint ativa da liga:
+ * Data de corte da edição em andamento. leilao_jogadores não tem season_id nem
+ * sprint_id, então o critério é a data de início da edição ativa da liga:
  * leilão criado antes disso é de um ciclo já encerrado e não deve mais aparecer.
  * Devolve null quando a liga não tem sprint ativa (aí não filtra por data).
  */
@@ -553,7 +553,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
  * foram ESCONDIDAS, não apagadas — o código delas continua aqui.
  *
  * leilao_jogadores não tem temporada: a temporada de cada leilão sai da data,
- * contra o início das temporadas da sprint ativa da liga.
+ * contra o início das temporadas da edição ativa da liga.
  *
  * O `reverter` antigo (reverterLeilao) não conferia nada: devolvia os itens
  * por cima de trocas feitas depois, e em leilão de jogador avulso deixava o
@@ -1125,7 +1125,7 @@ function listarLeiloesTemporarios($pdo, ?int $league_id = null) {
         }
     } else {
         // Sem liga escolhida, o corte é o de cada uma: o admin vê todas as
-        // ligas de uma vez, e cada sprint começou num dia diferente.
+        // ligas de uma vez, e cada edição começou num dia diferente.
         $sql .= " AND (l.league_id IS NULL OR EXISTS (
                         SELECT 1 FROM leagues lgx
                         JOIN sprints spx ON spx.league = lgx.name AND spx.status = 'active'

@@ -6,17 +6,17 @@
  *
  *   50 23 * * *  /opt/alt/php83/usr/bin/php <caminho>/cron/retrato-sprint.php
  *
- * "Sempre deixar dados salvos de sprints: times daquela sprint, rankings,
+ * "Sempre deixar dados salvos de sprints: times daquela edição, rankings,
  * prêmios, campeões — tudo o que for possível salvar é bom." Prêmio e campeão
  * já ficam salvos por temporada (season_history, season_awards). O que se
- * perdia era o RETRATO do sprint: quem estava na liga, com que nome, com qual
+ * perdia era o RETRATO da edição: quem estava na liga, com que nome, com qual
  * GM, e o ranking — teams.user_id e teams.league são de hoje, não da época.
  *
  * Este cron mantém sprint_retratos (tabela NOVA, regra da casa): uma linha
- * por time em cada sprint, com nome, GM, pontos, temporadas e posição.
+ * por time em cada edição, com nome, GM, pontos, temporadas e posição.
  *
  * COMO CONGELA: o cron refaz todo dia o retrato dos sprints ATIVOS com os
- * dados de hoje. Quando o sprint vira 'completed', ele para de tocar nele —
+ * dados de hoje. Quando a edição vira 'completed', ele para de tocar nele —
  * a última foto fica, com o GM que estava lá no fim. Sprint que já nasceu
  * fechado (os de antes de 04/12) entra uma única vez pelo --todos, com o
  * nome da época (team_season_points.team_name) e GM em branco: o dono
@@ -48,7 +48,7 @@ function retratoSprint(PDO $pdo, array $sprint): int
         if ((int)$st->fetchColumn() > 0) return 0;
     }
 
-    // Quem pontuou no sprint, com o nome que o time tinha na época.
+    // Quem pontuou na edição, com o nome que o time tinha na época.
     $st = $pdo->prepare("
         SELECT tsp.team_id,
                SUBSTRING_INDEX(GROUP_CONCAT(tsp.team_name ORDER BY s.season_number DESC SEPARATOR '\n'), '\n', 1) AS nome_epoca,
@@ -73,8 +73,8 @@ function retratoSprint(PDO $pdo, array $sprint): int
 
     if ($ativo) {
         // Sprint vivo: nome e GM são os de agora (é a verdade de hoje; quando
-        // o sprint fechar, esta é a foto que congela). Entram também os times
-        // que estão na liga e ainda não pontuaram — time do sprint é time do
+        // a edição fechar, esta é a foto que congela). Entram também os times
+        // que estão na liga e ainda não pontuaram — time da edição é time do
         // sprint, com 0 ponto que seja.
         $st = $pdo->prepare("
             SELECT t.id, TRIM(CONCAT(t.city, ' ', t.name)) AS time, t.user_id, u.name AS gm

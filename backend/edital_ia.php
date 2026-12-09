@@ -257,7 +257,7 @@ function editalIaFatosDoApp(PDO $pdo, string $league): string
         $l[] = '(dados lidos do sistema agora; onde isto discordar do edital, VALE ISTO)';
         $l[] = '';
         $l[] = "- Times na liga: {$c['times']}";
-        $l[] = "- Temporadas por sprint: {$c['max_seasons']}";
+        $l[] = "- Temporadas por edição: {$c['max_seasons']}";
 
         /* O cap muda de natureza entre as ligas, e confundir os dois é o erro
            mais comum de quem vem de outra liga. Fora da ELITE ele soma os
@@ -431,7 +431,7 @@ function editalIaInstrucoes(string $league, ?array $quem = null, ?array $citados
         'DADOS: você tem a ferramenta consultar_dados, que roda SELECT no banco da liga.',
         '- SEMPRE dentro da SPRINT ATUAL. O bloco "A SPRINT ATUAL" tem os season_id de cada liga;',
         '  toda consulta com temporada filtra por eles. Ciclo antigo não vale e confunde: existe',
-        '  mais de uma "T1" no banco, e a que interessa é a desta sprint.',
+        '  mais de uma "T1" no banco, e a que interessa é a desta edição.',
         '- Pergunta sobre FATO da liga? Consulte. Não responda de cabeça e não estime.',
         '  "Quem foi campeão da T1", "quem mais foi aos playoffs", "qual lenda mais evoluiu",',
         '  "compare o jogador X com o Y" — tudo isso é consulta, não é memória.',
@@ -461,7 +461,7 @@ function editalIaInstrucoes(string $league, ?array $quem = null, ?array $citados
         'Qual usar:',
         '- Temporada de UM time ("o X vai pros playoffs?"): projetar_temporada.',
         '- Confronto entre dois times: projetar_confronto.',
-        /* "Ontem foi a regular da NEXT, hoje tem os offs": o bloco da sprint
+        /* "Ontem foi a regular da NEXT, hoje tem os offs": o bloco da edição
            diz qual liga está nos playoffs, e a ferramenta lê a chave. */
         '- PLAYOFFS DE AGORA — quem está nos playoffs, quem passa, a chance de cada série, quem leva o',
         '  título desta temporada: projetar_playoffs. O bloco "A SPRINT ATUAL" diz, em "Agora", qual',

@@ -691,7 +691,7 @@ async function carregarHistoricoTrocas() {
     const leiloes = data.leiloes || [];
     if (!leiloes.length) {
       const filtrando = qs.has('temporada') || qs.has('time') || qs.has('busca');
-      box.innerHTML = `<p class="lt-vazio">${filtrando ? 'Nenhum leilão com esses filtros.' : 'Nenhum leilão realizado nesta sprint ainda.'}</p>`;
+      box.innerHTML = `<p class="lt-vazio">${filtrando ? 'Nenhum leilão com esses filtros.' : 'Nenhum leilão realizado nesta edição ainda.'}</p>`;
       return;
     }
     box.innerHTML = `<div class="lt-lista">${leiloes.map(cardDeLeilaoTroca).join('')}</div>`;

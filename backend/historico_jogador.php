@@ -180,7 +180,7 @@ function historicoReligarDoJogador(PDO $pdo, int $playerId, string $nome, string
                  WHERE p.id = ?")->execute([$playerId]);
             /* O contador segue a regra de quem o criou (recalcularTemporadasNaLiga):
                conta TODA temporada concluída do id, de qualquer sprint. Como o
-               religamento só junta as da sprint ativa, o número não herda a
+               religamento só junta as da edição ativa, o número não herda a
                edição passada. */
         }
         return $n;

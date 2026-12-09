@@ -235,7 +235,7 @@ function projUltimaPosicao(PDO $pdo, int $teamId): string
         $st->execute([$teamId]);
         if ($r = $st->fetch(PDO::FETCH_ASSOC)) return (int)$r['position'] . 'º na T' . (int)$r['season_number'];
     } catch (Throwable $e) { error_log('[duvida/proj] ultima posicao: ' . $e->getMessage()); }
-    return 'sem classificação nesta sprint';
+    return 'sem classificação nesta edição';
 }
 
 const PROJ_RESSALVA = 'COMO LER: é estimativa pelo elenco de hoje (OVR ponderado dos 8 melhores). '
@@ -486,7 +486,7 @@ function projQuintetoTexto(PDO $pdo, string $textoTime, string $ligaGrupo): stri
 
         if ($calc === null) {
             $semBase++;
-            $linhas[] = "- {$j['name']} ({$pos}, {$j['ovr']} OVR): sem estatística lançada nesta sprint — não dá pra projetar.";
+            $linhas[] = "- {$j['name']} ({$pos}, {$j['ovr']} OVR): sem estatística lançada nesta edição — não dá pra projetar.";
             continue;
         }
 
@@ -524,7 +524,7 @@ function projJogadorTexto(PDO $pdo, string $textoJogador, string $ligaGrupo): st
 
     $calc = projCalculoDoJogador($pdo, $j);
     if ($calc === null) {
-        return "{$j['name']} ({$j['time']}) não tem estatística lançada nesta sprint — calouro, recém-chegado ou time que não lançou. Sem base, não há projeção.";
+        return "{$j['name']} ({$j['time']}) não tem estatística lançada nesta edição — calouro, recém-chegado ou time que não lançou. Sem base, não há projeção.";
     }
     $temps = $calc['temps'];
     $ovrEpoca = $calc['ovrEpoca'];

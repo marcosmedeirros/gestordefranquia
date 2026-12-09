@@ -383,7 +383,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
       <b>Peak start</b> é a idade em que chega ao patamar de pico. <b>Peak end</b> é a idade em que <em>começou a cair</em> (configurável em
       <b>Peak</b>); "no pico" = ainda não caiu. <b>Anos pico</b> = peak end − peak start; <b>Anos até pico</b> = da entrada ao peak start.
       <b>Aposent.</b> é a idade em que parou de jogar <em>no jogo</em>: o jogo não registra isso, então é deduzida (saiu do elenco no
-      meio do sprint com 36+ anos, o mínimo pra aposentar) e marcada com <b>?</b>; o que você digitar no editor vale por cima (✎).
+      meio da edição com 36+ anos, o mínimo pra aposentar) e marcada com <b>?</b>; o que você digitar no editor vale por cima (✎).
       <b>"joga"</b> = ainda num elenco. Onde o jogo ainda não mostra, <b>Peak end</b> e <b>Aposent.</b> trazem uma <em>estimativa na escala do jogo</em> (por nome; a carreira real
       convertida: no 2K o peak end fica entre 30 e 38 e a aposentadoria é de 36+), em <b style="color:#a5b4fc">~roxo itálico</b>; o dado do jogo sempre vem primeiro. As estimativas nunca
       entram nas médias do estudo por nome, e ficam em branco pra quem é jovem ou eu não conheço — aí se espera o jogo da FBA mostrar.
@@ -399,7 +399,7 @@ dialog::backdrop{background:rgba(0,0,0,.72)}
 
   <!-- ABA ESTUDO POR NOME -->
   <section id="painelNome" hidden>
-    <p class="explica fixo">A FBA refaz as classes a cada sprint, então o mesmo jogador real aparece várias vezes — cada uma é uma
+    <p class="explica fixo">A FBA refaz as classes a cada edição, então o mesmo jogador real aparece várias vezes — cada uma é uma
       <b>vida</b> com a sua carreira (o Kirilenko tem 5). Escolha um nome pra ver todas as vidas, o peak end de cada uma e a média delas.
       As médias usam só vidas com pelo menos <b>N temporadas</b> (padrão 3), sem 99 festivo e sem lendas (a menos que você marque).</p>
     <div class="escolha fixo">

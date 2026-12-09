@@ -13,7 +13,7 @@
  * a do grupo, e ELITE quando o grupo não tem liga. A página mostra as quatro.
  */
 
-/** As temporadas da sprint em andamento, igual à página. */
+/** As temporadas da edição em andamento, igual à página. */
 function ebTemporadasDaSprint(): string
 {
     return "(SELECT id FROM seasons WHERE sprint_id IN (SELECT id FROM sprints WHERE status = 'active'))";
@@ -85,7 +85,7 @@ function ebCatalogo(): array
         // temporada. O /playoffs é o chaveamento (whatsapp-comandos.php); a
         // estatística é o /idasplayoffs.
         'idasplayoffs' => [
-            'titulo' => 'Aparições no Playoff', 'sub' => 'temporadas da sprint em que foi ao playoff',
+            'titulo' => 'Aparições no Playoff', 'sub' => 'temporadas da edição em que foi ao playoff',
             'alto' => '🎯 Mais playoffs', 'baixo' => '📉 Menos playoffs', 'ordem' => 'desc',
             'calc' => 'epAparicoes',
         ],
@@ -102,7 +102,7 @@ function ebCatalogo(): array
         // Títulos, dinastia, eterno vice e seed médio: a conta é a da página,
         // em backend/estatisticas_playoff.php (registro de fim de temporada).
         'titulos' => [
-            'titulo' => 'Ranking de Títulos', 'sub' => 'quem mais foi campeão na sprint',
+            'titulo' => 'Ranking de Títulos', 'sub' => 'quem mais foi campeão na edição',
             'alto' => '🏆 Mais títulos', 'baixo' => null, 'ordem' => 'desc',
             'calc' => 'epTitulos',
         ],
@@ -160,8 +160,8 @@ function ebCatalogo(): array
             'alto' => '💀 Freguesia', 'baixo' => null, 'ordem' => 'desc', 'par' => true, 'sep' => ' sobre ',
             'calc' => 'epDominio',
         ],
-        // $pairsMap — só a sprint ativa, pelo created_at, igual à página. O fim
-        // de sprint já apaga as trades simples; o corte fica explícito mesmo assim.
+        // $pairsMap — só a edição ativa, pelo created_at, igual à página. O fim
+        // de edição já apaga as trades simples; o corte fica explícito mesmo assim.
         'duplas' => [
             'titulo' => 'Duplas que Mais Trocaram', 'sub' => 'trades aceitas entre os dois times',
             'alto' => '🔄 Maiores parceiros', 'baixo' => null, 'ordem' => 'desc', 'par' => true,
@@ -175,7 +175,7 @@ function ebCatalogo(): array
                       GROUP BY a.id, b.id, a.name, b.name",
         ],
         // $direcionalMap — aqui a ordem importa, então NÃO normaliza a dupla.
-        // Mesmo corte das duplas: só a sprint ativa.
+        // Mesmo corte das duplas: só a edição ativa.
         'unidirecionais' => [
             'titulo' => 'Trades Unidirecionais', 'sub' => 'quem mandou mais trades pra um mesmo time',
             'alto' => '📤 Mais unidirecionais', 'baixo' => null, 'ordem' => 'desc', 'par' => true,
@@ -194,7 +194,7 @@ function ebCatalogo(): array
         // a primeira — um time cujas trocas foram todas multi aparecia com
         // ZERO, e quem tinha as duas coisas aparecia com metade.
         // ── SÓ A SPRINT ATUAL ────────────────────────────────────────
-        // As quatro contas abaixo recortam pela sprint aberta da liga, igual
+        // As quatro contas abaixo recortam pela edição aberta da liga, igual
         // às outras oito do catálogo. Elas eram as únicas somando desde o
         // começo de tudo, e por isso diziam número que ninguém reconhecia.
         //
@@ -202,11 +202,11 @@ function ebCatalogo(): array
         // tem created_at. A data de início vem de sprints.start_date da
         // sprint com status 'active' daquela liga.
         //
-        // SEM recorte por ciclo (14/09/2026): é a sprint ativa INTEIRA, todos
+        // SEM recorte por ciclo (14/09/2026): é a edição ativa INTEIRA, todos
         // os ciclos dela — pedido do Marcos. Por isso o número pode passar do
         // max_trades, que é por ciclo; não é bug, é outro período.
         'parceiros' => [
-            'titulo' => 'Diversidade de Parceiros', 'sub' => 'franquias diferentes com quem trocou na sprint',
+            'titulo' => 'Diversidade de Parceiros', 'sub' => 'franquias diferentes com quem trocou na edição',
             'alto' => '🌐 Mais parceiros', 'baixo' => '🏝️ Menos interativos', 'ordem' => 'desc',
             // Cada troca vira duas arestas (ida e volta) pra o time aparecer
             // dos dois lados sem precisar de IF no meio da contagem.
@@ -252,7 +252,7 @@ function ebCatalogo(): array
                       GROUP BY t.id, t.city, t.name",
         ],
         'tradesenviadas' => [
-            'titulo' => 'Trades Enviadas', 'sub' => 'propostas que o time mandou na sprint',
+            'titulo' => 'Trades Enviadas', 'sub' => 'propostas que o time mandou na edição',
             'alto' => '📤 Mais enviadas', 'baixo' => '🤐 Menos enviadas', 'ordem' => 'desc',
             // Na multi quem propõe é o created_by_team_id — os outros
             // participantes entraram na proposta de alguém, não fizeram uma.
@@ -265,7 +265,7 @@ function ebCatalogo(): array
                       WHERE t.league = :liga",
         ],
         'tradesaceitas' => [
-            'titulo' => 'Trades Aceitas', 'sub' => 'trocas fechadas na sprint, de dois times ou mais',
+            'titulo' => 'Trades Aceitas', 'sub' => 'trocas fechadas na edição, de dois times ou mais',
             'alto' => '🤝 Mais aceitas', 'baixo' => '🧊 Menos aceitas', 'ordem' => 'desc',
             // Conta pra TODO time envolvido, quem propôs e quem topou: os dois
             // aceitaram a mesma troca. Na multi, vale pros N participantes.
@@ -284,7 +284,7 @@ function ebCatalogo(): array
                       WHERE t.league = :liga",
         ],
         'tradesrecusadas' => [
-            'titulo' => 'Trades Recusadas', 'sub' => 'propostas rejeitadas na sprint',
+            'titulo' => 'Trades Recusadas', 'sub' => 'propostas rejeitadas na edição',
             'alto' => '❌ Mais recusadas', 'baixo' => '✅ Menos recusadas', 'ordem' => 'desc',
             /* AS MÚLTIPLAS ENTRAM AQUI DESDE 10/10/2026. Antes multi_trades
                não tinha 'rejected' — recusar gravava 'cancelled' e virava

@@ -41,7 +41,7 @@ if (!in_array(strtolower(trim((string)($user['email'] ?? ''))), DONOS_DO_AJUSTE,
 $liga = strtoupper(trim((string)($_GET['liga'] ?? 'ELITE')));
 if (!in_array($liga, ['ELITE', 'NEXT', 'RISE', 'ROOKIE'], true)) $liga = 'ELITE';
 
-// A sessão de draft em configuração da liga, dentro da sprint que está rodando.
+// A sessão de draft em configuração da liga, dentro da edição que está rodando.
 $sprint = loteriaSprintAtiva($pdo, $liga);
 $st = $pdo->prepare("SELECT ds.id, s.season_number
                        FROM draft_sessions ds
@@ -109,7 +109,7 @@ button{font-family:inherit;cursor:pointer;border-radius:10px;border:none;transit
 
   <?php if (!$sessao): ?>
   <div class="aviso"><i class="bi bi-exclamation-triangle-fill"></i>
-    <div>A <?= htmlspecialchars($liga) ?> não tem draft em configuração na sprint atual, então não há cerimônia pra ajustar.</div>
+    <div>A <?= htmlspecialchars($liga) ?> não tem draft em configuração na edição atual, então não há cerimônia pra ajustar.</div>
   </div>
   <?php else: ?>
 

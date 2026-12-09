@@ -243,7 +243,7 @@ function apostasAutoDiaDaLiga(PDO $pdo, string $data): array
     return $out;
 }
 
-/** A temporada em curso de uma liga (a que ainda não terminou na sprint ativa). */
+/** A temporada em curso de uma liga (a que ainda não terminou na edição ativa). */
 function apostasAutoTemporadaAtual(PDO $pdo, string $liga): ?array
 {
     $st = $pdo->prepare("SELECT se.id, se.season_number, se.year, se.status, se.current_phase
@@ -375,7 +375,7 @@ function apostasAutoCandidatos(PDO $pdo, string $liga, string $premio, ?int $tem
             }
         }
     }
-    /* Sem temporada anterior (liga nova, primeira temporada da sprint) não há
+    /* Sem temporada anterior (liga nova, primeira temporada da edição) não há
        de onde tirar palpite: a aposta sai só com "Outro" e o admin completa.
        Melhor isso do que inventar quatro nomes. */
     $ops = [];
@@ -850,7 +850,7 @@ function apostasAutoCriar(PDO $pdo, string $data, bool $aplicar = false,
 
         $temporada = apostasAutoTemporadaAtual($pdo, $dia['liga']);
         if (!$temporada) {
-            $r['erros'][] = "{$dia['liga']}: sem temporada em curso na sprint ativa";
+            $r['erros'][] = "{$dia['liga']}: sem temporada em curso na edição ativa";
             continue;
         }
         $prazo = $data . ' ' . $dia['hora'];
@@ -1184,7 +1184,7 @@ function apostasAutoAdotarManuais(PDO $pdo, bool $aplicar = false): array
 
         $ops = $pdo->prepare('SELECT id, descricao FROM opcoes WHERE evento_id = ? ORDER BY id');
         /* O confronto: os dois nomes, em qualquer ordem, na temporada de
-           playoff mais recente da liga dentro da sprint ativa. */
+           playoff mais recente da liga dentro da edição ativa. */
         $serie = $pdo->prepare("
             SELECT ps.id, ps.winner_team_id, TRIM(tw.name) vencedor_nome, se.league
               FROM playoff_series ps

@@ -558,7 +558,7 @@ html{scroll-behavior:smooth}
     <ul>
       <li><strong>CAP Mínimo</strong> e <strong>CAP Máximo</strong> — a faixa em que o elenco precisa ficar.</li>
       <li><strong>Máx. Trocas por temporada</strong> — o limite de trades de cada time.</li>
-      <li><strong>Temporadas por Sprint</strong> — quantas temporadas formam um sprint.</li>
+      <li><strong>Temporadas por Edição</strong> — quantas temporadas formam uma edição.</li>
       <li><strong>Trades</strong> — ativas ou bloqueadas para toda a liga.</li>
       <li><strong>Free Agency</strong> — liga e desliga o mercado de agentes livres.</li>
     </ul>

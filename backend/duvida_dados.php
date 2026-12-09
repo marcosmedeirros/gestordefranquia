@@ -219,7 +219,7 @@ function duvidaEsquemaParaIA(PDO $pdo): string
  * "quem foi campeão da T1" acha duas T1 — a de agora e a de dois anos atrás.
  *
  * A liga vive o ciclo corrente. Os season_id vão explícitos porque é o que o
- * modelo consegue colar no WHERE sem errar: pedir "filtre pela sprint ativa"
+ * modelo consegue colar no WHERE sem errar: pedir "filtre pela edição ativa"
  * dependeria de ele acertar o JOIN com sprints toda vez.
  *
  * Vale pras QUATRO ligas, e não só pra do grupo: pergunta sobre time de outra
@@ -274,7 +274,7 @@ function duvidaSprintAtual(PDO $pdo): string
     $l = [
         'A SPRINT ATUAL — USE SÓ ESTAS TEMPORADAS',
         '',
-        'O banco tem a história de ciclos antigos. Eles NÃO valem: a liga vive a sprint atual,',
+        'O banco tem a história de ciclos antigos. Eles NÃO valem: a liga vive a edição atual,',
         'e o GM que pergunta está nela. Toda consulta que envolva temporada tem que se limitar',
         'aos season_id abaixo — em seasons, season_standings, playoff_results, playoff_series,',
         'season_awards, team_ranking_points, player_season_stats e player_season_log.',
@@ -321,7 +321,7 @@ function duvidaSprintAtual(PDO $pdo): string
                 $l[] = "  Última ENCERRADA (é onde tem classificação e estatística): id {$u['id']}"
                      . " — T{$u['season_number']}, {$u['year']}.";
             } else {
-                $l[] = '  Nenhuma temporada encerrada nesta sprint ainda: não há classificação nem'
+                $l[] = '  Nenhuma temporada encerrada nesta edição ainda: não há classificação nem'
                      . ' estatística pra mostrar.';
             }
         }
@@ -333,11 +333,11 @@ function duvidaSprintAtual(PDO $pdo): string
     $l[] = '';
     $l[] = 'Consulta de classificação, estatística ou premiação voltou vazia na temporada em curso?';
     $l[] = 'É porque ela ainda não rodou. NÃO responda "não achei dados do time": refaça na última';
-    $l[] = 'encerrada da sprint e diga de que temporada está falando.';
+    $l[] = 'encerrada da edição e diga de que temporada está falando.';
     $l[] = '';
-    $l[] = 'Quando falarem "temporada 1", "T2" etc., é a DESTA sprint — não a de um ciclo antigo.';
+    $l[] = 'Quando falarem "temporada 1", "T2" etc., é a DESTA edição — não a de um ciclo antigo.';
     $l[] = 'Só saia daqui se pedirem explicitamente história antiga ("em todos os tempos",';
-    $l[] = '"na sprint passada"), e aí diga que está olhando fora do ciclo atual.';
+    $l[] = '"na edição passada"), e aí diga que está olhando fora do ciclo atual.';
 
     return $cache = implode("\n", $l);
 }
@@ -659,7 +659,7 @@ function duvidaFichaDoTime(PDO $pdo, int $teamId, string $liga): string
     // Guardadas pra decidir, no fim, o que presta pra zoacao.
     $pos = 0; $times = 0; $elenco = 0; $capRuim = '';
 
-    // ── Classificação: a última temporada ENCERRADA da sprint ativa ──────
+    // ── Classificação: a última temporada ENCERRADA da edição ativa ──────
     // A em curso costuma estar em draft e sem uma linha sequer; foi o que fez
     // ele responder "não encontrei dados do San Jose" pra um time que existe.
     try {
@@ -692,7 +692,7 @@ function duvidaFichaDoTime(PDO $pdo, int $teamId, string $liga): string
                  . ($r['conference'] ? ' na conferência ' . $r['conference'] : ' na liga')
                  . ' na T' . (int)$r['season_number'] . ' (' . (int)$r['year'] . '), a última encerrada.';
         } else {
-            $l[] = '- Classificação: sem temporada encerrada nesta sprint ainda.';
+            $l[] = '- Classificação: sem temporada encerrada nesta edição ainda.';
         }
     } catch (Throwable $e) { error_log('[duvida/ficha] classificacao: ' . $e->getMessage()); }
 

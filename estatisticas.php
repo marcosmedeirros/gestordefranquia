@@ -22,7 +22,7 @@ try {
     $myTeamLeague = $myTeam['league'] ?? $myTeamLeague;
 } catch (Exception) {}
 
-// Toda estatística baseada em temporada olha só a sprint em andamento de cada
+// Toda estatística baseada em temporada olha só a edição em andamento de cada
 // liga — misturar sprints antigas com a atual inflava contagens e sequências.
 // Elenco/picks atuais e trocas não precisam do filtro: são zerados pelo
 // finalize_sprint. As sprints são por liga, então basta pegar as ativas.
@@ -261,7 +261,7 @@ try {
 // ── Pares direcionais: quem mais ofereceu para quem ─────────────
 $direcionalMap = [];
 try {
-    // Só a sprint ativa, pelo created_at (trade não tem season_id). O fim de
+    // Só a edição ativa, pelo created_at (trade não tem season_id). O fim de
     // sprint já apaga as trades simples, mas o corte fica explícito: a conta
     // não pode depender de uma limpeza feita em outro arquivo pra estar certa.
     $dirRaw = $pdo->query("
@@ -291,7 +291,7 @@ try {
 // ── Pares de times que mais fizeram trade entre si ───────────────
 $pairsMap = [];
 try {
-    // Mesmo corte das direcionais acima: só a sprint ativa.
+    // Mesmo corte das direcionais acima: só a edição ativa.
     $prRaw = $pdo->query("
         SELECT t1.league,
                CONCAT(t1.city,' ',t1.name) AS a_long, t1.name AS a,
@@ -314,7 +314,7 @@ try {
     // Soma `trades` (dois times) com `multi_trades` (três ou mais). Cada
     // troca vira duas arestas — ida e volta — pra o time aparecer dos dois
     // lados sem IF no meio da contagem.
-    // Período: a sprint ativa inteira, sem recorte por ciclo (ver o bloco
+    // Período: a edição ativa inteira, sem recorte por ciclo (ver o bloco
     // das trades aceitas, logo abaixo).
     $pcRaw = $pdo->query("
         SELECT t.league, CONCAT(t.city,' ',t.name) AS name, COUNT(DISTINCT e.parceiro) AS count
@@ -365,13 +365,13 @@ try {
     // DISTINCT no mt.id evita contar a mesma multi uma vez por item, senão
     // uma troca de cinco jogadores viraria cinco trades.
     // ── A SPRINT ATIVA INTEIRA ──────────────────────────────────────
-    // Recorta pela sprint aberta, igual ao bot. Estas contas eram as únicas
+    // Recorta pela edição aberta, igual ao bot. Estas contas eram as únicas
     // somando desde o começo da liga, e diziam 33 numa liga onde o limite
     // POR CICLO é 10 — número que ninguém reconhecia.
     //
     // O recorte é por DATA porque trade não tem season_id. Até 14/09/2026
     // também cortava pelo ciclo corrente; saiu a pedido do Marcos: toda
-    // estatística é da sprint inteira, todos os ciclos dela. Por isso o
+    // estatística é da edição inteira, todos os ciclos dela. Por isso o
     // número pode passar do max_trades, que é por ciclo — não é bug, é outro
     // período. Vale pras quatro contas de trade daqui (parceiros, ofertas,
     // aceitas e recusadas), e o bot (backend/estatisticas_bot.php) segue igual.
@@ -398,7 +398,7 @@ try {
 // primeira, e outro faz duas trocas levando quatro picks. Por isso a conta é
 // de PICKS, e não de trades — uma troca que leva três picks de 1ª vale três.
 //
-// Só 1ª rodada (picks.round = '1'), só troca ACEITA, e a mesma sprint ativa
+// Só 1ª rodada (picks.round = '1'), só troca ACEITA, e a mesma edição ativa
 // das outras contas de trade daqui.
 //
 // Nas trocas de dois times a pick sempre passa de um pro outro, então ela
@@ -912,7 +912,7 @@ renderSection('jejum', '😴', 'rgba(148,163,184,.10)', 'Maior Jejum de Playoffs
 
 
 renderSection('titulos', '🏆', 'rgba(251,191,36,.12)', 'Ranking de Títulos',
-    'Quem mais foi campeão na sprint atual',
+    'Quem mais foi campeão na edição atual',
     $titulosMap, $leagues, [
         'label_hi' => '🏆 Mais títulos', 'show_lo' => false, 'color_hi' => 'gold',
         'suffix' => '', 'copy_hi' => 'Ranking de títulos',

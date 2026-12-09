@@ -22,9 +22,9 @@ $ligasValidas = ['ELITE', 'NEXT', 'RISE', 'ROOKIE'];
 $league = strtoupper(trim((string)($_GET['league'] ?? ($user['league'] ?? 'ELITE'))));
 if (!in_array($league, $ligasValidas, true)) $league = 'ELITE';
 
-// Só a sprint em andamento. Sem isto, a ordenação por season_number fazia a
-// página abrir numa temporada da sprint anterior: na sprint nova a temporada é
-// a 1, e uma temporada 15 da sprint passada ganhava o "maior número".
+// Só a edição em andamento. Sem isto, a ordenação por season_number fazia a
+// página abrir numa temporada da edição anterior: na edição nova a temporada é
+// a 1, e uma temporada 15 da edição passada ganhava o "maior número".
 $sprintAtual   = sprintAtualDaLiga($pdo, $league);
 $sprintIdAtual = $sprintAtual ? (int)$sprintAtual['id'] : 0;
 

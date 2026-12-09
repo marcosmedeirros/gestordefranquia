@@ -367,7 +367,7 @@ Kevin Durant,PF,35,94,</div>
             seasons.forEach(season => {
                 const option = document.createElement('option');
                 option.value = season.id;
-                option.textContent = `Temporada ${season.season_number} · Sprint ${season.sprint_number} (${season.year})`;
+                option.textContent = `Temporada ${season.season_number} · Edição ${season.sprint_number} (${season.year})`;
                 option.dataset.seasonInfo = JSON.stringify(season);
                 seasonSelect.appendChild(option);
             });

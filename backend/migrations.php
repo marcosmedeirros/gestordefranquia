@@ -729,7 +729,7 @@ function runMigrations() {
                 $pdo->exec("ALTER TABLE seasons DROP INDEX `year`");
             }
 
-            // Garante associação entre temporadas existentes e um sprint
+            // Garante associação entre temporadas existentes e uma edição
             $seasonsMissingSprint = $pdo->query("SELECT DISTINCT league FROM seasons WHERE sprint_id IS NULL OR sprint_id = 0")->fetchAll(PDO::FETCH_COLUMN);
             foreach ($seasonsMissingSprint as $league) {
                 $stmtSprint = $pdo->prepare("SELECT id FROM sprints WHERE league = ? ORDER BY id ASC LIMIT 1");
@@ -1131,7 +1131,7 @@ function runMigrations() {
         $errors[] = "elite_cap_flex_temporada: " . $e->getMessage();
     }
 
-    // Historico do ranking por sprint. Ao fechar a sprint a pontuacao corrente
+    // Historico do ranking por edição. Ao fechar a edição a pontuacao corrente
     // e zerada; sem este congelamento a classificacao daquele ciclo se perdia.
     // Tambem e a base da variacao de posicao mostrada em rankings.php.
     try {
@@ -1443,7 +1443,7 @@ function runMigrations() {
 
     try {
         // Pedido do Marcos em 10/08/2026: a ROOKIE passa de 10 para 15
-        // temporadas por sprint, igualando a RISE. Roda uma vez só (app_flags),
+        // temporadas por edição, igualando a RISE. Roda uma vez só (app_flags),
         // então uma edição posterior em Admin não é desfeita por isto.
         $stR = $pdo->prepare("SELECT 1 FROM app_flags WHERE flag = ?");
         $stR->execute(['rookie_15_temporadas_2026_08']);

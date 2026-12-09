@@ -180,7 +180,7 @@ function ensureSprintStartYear(PDO $pdo, array $sprint, ?int $requestedStartYear
     $startYear = (int)($sprint['start_year'] ?? 0);
 
     // Sprint que ainda não tem nenhuma temporada não começou de verdade: o ano
-    // que o admin informar em "Iniciar Sprint" manda, mesmo que a linha já
+    // que o admin informar em "Iniciar Edição" manda, mesmo que a linha já
     // tenha sido criada antes com outro ano. Com temporada já criada, o ano é
     // fixo — mexer nele bagunçaria os anos das temporadas existentes.
     if ($requestedStartYear && $requestedStartYear > 0 && $requestedStartYear !== $startYear) {
@@ -1307,8 +1307,8 @@ try {
             $stmtSprint->execute([$league]);
             $sprint = $stmtSprint->fetch();
 
-            // "Iniciar Sprint" (o admin clica quando não há temporada em
-            // andamento) pede um sprint NOVO. Sem isto, o código achava o
+            // "Iniciar Edição" (o admin clica quando não há temporada em
+            // andamento) pede uma edição NOVO. Sem isto, o código achava o
             // sprint antigo ainda marcado como ativo e tentava só acrescentar
             // mais uma temporada nele — com o ano preso ao ano dele, o que
             // rejeitava o ano informado e virava "Erro interno do servidor".
@@ -1318,9 +1318,9 @@ try {
                 ");
                 $stmtTemAtiva->execute([$sprint['id']]);
 
-                // Só encerra o sprint anterior se ele de fato não tem mais
+                // Só encerra a edição anterior se ela de fato não tem mais
                 // temporada em andamento — senão isto viraria um jeito
-                // silencioso de abandonar um sprint no meio.
+                // silencioso de abandonar uma edição no meio.
                 if ((int)$stmtTemAtiva->fetchColumn() === 0) {
                     $pdo->prepare("UPDATE sprints SET status = 'completed', end_date = CURDATE() WHERE id = ?")
                         ->execute([$sprint['id']]);
@@ -1332,8 +1332,8 @@ try {
                     http_response_code(400);
                     echo json_encode([
                         'success' => false,
-                        'error' => "A liga {$league} ainda tem uma temporada em andamento nesta sprint. "
-                                 . 'Use "Avançar Temporada" ou finalize a sprint antes de começar outra.',
+                        'error' => "A liga {$league} ainda tem uma temporada em andamento nesta edição. "
+                                 . 'Use "Avançar Temporada" ou finalize a edição antes de começar outra.',
                     ]);
                     exit;
                 }
@@ -1342,7 +1342,7 @@ try {
             if (!$sprint) {
                 $startYear = $requestedStartYear ?: $requestedYear;
                 if (!$startYear) {
-                    throw new Exception('Informe o ano inicial do sprint (ex: 2016).');
+                    throw new Exception('Informe o ano inicial da edição (ex: 2016).');
                 }
 
                 // Numeração continua de onde a liga parou — fixar em 1 batia no
@@ -1373,7 +1373,7 @@ try {
                 );
             }
             
-            // Contar temporadas no sprint atual
+            // Contar temporadas na edição atual
             $stmtCount = $pdo->prepare("
                 SELECT COUNT(*) as count FROM seasons WHERE sprint_id = ?
             ");
@@ -1386,7 +1386,7 @@ try {
             $maxSeasons = $stmtConfig->fetch()['max_seasons'];
             
             if ($seasonCount >= $maxSeasons) {
-                throw new Exception("Sprint já completou o máximo de {$maxSeasons} temporadas. Inicie um novo sprint.");
+                throw new Exception("A edição já completou o máximo de {$maxSeasons} temporadas. Inicie uma nova edição.");
             }
             
             // Criar nova temporada
@@ -1394,16 +1394,16 @@ try {
             $year = calculateSeasonYear($startYear, $seasonNumber);
 
             if ($requestedYear > 0 && $requestedYear !== $year) {
-                throw new Exception("O ano informado ({$requestedYear}) não bate com o ano esperado para esta sprint ({$year}). Ajuste o ano inicial do sprint se necessário.");
+                throw new Exception("O ano informado ({$requestedYear}) não bate com o ano esperado para esta edição ({$year}). Ajuste o ano inicial da edição se necessário.");
             }
 
             // Ano repetido entre sprints é permitido (um ciclo novo pode
             // recomeçar o calendário da liga). O que não pode repetir é a
-            // temporada dentro do mesmo sprint.
+            // temporada dentro do mesma edição.
             $stmtVerify = $pdo->prepare("SELECT COUNT(*) FROM seasons WHERE sprint_id = ? AND season_number = ?");
             $stmtVerify->execute([$sprintId, $seasonNumber]);
             if ((int)$stmtVerify->fetchColumn() > 0) {
-                throw new Exception("A temporada {$seasonNumber} já existe neste sprint da liga {$league}.");
+                throw new Exception("A temporada {$seasonNumber} já existe nesta edição da liga {$league}.");
             }
             
             $stmtSeason = $pdo->prepare("
@@ -1468,7 +1468,7 @@ try {
                "somei" quando na verdade definiu.
 
                A ELITE não usa moedas de Free Agency, então fica de fora. E
-               primeira temporada da sprint tem a liga inteira zerada — a
+               primeira temporada da edição tem a liga inteira zerada — a
                função devolve aplicado=false e nada é gravado, que é o certo:
                sem classificação, a ordem sairia por nome. */
             if ($league !== 'ELITE') {
@@ -1587,7 +1587,7 @@ try {
             $stmtSeason->execute($params);
             $season = $stmtSeason->fetch(PDO::FETCH_ASSOC);
 
-            // Fallback: quando season_id vier com id da sprint por engano.
+            // Fallback: quando season_id vier com id da edição por engano.
             if (!$season && $seasonId > 0) {
                 $stmtSeasonBySprint = $pdo->prepare("
                     SELECT s.*, sp.start_year, sp.id as sprint_id, sp.sprint_number
@@ -1627,7 +1627,7 @@ try {
 
             echo json_encode([
                 'success' => true,
-                'message' => 'Picks do sprint ajustadas.',
+                'message' => 'Picks da edição ajustadas.',
                 'action' => $action,
                 'target_years' => $stats['anos'] ?? $targetYears,
                 'stats' => $stats
@@ -3108,7 +3108,7 @@ try {
            fechou com o total sem a parte da campanha. A classificação está
            salva — o que falta é aplicar a régua sobre ela.
 
-           Só a sprint em andamento: as anteriores estão encerradas e mexer
+           Só a edição em andamento: as anteriores estão encerradas e mexer
            no que já virou história é outro assunto. Roda quantas vezes
            quiser, porque reescreve pela colocação em vez de somar. */
         case 'recalcular_pontos_campanha':
@@ -3128,7 +3128,7 @@ try {
                                             ORDER BY sprint_number DESC, id DESC LIMIT 1");
             $stmtSprintAtiva->execute([$league]);
             $sprintAtual = $stmtSprintAtiva->fetch(PDO::FETCH_ASSOC);
-            if (!$sprintAtual) throw new Exception("A {$league} não tem uma sprint em andamento.");
+            if (!$sprintAtual) throw new Exception("A {$league} não tem uma edição em andamento.");
 
             // Só temporadas com classificação lançada: sem ela não há de onde tirar a colocação.
             $stmtTemps = $pdo->prepare("SELECT s.id, s.season_number FROM seasons s
@@ -3592,21 +3592,21 @@ try {
                 throw new Exception('Liga inválida');
             }
             /* FINALIZAR NÃO COMEÇA NADA (decisão do Marcos, 09/12/2026).
-               Até aqui este passo fechava o sprint E já criava o seguinte com a
+               Até aqui este passo fechava a edição E já criava a seguinte com a
                temporada 1 e as picks dele — o admin era jogado direto no Draft
                Inicial, sem ter dito que queria outro ciclo. Agora a liga só
-               fica LIMPA e sem sprint ativa; quem decide quando (e com que ano)
-               começar o próximo é o admin, pelo "Iniciar Sprint", que já existe
+               fica LIMPA e sem edição ativa; quem decide quando (e com que ano)
+               começar o próximo é o admin, pelo "Iniciar Edição", que já existe
                e já pede o ano (@see o ramo new_sprint do create_season).
 
                Com isso o `start_year` deixou de ser usado aqui. Continua aceito
                e ignorado em silêncio: uma tela velha em cache que ainda mande o
                campo não pode virar erro no passo mais destrutivo do sistema.
 
-               A liga sem sprint ativa é um estado previsto — é ele que leva o
+               A liga sem edição ativa é um estado previsto — é ele que leva o
                GM pro /resumo-liga.php. @see dashboard.php */
 
-            // A última temporada ativa da liga — deve ser de fato a última do sprint atual
+            // A última temporada ativa da liga — deve ser de fato a última da edição atual
             $stmtFinSeason = $pdo->prepare("
                 SELECT s.id, s.season_number, s.sprint_id, s.year, sp.sprint_number
                 FROM seasons s
@@ -3622,20 +3622,20 @@ try {
             $stmtMaxSeasons->execute([$league]);
             $maxSeasons = (int)($stmtMaxSeasons->fetchColumn() ?: 0);
             if ($maxSeasons <= 0 || (int)$finSeason['season_number'] < $maxSeasons) {
-                throw new Exception('Esta liga ainda não chegou na última temporada do sprint — use "Avançar Temporada".');
+                throw new Exception('Esta liga ainda não chegou na última temporada da edição — use "Avançar Temporada".');
             }
 
             $stmtHistCheck = $pdo->prepare("SELECT id FROM season_history WHERE season_id = ? LIMIT 1");
             $stmtHistCheck->execute([$finSeason['id']]);
-            if (!$stmtHistCheck->fetch()) throw new Exception('Registre a pontuação antes de finalizar o sprint');
+            if (!$stmtHistCheck->fetch()) throw new Exception('Registre a pontuação antes de finalizar a edição');
 
             $seasonId = (int)$finSeason['id'];
             $sprintId = (int)$finSeason['sprint_id'];
             $finishedSprintNumber = (int)$finSeason['sprint_number'];
 
-            /* A checagem do ano do novo sprint saiu daqui junto com a criação
+            /* A checagem do ano do nova edição saiu daqui junto com a criação
                dele: não há mais ano novo pra validar. Ela não se perdeu — o
-               "Iniciar Sprint" (ramo new_sprint do create_season) faz a mesma
+               "Iniciar Edição" (ramo new_sprint do create_season) faz a mesma
                conferência, no momento em que o ano é de fato escolhido. */
 
             // congelarRankingDaSprint() e snapshotPlayersForSeason() fazem CREATE TABLE IF NOT
@@ -3648,14 +3648,14 @@ try {
             snapshotPlayersForSeason($pdo, $seasonId, $league);
             // O log desta temporada acabou de ser gravado: agora a conta fecha.
             recalcularTemporadasNaLiga($pdo, $league);
-            congelarRankingDaSprint($pdo, $league, 'Fim da sprint');
+            congelarRankingDaSprint($pdo, $league, 'Fim da edição');
 
             $pdo->beginTransaction();
             try {
-                // 1. Fecha a última temporada do sprint (mesmo passo que advance_season já faz)
+                // 1. Fecha a última temporada da edição (mesmo passo que advance_season já faz)
                 $pdo->prepare("UPDATE seasons SET status = 'completed' WHERE id = ?")->execute([$seasonId]);
 
-                // 2. Fecha o sprint
+                // 2. Fecha a edição
                 $pdo->prepare("UPDATE sprints SET status = 'completed', end_date = CURDATE() WHERE id = ?")->execute([$sprintId]);
 
                 // 3. Zera o estado "vivo" da liga pro novo ciclo. NÃO apaga seasons/sprints
@@ -3679,7 +3679,7 @@ try {
 
                 // Tática de cada time referencia diretamente os player_id do elenco que
                 // acabou de ser apagado (titulares/banco/G-League) — sem isso, a config
-                // antiga (inclusive estilo de jogo/playbook) carregaria pro novo sprint.
+                // antiga (inclusive estilo de jogo/playbook) carregaria pro nova edição.
                 try {
                     $pdo->prepare("DELETE tt FROM team_tactics tt INNER JOIN teams t ON tt.team_id = t.id WHERE t.league = ?")
                         ->execute([$league]);
@@ -3696,7 +3696,7 @@ try {
                 }
                 $pdo->prepare('UPDATE teams SET ' . implode(', ', $teamUpdates) . ' WHERE league = ?')->execute([$league]);
 
-                // O Queridômetro é por temporada — e fechar a sprint fecha a
+                // O Queridômetro é por temporada — e fechar a edição fecha a
                 // última temporada dela, então o placar zera aqui também
                 // (advance_season já faz o mesmo nas viradas normais).
                 try {
@@ -3706,8 +3706,8 @@ try {
                     error_log('[finalize_sprint] reset queridometro: ' . $e->getMessage());
                 }
 
-                // Punições e avisos (FBA SERASA) também zeram a cada sprint nova —
-                // ninguém deveria começar a sprint carregando bagagem da anterior.
+                // Punições e avisos (FBA SERASA) também zeram a cada edição nova —
+                // ninguém deveria começar a edição carregando bagagem da anterior.
                 // (resetPunicoesEAvisosDaLiga apaga de vez o histórico de
                 // punições/avisos da liga, ativos e antigos, e limpa os
                 // banimentos vigentes.)
@@ -3718,10 +3718,10 @@ try {
                     error_log('[finalize_sprint] zerar punições/avisos: ' . $e->getMessage());
                 }
 
-                /* 4. NÃO EXISTE MAIS: aqui o código criava o sprint seguinte,
+                /* 4. NÃO EXISTE MAIS: aqui o código criava a edição seguinte,
                    a temporada 1 dele e as picks. A liga agora para aqui, limpa
-                   e sem sprint ativa — é o admin que decide quando começar o
-                   próximo, pelo "Iniciar Sprint". Ver o comentário no topo
+                   e sem edição ativa — é o admin que decide quando começar o
+                   próximo, pelo "Iniciar Edição". Ver o comentário no topo
                    deste case. */
 
                 $pdo->commit();
@@ -3732,7 +3732,7 @@ try {
                 // arquivo sempre troca por "Erro interno do servidor.") — reverter
                 // depois de identificar a causa do 400 em produção.
                 http_response_code(400);
-                echo json_encode(['success' => false, 'error' => 'Erro ao finalizar o sprint: ' . $e->getMessage()]);
+                echo json_encode(['success' => false, 'error' => 'Erro ao finalizar a edição: ' . $e->getMessage()]);
                 exit;
             }
 
@@ -3744,8 +3744,8 @@ try {
                 'success'       => true,
                 'season_id'     => null,
                 'sprint_number' => $finishedSprintNumber,
-                'message'       => "Sprint {$finishedSprintNumber} da {$league} finalizada. A liga está limpa e sem sprint ativa — "
-                                 . 'use "Iniciar Sprint" quando quiser começar a próxima.',
+                'message'       => "Edição {$finishedSprintNumber} da {$league} finalizada. A liga está limpa e sem edição ativa — "
+                                 . 'use "Iniciar Edição" quando quiser começar a próxima.',
             ]);
             break;
 
@@ -3948,8 +3948,8 @@ try {
 
             // 8.5 Congelar a classificacao ANTES de zerar. Sem isto, o ciclo
             // inteiro se perdia: os pontos eram apagados e nao havia como
-            // saber quem tinha ganho a sprint.
-            congelarRankingDaSprint($pdo, $league, 'Fim da sprint');
+            // saber quem tinha ganho a edição.
+            congelarRankingDaSprint($pdo, $league, 'Fim da edição');
 
             // 9. Zerar ranking (pontos e tÃ­tulos) e limpar histÃ³rico detalhado da liga
             if (columnExists($pdo, 'teams', 'ranking_points')) {
@@ -3968,7 +3968,7 @@ try {
             
             $pdo->commit();
             
-            echo json_encode(['success' => true, 'message' => 'Sprint resetado com sucesso']);
+            echo json_encode(['success' => true, 'message' => 'Edição resetada com sucesso']);
             break;
 
         // ========== AVANÇAR CICLO DE TRADES (ADMIN) ==========

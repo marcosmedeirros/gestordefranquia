@@ -263,7 +263,7 @@ function retroArtilheiro(PDO $pdo, int $tid): ?array
     return ['jogador' => $r['jogador'], 'pts' => (float)$r['pts'], 'temp' => (int)$r['temp']];
 }
 
-/** Pontuação temporada a temporada, separada por sprint. */
+/** Pontuação temporada a temporada, separada por edição. */
 function retroPontosPorSprint(PDO $pdo, int $tid): array
 {
     $st = $pdo->prepare("SELECT COALESCE(sp.sprint_number,1) AS sprint, tsp.season_number AS temp, tsp.points AS pts
@@ -443,7 +443,7 @@ function retroDoUsuario(PDO $pdo, int $uid): ?array
        guarda a liga da época — é o que deixa reconstruir a escalada mesmo
        antes do teams_historico existir (ele só nasceu em 04/12/2026).
        A ordem vem de seasons.sprint_id, NUNCA de tsp.sprint_number: um
-       backfill de 16/06/2026 gravou 324 linhas com o ID do sprint (27) na
+       backfill de 16/06/2026 gravou 324 linhas com o ID da edição (27) na
        coluna de número, e ordenar por ela inventava uma volta pra NEXT que
        nunca existiu. retroPontosPorSprint desvia do mesmo buraco. */
     $st = $pdo->prepare("SELECT tsp.league FROM team_season_points tsp

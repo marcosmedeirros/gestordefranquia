@@ -16,7 +16,7 @@ function resolveStartYear(season) {
 
 async function promptStartYear(defaultYear) {
     const fallback = defaultYear ?? new Date().getFullYear();
-    const input = await perguntarSite('Informe o ano inicial do sprint (ex: 2016):', fallback);
+    const input = await perguntarSite('Informe o ano inicial da edição (ex: 2016):', fallback);
     if (input === null) return null;
     const parsed = parseInt(input, 10);
     if (!parsed || parsed < 1900) {
@@ -49,19 +49,19 @@ async function showSeasonsManagement() {
         const season = results[i].status === 'fulfilled' ? results[i].value?.season : null;
         const hasSprint = !!season;
         const maxSeasons = season?.sprint_max_seasons;
-        const label = maxSeasons ? `${maxSeasons} temporadas por sprint` : 'Temporadas por sprint';
+        const label = maxSeasons ? `${maxSeasons} temporadas por edição` : 'Temporadas por edição';
         const seasonInfo = season
-            ? `Sprint ${season.sprint_number || '?'} · T${season.season_number || '?'} · ${season.year || ''}`
-            : 'Sem sprint ativo';
+            ? `Edição ${season.sprint_number || '?'} · T${season.season_number || '?'} · ${season.year || ''}`
+            : 'Sem edição ativa';
         const isLastSeason = hasSprint && maxSeasons && Number(season.season_number) >= Number(maxSeasons);
 
         const mainBtn = !hasSprint
             ? `<button class="btn btn-sm btn-orange w-100 mb-2" onclick="showAvancarTemporada('${l.name}')">
-                   <i class="bi bi-play-circle me-1"></i>Iniciar Sprint
+                   <i class="bi bi-play-circle me-1"></i>Iniciar Edição
                </button>`
             : isLastSeason
             ? `<button class="btn btn-sm btn-danger w-100 mb-2" onclick="showFinalizarSprint('${l.name}')">
-                   <i class="bi bi-flag-fill me-1"></i>Finalizar Sprint
+                   <i class="bi bi-flag-fill me-1"></i>Finalizar Edição
                </button>`
             : `<button class="btn btn-sm btn-outline-orange w-100 mb-2" onclick="showAvancarTemporada('${l.name}')">
                    <i class="bi bi-arrow-right-circle me-1"></i>Avançar Temporada
@@ -103,7 +103,7 @@ async function showSeasonsManagement() {
                 <div class="card bg-dark-panel border-orange">
                     <div class="card-body">
                         <h5 class="text-orange mb-2"><i class="bi bi-calendar-check"></i> Temporadas</h5>
-                        <p class="text-light-gray mb-0">Cada liga possui um número específico de temporadas por sprint (ciclo).</p>
+                        <p class="text-light-gray mb-0">Cada liga possui um número específico de temporadas por edição (ciclo).</p>
                     </div>
                 </div>
             </div>
@@ -911,26 +911,26 @@ async function showAvancarTemporada(league) {
     const season = await loadCurrentSeason(league);
 
     if (!season) {
-        // Nenhum sprint ativo — mostrar formulário de criação
+        // Nenhuma edição ativa — mostrar formulário de criação
         container.innerHTML = `
             <div class="mb-3">
                 <button class="btn-ghost" onclick="showLeague('${league}')"><i class="bi bi-arrow-left me-1"></i> Voltar</button>
             </div>
             <div class="panel">
-                <div class="panel-title"><i class="bi bi-play-circle-fill" style="color:#f97316"></i> Iniciar Sprint — ${league}</div>
+                <div class="panel-title"><i class="bi bi-play-circle-fill" style="color:#f97316"></i> Iniciar Edição — ${league}</div>
                 <p style="color:var(--text-2);font-size:13px;margin-bottom:20px">
-                    Defina o ano inicial do sprint. As picks serão configuradas automaticamente para todos os times.
+                    Defina o ano inicial da edição. As picks serão configuradas automaticamente para todos os times.
                     Após criar, você será direcionado para configurar o Draft Inicial.
                 </p>
                 <form id="formCriarSprint" onsubmit="_submitCriarSprint(event, '${league}')">
                     <div style="margin-bottom:16px">
-                        <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:6px">Ano inicial do sprint</label>
+                        <label style="font-size:12px;color:var(--text-2);display:block;margin-bottom:6px">Ano inicial da edição</label>
                         <input type="number" name="start_year" value="${new Date().getFullYear()}" min="1900" max="2100"
                                style="background:var(--panel-3);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text);font-size:15px;width:160px">
                     </div>
                     <div style="display:flex;gap:10px;flex-wrap:wrap">
                         <button type="submit" class="btn-orange">
-                            <i class="bi bi-plus-circle me-1"></i> Iniciar Sprint
+                            <i class="bi bi-plus-circle me-1"></i> Iniciar Edição
                         </button>
                         <button type="button" class="btn-ghost" onclick="showLeague('${league}')">Cancelar</button>
                     </div>
@@ -949,7 +949,7 @@ async function showAvancarTemporada(league) {
         histRegistered = !!hist.registered;
     } catch (_) {}
 
-    const seasonLabel = `T${season.season_number} · Sprint ${season.sprint_number || '?'} · ${season.year || ''}`;
+    const seasonLabel = `T${season.season_number} · Edição ${season.sprint_number || '?'} · ${season.year || ''}`;
 
     if (!histRegistered) {
         container.innerHTML = `
@@ -982,7 +982,7 @@ async function showAvancarTemporada(league) {
             <div class="panel-title"><i class="bi bi-arrow-right-circle" style="color:#10b981"></i> Avançar Temporada — ${league}</div>
             <p style="color:var(--text-2);font-size:13px;margin-bottom:4px">Temporada atual: <strong style="color:var(--red)">${seasonLabel}</strong></p>
             <p style="color:#22c55e;font-size:13px;margin-bottom:16px">
-                <i class="bi bi-check-circle-fill me-1"></i>Pontuação registrada. Avançar criará a próxima temporada do sprint.
+                <i class="bi bi-check-circle-fill me-1"></i>Pontuação registrada. Avançar criará a próxima temporada da edição.
             </p>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <button class="btn-orange" onclick="_confirmAdvanceSeason(${season.id}, '${league}')">
@@ -1051,7 +1051,7 @@ async function showFinalizarSprint(league) {
         histRegistered = !!hist.registered;
     } catch (_) {}
 
-    const seasonLabel = `T${season.season_number} · Sprint ${season.sprint_number || '?'} · ${season.year || ''}`;
+    const seasonLabel = `T${season.season_number} · Edição ${season.sprint_number || '?'} · ${season.year || ''}`;
 
     if (!histRegistered) {
         container.innerHTML = `
@@ -1059,11 +1059,11 @@ async function showFinalizarSprint(league) {
                 <button class="btn-ghost" onclick="showLeague('${league}')"><i class="bi bi-arrow-left me-1"></i> Voltar</button>
             </div>
             <div class="panel">
-                <div class="panel-title"><i class="bi bi-flag-fill" style="color:#ef4444"></i> Finalizar Sprint — ${league}</div>
-                <p style="color:var(--text-2);font-size:13px;margin-bottom:12px">Última temporada do sprint: <strong style="color:var(--red)">${seasonLabel}</strong></p>
+                <div class="panel-title"><i class="bi bi-flag-fill" style="color:#ef4444"></i> Finalizar Edição — ${league}</div>
+                <p style="color:var(--text-2);font-size:13px;margin-bottom:12px">Última temporada da edição: <strong style="color:var(--red)">${seasonLabel}</strong></p>
                 <div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:12px 16px;margin-bottom:16px;font-size:13px;color:#f59e0b">
                     <i class="bi bi-exclamation-triangle me-2"></i>
-                    A pontuação desta temporada ainda não foi registrada. Registre os resultados antes de finalizar o sprint.
+                    A pontuação desta temporada ainda não foi registrada. Registre os resultados antes de finalizar a edição.
                 </div>
                 <div style="display:flex;gap:10px">
                     <button class="btn-orange" onclick="showRegistroPontuacao('${league}')">
@@ -1080,19 +1080,19 @@ async function showFinalizarSprint(league) {
             <button class="btn-ghost" onclick="showLeague('${league}')"><i class="bi bi-arrow-left me-1"></i> Voltar</button>
         </div>
         <div class="panel" style="border-color:rgba(239,68,68,.35)">
-            <div class="panel-title"><i class="bi bi-flag-fill" style="color:#ef4444"></i> Finalizar Sprint — ${league}</div>
-            <p style="color:var(--text-2);font-size:13px;margin-bottom:4px">Última temporada do sprint: <strong style="color:var(--red)">${seasonLabel}</strong></p>
+            <div class="panel-title"><i class="bi bi-flag-fill" style="color:#ef4444"></i> Finalizar Edição — ${league}</div>
+            <p style="color:var(--text-2);font-size:13px;margin-bottom:4px">Última temporada da edição: <strong style="color:var(--red)">${seasonLabel}</strong></p>
             <p style="color:#22c55e;font-size:13px;margin-bottom:16px">
                 <i class="bi bi-check-circle-fill me-1"></i>Pontuação registrada. O sprint pode ser finalizado.
             </p>
             <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:13px;color:var(--text)">
                 <div style="font-weight:700;color:#ef4444;margin-bottom:8px"><i class="bi bi-exclamation-triangle-fill me-1"></i>Isso é irreversível. Ao finalizar:</div>
                 <ul style="margin:0 0 0 18px;padding:0;color:var(--text-2);line-height:1.7">
-                    <li>A classificação final desta sprint é congelada e fica salva pra consulta depois.</li>
+                    <li>A classificação final desta edição é congelada e fica salva pra consulta depois.</li>
                     <li><strong style="color:var(--text)">O elenco de todos os times da liga ${league} é apagado.</strong></li>
                     <li>Picks, trocas, propostas de Free Agency e táticas salvas da liga são removidas.</li>
                     <li>Pontos/títulos de ranking, moedas e contadores dos times zeram.</li>
-                    <li><strong style="color:var(--text)">Nenhum sprint novo começa.</strong> A liga fica limpa e parada, e os GMs passam a ver o resumo de fim de sprint. Quando você quiser, o botão <strong style="color:var(--text)">Iniciar Sprint</strong> abre o próximo e pergunta o ano.</li>
+                    <li><strong style="color:var(--text)">Nenhuma edição nova começa.</strong> A liga fica limpa e parada, e os GMs passam a ver o resumo de fim de edição. Quando você quiser, o botão <strong style="color:var(--text)">Iniciar Edição</strong> abre o próximo e pergunta o ano.</li>
                 </ul>
             </div>
             <div style="margin-bottom:16px">
@@ -1102,7 +1102,7 @@ async function showFinalizarSprint(league) {
             </div>
             <div style="display:flex;gap:10px;flex-wrap:wrap">
                 <button class="btn btn-danger" id="btnFinalizeSprintConfirm" onclick="_confirmFinalizeSprint('${league}')">
-                    <i class="bi bi-flag-fill me-1"></i> Finalizar Sprint
+                    <i class="bi bi-flag-fill me-1"></i> Finalizar Edição
                 </button>
                 <button class="btn-ghost" onclick="showLeague('${league}')">Cancelar</button>
             </div>
@@ -1115,7 +1115,7 @@ async function _confirmFinalizeSprint(league) {
         alert(`Digite "${league}" no campo pra confirmar.`);
         return;
     }
-    if (!await confirmarSite(`Finalizar o sprint da liga ${league} agora?\n\nO elenco de todos os times será apagado e a liga fica sem sprint ativa — nenhum sprint novo começa. Essa ação não pode ser desfeita.`)) return;
+    if (!await confirmarSite(`Finalizar a edição da liga ${league} agora?\n\nO elenco de todos os times será apagado e a liga fica sem edição ativa — nenhuma edição nova começa. Essa ação não pode ser desfeita.`)) return;
 
     const btn = document.getElementById('btnFinalizeSprintConfirm');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Finalizando...'; }
@@ -1126,17 +1126,17 @@ async function _confirmFinalizeSprint(league) {
             body: JSON.stringify({ league })
         });
         seasonsState._finalizingSeason = null;
-        showAlert('success', data.message || 'Sprint finalizado!');
+        showAlert('success', data.message || 'Edição finalizada!');
 
         /* Finalizar não abre mais o Draft Inicial: não há temporada nova pra
-           configurar. O admin volta pra aba da liga, onde o "Iniciar Sprint"
+           configurar. O admin volta pra aba da liga, onde o "Iniciar Edição"
            está esperando o dia em que ele quiser começar a próxima. */
         setTimeout(() => showLeague(league), 1200);
     } catch (e) {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-flag-fill me-1"></i> Finalizar Sprint'; }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<i class="bi bi-flag-fill me-1"></i> Finalizar Edição'; }
         // A API já manda a mensagem pronta — só prefixa quando não veio nada.
         const msg = e?.error || e?.message;
-        alert(msg || 'Erro ao finalizar o sprint. Tente de novo.');
+        alert(msg || 'Erro ao finalizar a edição. Tente de novo.');
     }
 }
 
@@ -1184,7 +1184,7 @@ async function showRegistroPontuacao(league) {
     } catch (_) {}
     _regPtsAllTeams = allTeams;
 
-    const seasonLabel = `T${season.season_number} · Sprint ${season.sprint_number || '?'} · ${season.year || ''}`;
+    const seasonLabel = `T${season.season_number} · Edição ${season.sprint_number || '?'} · ${season.year || ''}`;
     const backFn = 'showHome()';
 
     // O rascunho do servidor é o que atravessa a troca de aparelho; o
@@ -1869,13 +1869,13 @@ async function _submitCriarSprint(event, league) {
     try {
         const data = await api('seasons.php?action=create_season', {
             method: 'POST',
-            // new_sprint: este é o "Iniciar Sprint" — pede sprint nova, não mais
+            // new_sprint: este é o "Iniciar Edição" — pede edição nova, não mais
             // uma temporada dentro da que já existe.
             body: JSON.stringify({ league, season_year: startYear, start_year: startYear, new_sprint: true })
         });
-        showAlert('success', data.message || 'Sprint criado com sucesso!');
+        showAlert('success', data.message || 'Edição criada com sucesso!');
 
-        // Após criar o sprint, cria (ou recupera) a sessão de Draft Inicial (initdraft)
+        // Após criar a edição, cria (ou recupera) a sessão de Draft Inicial (initdraft)
         // da nova temporada e leva o admin direto para a página de configuração dela.
         const seasonId = data.season_id;
         let token = null;
@@ -1900,13 +1900,13 @@ async function _submitCriarSprint(event, league) {
         if (token) {
             window.location.href = 'initdraftselecao.php?token=' + encodeURIComponent(token);
         } else {
-            showAlert('danger', 'Sprint criado, mas não consegui abrir o Draft Inicial automaticamente. Use o card "Draft Inicial" na aba da liga.');
+            showAlert('danger', 'Edição criada, mas não consegui abrir o Draft Inicial automaticamente. Use o card "Draft Inicial" na aba da liga.');
             setTimeout(() => showLeague(league), 1000);
         }
     } catch (e) {
         btn.disabled = false;
         btn.innerHTML = orig;
-        alert('Erro ao criar sprint: ' + (e?.error || 'Desconhecido'));
+        alert('Erro ao criar a edição: ' + (e?.error || 'Desconhecido'));
     }
 }
 
@@ -1968,7 +1968,7 @@ async function showDraftManagement(seasonId, league) {
                 <div class="card bg-dark-panel border-orange" style="border-radius: 15px;">
                     <div class="card-body">
                         <h4 class="text-white mb-1">Draft — Temporada ${season.season_number}</h4>
-                        <p class="text-light-gray mb-0">${league} | Sprint ${season.sprint_number || '?'} | Ano ${season.year}</p>
+                        <p class="text-light-gray mb-0">${league} | Edição ${season.sprint_number || '?'} | Ano ${season.year}</p>
                     </div>
                 </div>
             </div>

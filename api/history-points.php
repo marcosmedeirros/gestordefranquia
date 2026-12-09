@@ -278,7 +278,7 @@ try {
             
             $params = [];
             if ($league) {
-                // Só a sprint atual: season_history guarda todas as sprints, e
+                // Só a edição atual: season_history guarda todas as sprints, e
                 // sem o filtro a página listava campeões de ciclos encerrados
                 // misturados com o atual.
                 $idsSprint = seasonIdsDaSprintAtual($pdo, $league);
@@ -834,12 +834,12 @@ try {
             if (!$league) { echo json_encode(['success'=>false,'error'=>'league required']); break; }
 
             /* SÓ A SPRINT EM ANDAMENTO.
-               A liga recomeça a cada sprint e as temporadas anteriores ficam
+               A liga recomeça a cada edição e as temporadas anteriores ficam
                no banco com a numeração que tinham. Sem este corte, o card
                listava a Temporada 1 de duas sprints diferentes lado a lado —
                e quem fosse corrigir a pontuação de uma podia mexer na outra.
 
-               Com mais de uma sprint marcada como ativa vale a de número
+               Com mais de uma edição marcada como ativa vale a de número
                maior, que é a que começou depois. */
             $stmtSprint = $pdo->prepare("SELECT id FROM sprints
                                           WHERE league = ? AND status = 'active'
@@ -983,7 +983,7 @@ try {
             require_once __DIR__ . '/../backend/ranking_ciclos.php';
             $pacote = cicloPontosPorTemporada($pdo, $league);
             $temporadas = $pacote['temporadas'] ?? [];
-            if (!$temporadas) throw new Exception('Esta liga não tem temporadas na sprint atual.');
+            if (!$temporadas) throw new Exception('Esta liga não tem temporadas na edição atual.');
 
             // Da mais recente pra mais antiga.
             $ordem = array_reverse(array_column($temporadas, 'season_id'));
@@ -1177,7 +1177,7 @@ try {
         // RANKING
         // =====================================================
 
-        // Congela a classificação atual da liga como o fim de uma sprint.
+        // Congela a classificação atual da liga como o fim de uma edição.
         // Sem isto, ao zerar os pontos o ciclo inteiro se perdia.
         case 'save_ranking_snapshot': {
             if (!hasAdminAccess($pdo, (int)($user['id'] ?? 0))) {
@@ -1190,7 +1190,7 @@ try {
                 break;
             }
             $rotulo = trim((string)($_REQUEST['label'] ?? ''));
-            // Mesma funcao usada no fim da sprint, para o resultado ser igual.
+            // Mesma funcao usada no fim da edição, para o resultado ser igual.
             $n = congelarRankingDaSprint($pdo, $lg, $rotulo ?: 'Congelado manualmente');
             echo json_encode($n > 0
                 ? ['success' => true, 'saved' => $n]
@@ -1335,7 +1335,7 @@ try {
             // já exibida no ranking) com o valor reconstituído de antes do último
             // ajuste de "Pontuação por Temporada" (season_points_log.delta). Isso
             // garante que a variação reflita a última temporada lançada — e não o
-            // fim de uma sprint (ciclo bem mais longo, congelado raramente), que era
+            // fim de uma edição (ciclo bem mais longo, congelado raramente), que era
             // a referência antiga e ficava desatualizada/errada entre sprints.
             foreach ($grouped as $lg => $rows) {
                 $prevCumulative = [];

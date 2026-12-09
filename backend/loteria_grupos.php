@@ -99,15 +99,15 @@ function loteriaGarantirColunas(PDO $pdo): void
 /**
  * A SPRINT QUE ESTÁ RODANDO NA LIGA.
  *
- * A liga é reiniciada a cada sprint, e as temporadas anteriores continuam no
- * banco com a numeração que tinham. Sem este filtro, uma temporada de sprint
+ * A liga é reiniciada a cada edição, e as temporadas anteriores continuam no
+ * banco com a numeração que tinham. Sem este filtro, uma temporada de edição
  * passada — e a sessão de draft dela — reaparece disputando com a atual, e a
  * tela mostra a loteria de uma liga que não existe mais.
  *
- * Com mais de uma sprint marcada como ativa, vale a de número maior: é a que
+ * Com mais de uma edição marcada como ativa, vale a de número maior: é a que
  * começou depois.
  *
- * @return int|null id da sprint, ou null quando a liga não tem nenhuma
+ * @return int|null id da edição, ou null quando a liga não tem nenhuma
  */
 function loteriaSprintAtiva(PDO $pdo, string $liga): ?int
 {
@@ -134,10 +134,10 @@ function loteriaTexto(PDO $pdo, string $liga): string
         return 'Liga não reconhecida. Use ELITE, NEXT, RISE ou ROOKIE.';
     }
 
-    // Tudo daqui pra baixo é da sprint em andamento: a liga recomeça a cada
-    // uma, e a temporada 20 de uma sprint encerrada não é a de ninguém hoje.
+    // Tudo daqui pra baixo é da edição em andamento: a liga recomeça a cada
+    // uma, e a temporada 20 de uma edição encerrada não é a de ninguém hoje.
     $sprintAtiva = loteriaSprintAtiva($pdo, $liga);
-    if ($sprintAtiva === null) return "A *{$liga}* não tem uma sprint em andamento.";
+    if ($sprintAtiva === null) return "A *{$liga}* não tem uma edição em andamento.";
 
     // A sessão de draft mais recente da liga.
     $st = $pdo->prepare("SELECT ds.id, ds.status, s.season_number

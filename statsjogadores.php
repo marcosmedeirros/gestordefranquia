@@ -34,7 +34,7 @@ $liga = $user['league'] ?? 'ELITE';
  * player_season_stats abriria a tela inteira vazia, e escolher "Temporada 4"
  * pra não ver nada não é opção, é armadilha.
  *
- * O sprint filtra porque `season_number` se repete a cada sprint: sem isso a
+ * O sprint filtra porque `season_number` se repete a cada edição: sem isso a
  * lista traria três "Temporada 1" de eras diferentes, indistinguíveis.
  */
 $temporadas = [];
@@ -82,7 +82,7 @@ try {
 
 /*
  * A ESCOLHIDA. `?temporada=` manda, e ela precisa estar na lista — id de
- * outra liga ou de sprint velho viraria estatística de gente que não é
+ * outra liga ou de edição velha viraria estatística de gente que não é
  * daqui. Sem parâmetro, abre na corrente; se a corrente ainda não tem
  * lançamento nenhum, abre na mais recente que tem.
  */

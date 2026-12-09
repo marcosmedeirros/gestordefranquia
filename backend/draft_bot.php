@@ -18,7 +18,7 @@ const DRAFT_BOT_MAX_LINHAS = 32;
 
 /**
  * A sprint em andamento da liga. Sem ela não há draft "de agora": a liga
- * recomeça a cada sprint, e a sessão de uma encerrada é de outra era.
+ * recomeça a cada edição, e a sessão de uma encerrada é de outra era.
  */
 function draftBotSprintAtiva(PDO $pdo, string $liga): ?int
 {
@@ -68,7 +68,7 @@ function draftBotTexto(PDO $pdo, string $liga, ?int $round = null): string
     }
 
     $sprint = draftBotSprintAtiva($pdo, $liga);
-    if ($sprint === null) return "A *{$liga}* não tem uma sprint em andamento.";
+    if ($sprint === null) return "A *{$liga}* não tem uma edição em andamento.";
 
     try {
         $st = $pdo->prepare("SELECT ds.id, ds.status, ds.current_round, ds.current_pick,

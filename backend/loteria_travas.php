@@ -30,7 +30,7 @@
  * "Evergreen teve a primeira escolha" puniria o Evergreen por uma pick que ele
  * não usou, e puniria o comprador tirando dele o que comprou.
  *
- * A contagem é dentro da EDIÇÃO (sprint): reset de sprint zera o histórico,
+ * A contagem é dentro da EDIÇÃO (sprint): reset de edição zera o histórico,
  * porque a liga recomeça.
  */
 
@@ -60,7 +60,7 @@ function loteriaSeguidosNoTop(PDO $pdo, string $league, int $faixa, ?int $ignora
         $seasonIds = seasonIdsDaSprintAtual($pdo, $league);
         $ph = implode(',', array_fill(0, count($seasonIds), '?'));
 
-        /* As sessões da sprint, da mais recente pra trás. Só as que chegaram a
+        /* As sessões da edição, da mais recente pra trás. Só as que chegaram a
            rodar: sessão em `setup` não teve draft nenhum e não pode quebrar a
            sequência de ninguém. */
         $sql = "SELECT ds.id, s.season_number
@@ -105,7 +105,7 @@ function loteriaSeguidosNoTop(PDO $pdo, string $league, int $faixa, ?int $ignora
     }
 }
 
-/** Quem ficou com a pick 1 do draft mais recente da sprint, com vaga própria. */
+/** Quem ficou com a pick 1 do draft mais recente da edição, com vaga própria. */
 function loteriaCampeaoDaPick1(PDO $pdo, string $league, ?int $ignorarSessao = null): ?int
 {
     $seguidos = loteriaSeguidosNoTop($pdo, $league, 1, $ignorarSessao);

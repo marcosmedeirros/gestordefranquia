@@ -225,8 +225,8 @@ if ($method === 'GET' && $action === 'admin_get_all') {
        gasta no pedido (badgesCompradas), contado de uma vez pra liga toda. */
     /* O HISTÓRICO DE COMPRAS vem do mesmo inventário, e o saldo sai dele: uma
        consulta só, e a lista de datas nunca discorda do número. A compra é
-       do GM e não do sprint — por isso aqui não há o corte por data que os
-       pedidos têm: mês de agosto aparece mesmo com o sprint de outubro. */
+       do GM e não da edição — por isso aqui não há o corte por data que os
+       pedidos têm: mês de agosto aparece mesmo com a edição de outubro. */
     $comprasPorUser = [];
     $userIds = array_values(array_filter(array_map(fn($t) => (int)($t['user_id'] ?? 0), $teams)));
     if ($userIds) {
@@ -254,13 +254,13 @@ if ($method === 'GET' && $action === 'admin_get_all') {
     /*
      * SÓ O SPRINT ATIVO.
      *
-     * A liga recomeça a cada sprint, e pedido de badge de sprint encerrado é
+     * A liga recomeça a cada edição, e pedido de badge de edição encerrada é
      * de outra era: o time pode nem existir mais, e o jogador quase nunca
      * está no mesmo elenco. Sem este corte o card abria com pendências de
      * meses atrás misturadas com as de hoje.
      *
-     * O corte é por DATA porque `tapas_requests` não guarda sprint — o que
-     * existe é a data em que o sprint começou. Sem sprint ativo, não filtra:
+     * O corte é por DATA porque `tapas_requests` não guarda edição — o que
+     * existe é a data em que a edição começou. Sem edição ativa, não filtra:
      * melhor mostrar tudo do que esconder o que está valendo.
      */
     $desdeSprint = null;
@@ -289,7 +289,7 @@ if ($method === 'GET' && $action === 'admin_get_all') {
     $stmtReq->execute(array_merge([$league], $paramsSprint));
     $requests = $stmtReq->fetchAll(PDO::FETCH_ASSOC);
 
-    // As badges já aplicadas neste sprint, por time — a lista que abre ao clicar no time.
+    // As badges já aplicadas nesta edição, por time — a lista que abre ao clicar no time.
     $stmtAplicadas = $pdo->prepare("
         SELECT r.team_id, r.player_id, r.player_name, r.badge_name, r.badge_tier,
                p.position, p.ovr
@@ -583,7 +583,7 @@ if ($method === 'GET' && $action === 'badges_status') {
     $teamId = (int)($timeBadge['id'] ?? 0);
     if (!$teamId) out(['success' => true, 'disponiveis' => 0, 'pedidos' => []]);
 
-    // "Seus pedidos" só do sprint ativo da liga — o mesmo corte por data do card do admin.
+    // "Seus pedidos" só da edição ativa da liga — o mesmo corte por data do card do admin.
     $desdeSprint = null;
     try {
         $stSp = $pdo->prepare("SELECT start_date FROM sprints WHERE league = ? AND status = 'active' ORDER BY id DESC LIMIT 1");

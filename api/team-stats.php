@@ -10,8 +10,8 @@ header('Content-Type: application/json; charset=utf-8');
 $pdo  = db();
 $user = getUserSession();
 
-// A ficha do time é da sprint em andamento, não da vida inteira da
-// franquia: no fim de sprint o elenco é desmontado, as picks refeitas e o
+// A ficha do time é da edição em andamento, não da vida inteira da
+// franquia: no fim de edição o elenco é desmontado, as picks refeitas e o
 // campeão anterior não tem relação com o time de hoje. Misturar as duas
 // infla título, campanha e média de OVR com dados de outro jogo. É a mesma
 // régua do estatisticas.php. As sprints são por liga, então as ativas
@@ -103,9 +103,9 @@ $picksOwned = $stmtPicks->fetch(PDO::FETCH_ASSOC);
 
 // ── 6. Trocas ────────────────────────────────────────────────────
 // O card "Trocas" da Visão geral é o MESMO número dos badges da aba Trades:
-// é preenchido logo depois do 7d, com a soma dele (só a sprint ativa), e não
+// é preenchido logo depois do 7d, com a soma dele (só a edição ativa), e não
 // por uma consulta própria. Antes contava a vida inteira — 25 pros Archers
-// contra 9 na sprint — porque o fim de sprint apaga as trades simples mas
+// contra 9 na edição — porque o fim de edição apaga as trades simples mas
 // deixa as multi-trades.
 $tradesCount = 0;
 
@@ -209,17 +209,17 @@ try {
     }
 } catch (Exception $e) { $positionsByYear = []; }
 
-// ── Recorte da aba Trades: só a sprint ativa da liga do time ─────
+// ── Recorte da aba Trades: só a edição ativa da liga do time ─────
 // "Trades por Ciclo" (7d) e "Trades por Time" (7e) contam o MESMO
-// conjunto: as trades aceitas desde o início da sprint ativa. Trade não
+// conjunto: as trades aceitas desde o início da edição ativa. Trade não
 // tem season_id, então o corte é por data (sprints.start_date), a mesma
 // régua do estatisticas.php e do bot. Sem ele o "por Time" somava a vida
 // inteira (as multi-trades de sprints passadas continuavam entrando), e o
 // "por Ciclo" juntaria o ciclo 1 de todas as sprints, porque o ciclo
 // recomeça a cada uma.
 //
-// Sem sprint ativa a data de corte vai pro futuro e as contas saem
-// zeradas: falhar vazio é mais seguro que mostrar trade de outra sprint
+// Sem edição ativa a data de corte vai pro futuro e as contas saem
+// zeradas: falhar vazio é mais seguro que mostrar trade de outra edição
 // (mesma ideia do [0] de seasonIdsDaSprintAtual).
 $sprintAtiva = sprintAtualDaLiga($pdo, (string)($team['league'] ?? ''));
 $corteSprint = $sprintAtiva['start_date'] ?? '9999-12-31';

@@ -147,7 +147,7 @@ function queridometroTop3(PDO $pdo, string $league, ?string $seasonKey = null): 
 }
 
 /**
- * Zera o placar da liga — no avanço de temporada e no fim de sprint.
+ * Zera o placar da liga — no avanço de temporada e no fim de edição.
  *
  * ── ELE NÃO APAGA MAIS NADA ──────────────────────────────────────────
  *

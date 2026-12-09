@@ -142,7 +142,7 @@
     }).join('') + '</div>';
   }
 
-  /* O gráfico da pontuação, uma linha por temporada, cortada por sprint.
+  /* O gráfico da pontuação, uma linha por temporada, cortada por edição.
      A linha se desenha da esquerda pra direita quando o cartão entra. */
   function spark(sprints) {
     var chaves = Object.keys(sprints || {}).sort(function (a, b) { return a - b; });
@@ -176,9 +176,9 @@
       '<circle class="pico" cx="' + pico[0].toFixed(1) + '" cy="' + pico[1].toFixed(1) +
       '" r="4.5" fill="#ff3d59"/></svg>' +
       '<div class="retro-spark-eixo"><span>' +
-      (chaves.length > 1 ? 'Sprint ' + chaves[0] : 'T1') + '</span>' +
+      (chaves.length > 1 ? 'Edição ' + chaves[0] : 'T1') + '</span>' +
       '<span>pico de ' + maior + ' pts</span>' +
-      (chaves.length > 1 ? '<span>Sprint ' + chaves[chaves.length - 1] + '</span>' : '') +
+      (chaves.length > 1 ? '<span>Edição ' + chaves[chaves.length - 1] + '</span>' : '') +
       '</div></div>';
   }
 

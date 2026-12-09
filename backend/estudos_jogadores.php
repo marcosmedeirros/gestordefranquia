@@ -9,7 +9,7 @@
  *
  * ── O QUE É UMA "VIDA" ───────────────────────────────────────────────
  *
- * A FBA refaz as classes a cada sprint, então o mesmo jogador real aparece
+ * A FBA refaz as classes a cada edição, então o mesmo jogador real aparece
  * várias vezes, cada uma com um `player_id` próprio: o Kirilenko tem 5 vidas e
  * 39 temporadas no banco. Cada vida é uma carreira à parte; o estudo por nome
  * é a média delas. A fonte é `player_season_log` (uma foto do jogador por
@@ -49,7 +49,7 @@ const ESTUDOS_FLUKE_DIF = 3;
  * Pedido do Marcos (05/11/2026): "todos os jogadores que tiveram apenas uma
  * temporada 99 e não tiveram mais, tire das métricas essa temporada, porque ela
  * foi festiva". São 11 vidas no banco e todas caem na mesma temporada — a T20 de
- * 2044, a última do sprint 1. Elas continuam na base (e a carreira abre normal),
+ * 2044, a última da edição 1. Elas continuam na base (e a carreira abre normal),
  * mas NÃO entram em nenhuma métrica: nem nas colunas da lista, nem nas médias do
  * estudo por nome.
  */
@@ -77,7 +77,7 @@ const ESTUDOS_SKILLS = ['skill_in' => 'IN', 'skill_mid' => 'MID', 'skill_3pt' =>
  *   ANOS ATÉ O PICO  quantas temporadas entre a entrada na liga e o peak start.
  *
  * A "idade de entrada" é a da primeira temporada registrada: pra quem chegou como
- * calouro é a idade de rookie, mas quem já estava no elenco quando o sprint abriu
+ * calouro é a idade de rookie, mas quem já estava no elenco quando a edição abriu
  * entra com a idade que tinha na época.
  */
 const ESTUDOS_PLATO = 1;
@@ -495,13 +495,13 @@ function estudosVidasPorNome(PDO $pdo, array $meta = []): array
  * "Quando para de jogar." O jogo NÃO registra a aposentadoria: o botão de aposentar só tira o
  * jogador de `players` (só vale com mais de 35 anos), igual a uma dispensa, e o histórico fica. Então
  * ela é DEDUZIDA, e marcada como provável: a vida some dos elencos, tem ESTUDOS_APOS_IDADE_MIN anos
- * ou mais na última temporada e essa temporada é ANTES do fim do sprint dela (senão a vida só acabou
- * porque o sprint acabou). A idade da aposentadoria é a da última temporada jogada.
+ * ou mais na última temporada e essa temporada é ANTES do fim da edição dela (senão a vida só acabou
+ * porque a edição acabou). A idade da aposentadoria é a da última temporada jogada.
  * O que o Marcos digitar no editor (estudos_vidas.aposent) vale por cima.
  */
 const ESTUDOS_APOS_IDADE_MIN = 36;
 
-/** A última temporada de cada (liga, sprint): é por ela que se sabe se uma vida saiu no meio do sprint. @return array<string,int> */
+/** A última temporada de cada (liga, sprint): é por ela que se sabe se uma vida saiu no meio da edição. @return array<string,int> */
 function estudosFimSprints(PDO $pdo): array
 {
     $out = [];
@@ -809,7 +809,7 @@ function estudosNome(PDO $pdo, string $nome, int $minTemp = ESTUDOS_MIN_TEMP_COO
     // As tendências vêm de fora do log: só as vidas lançadas têm, e o "Vidas" diz quantas.
     $resumo['t_shot']  = $res(array_map(fn($v) => $v['tshot'], $usadas));
     $resumo['t_touch'] = $res(array_map(fn($v) => $v['ttouch'], $usadas));
-    // Aposentadoria do jogo: só quem de fato parou (as demais vidas ainda jogam ou só acabaram com o sprint).
+    // Aposentadoria do jogo: só quem de fato parou (as demais vidas ainda jogam ou só acabaram com a edição).
     $resumo['aposentadoria'] = $res(array_map(fn($v) => $v['ap'], $usadas));
 
     // O POT na entrada, de volta em letra (a média numérica fica na dica).

@@ -67,9 +67,9 @@
       dica: 'Idade em que começou a cair no jogo (configurável em Peak). Com ~ = estimativa (carreira real convertida pra escala do jogo, ou digitada por você), usada onde o jogo ainda não mostra. Vazio = ainda não caiu / jogador jovem demais' },
     { k: 'apk',   g: 'Peak', rot: 'Anos pico',  get: l => M(l).anos_pico, dica: 'Peak end − peak start' },
     { k: 'aap',   g: 'Peak', rot: 'Anos até pico', get: l => M(l).anos_ate_pico, dica: 'Da entrada ao peak start' },
-    // Aposentadoria do JOGO (deduzida: saiu dos elencos no meio do sprint com 36+ anos; ou o que você digitou).
+    // Aposentadoria do JOGO (deduzida: saiu dos elencos no meio da edição com 36+ anos; ou o que você digitou).
     { k: 'ap',    g: 'Aposentadoria', rot: 'Aposent.', get: l => l.ap ?? l.ap_real, estFn: l => l.ap == null && l.ap_real != null, apos: true,
-      dica: 'Idade em que parou de jogar no jogo. O jogo não registra: é deduzida (saiu do elenco no meio do sprint com 36+ anos, marcada com ?) ou digitada por você (✎). Com ~ = estimativa na escala do jogo. "joga" = ainda num elenco' },
+      dica: 'Idade em que parou de jogar no jogo. O jogo não registra: é deduzida (saiu do elenco no meio da edição com 36+ anos, marcada com ?) ou digitada por você (✎). Com ~ = estimativa na escala do jogo. "joga" = ainda num elenco' },
     { k: 'jogos', g: 'Estatísticas', rot: 'Jogos',  get: l => M(l).jogos },
     { k: 'min',   g: 'Estatísticas', rot: 'MIN',    get: l => M(l).min, d: 1 },
     { k: 'pts',   g: 'Estatísticas', rot: 'PTS',    get: l => M(l).pts_pg, d: 1 },
@@ -361,7 +361,7 @@
           if (ehEst) texto = `<span title="Estimativa na escala do jogo (carreira real convertida, ou digitada por você) — não é dado medido">~${texto}</span>`;
           else if (c.apos) {
             if (v === null || v === undefined) texto = l.ap_estado === 'ativo' ? '<span title="Ainda está num elenco">joga</span>' : '—';
-            else texto += l.ap_estado === 'manual' ? ' <span title="Digitado por você">✎</span>' : ' <span title="Deduzido: saiu do elenco no meio do sprint com 36+ anos">?</span>';
+            else texto += l.ap_estado === 'manual' ? ' <span title="Digitado por você">✎</span>' : ' <span title="Deduzido: saiu do elenco no meio da edição com 36+ anos">?</span>';
           }
           const flag = c.flag && m.fluke ? '<span class="flag" title="Pico de uma temporada só: o OVR não foi sustentado">⚑</span>' : '';
           return `<td class="n ${c.cls ? c.cls(v) : ''}${ehEst ? ' est' : ''}${c.apos && (v === null || v === undefined) ? ' fraco' : ''}">${texto}${flag}</td>`;
@@ -694,7 +694,7 @@
           : `${m.anos_pico} ano(s) de pico · ${m.anos_ate_pico} até o pico`
             + (m.peak_end_ovr !== null || m.peak_end_atrib !== null ? `<br>pelo OVR aos ${m.peak_end_ovr ?? '—'}` + (cfgPeakAtrib() ? ` · pelos atributos aos ${m.peak_end_atrib ?? '—'}` : '') : '')),
       card('Aposentadoria', v.ap !== null && v.ap !== undefined ? v.ap + ' anos' : (v.real?.aposent != null ? `<i style="color:#a5b4fc">~${v.real.aposent} anos</i>` : (v.ap_estado === 'ativo' ? 'ainda joga' : '—')),
-        v.ap === null && v.real?.aposent != null ? 'estimativa na escala do jogo' + (v.real.fonte === 'manual' ? ' (digitada por você)' : ` (real: ${v.real.aposent_real ?? '—'})`) : v.ap_estado === 'manual' ? 'digitada por você' : v.ap_estado === 'aposentou' ? 'deduzida: saiu do elenco no meio do sprint'
+        v.ap === null && v.real?.aposent != null ? 'estimativa na escala do jogo' + (v.real.fonte === 'manual' ? ' (digitada por você)' : ` (real: ${v.real.aposent_real ?? '—'})`) : v.ap_estado === 'manual' ? 'digitada por você' : v.ap_estado === 'aposentou' ? 'deduzida: saiu do elenco no meio da edição'
           : v.ap_estado === 'ativo' ? 'está num elenco' : 'a vida acabou sem dar pra saber se aposentou'),
       card('Queda', num(m.queda, 0), 'do pico sust. ao fim'),
       card('Anos 85+ / 90+', `${m.anos_85} / ${m.anos_90}`),
@@ -772,7 +772,7 @@
           <label class="cp">É lenda?<select id="edLenda">${opt('auto', 'Automático (' + (mt.lenda_auto ? 'sim, no jogo' : 'não, no jogo') + ')', mt.lenda_manual === null ? 'auto' : '')}${opt('1', 'Sim, é lenda', mt.lenda_manual === 1 ? '1' : '')}${opt('0', 'Não é lenda', mt.lenda_manual === 0 ? '0' : '')}</select></label>
           <label class="cp">T/SHOT<input id="edTshot" type="number" min="0" max="99" style="width:80px" value="${mt.tshot_manual ?? ''}" placeholder="${esc(v.tendencias?.dados?.['T/SHOT'] ?? '')}"></label>
           <label class="cp">T/TOUCH<input id="edTtouch" type="number" min="0" max="99" style="width:80px" value="${mt.ttouch_manual ?? ''}" placeholder="${esc(v.tendencias?.dados?.['T/TOUCH'] ?? '')}"></label>
-          <label class="cp" title="Idade em que ele parou de jogar NO JOGO. Em branco = o sistema deduz (saiu do elenco no meio do sprint com 36+ anos)">Aposentou aos<input id="edAposent" type="number" min="10" max="60" style="width:90px" value="${mt.aposent_manual ?? ''}" placeholder="${v.ap !== null && v.ap_estado !== 'manual' ? esc(v.ap) : ''}"></label>
+          <label class="cp" title="Idade em que ele parou de jogar NO JOGO. Em branco = o sistema deduz (saiu do elenco no meio da edição com 36+ anos)">Aposentou aos<input id="edAposent" type="number" min="10" max="60" style="width:90px" value="${mt.aposent_manual ?? ''}" placeholder="${v.ap !== null && v.ap_estado !== 'manual' ? esc(v.ap) : ''}"></label>
         </div>
         <div class="sec" style="margin-top:2px">Estimativa pro jogo <small style="text-transform:none;letter-spacing:0;font-weight:500">· na escala do 2K/FBA (peak end ~30–38, aposentadoria 36+), vale pra todas as vidas de <b>${esc(v.nome)}</b>.${v.real && v.real.fonte !== 'manual' ? ` Veio da carreira real (peak end ${v.real.peak_end_real ?? '—'}, aposentadoria ${v.real.aposent_real ?? '—'}) convertida; o que você digitar vale como está.` : ''} Em branco se ele for jovem demais — espere o jogo da FBA mostrar</small></div>
         <div class="linha">
@@ -997,7 +997,7 @@
         ${linhaResumo('Idade do pico sustentado', R.idade_do_pico)}
         ${linhaResumo('Peak start (idade em que chega ao pico)', R.peak_start, 1, 'a 1ª temporada com OVR perto do pico sustentado')}
         ${linhaResumo('Peak end (idade em que começou a cair)', R.peak_end, 1, 'só entram as vidas que já começaram a cair')}
-        ${linhaResumo('Aposentadoria (idade em que parou de jogar)', R.aposentadoria, 1, 'só vidas que de fato pararam: deduzida (saiu do elenco no meio do sprint com 36+) ou digitada. Quem ainda joga não entra')}
+        ${linhaResumo('Aposentadoria (idade em que parou de jogar)', R.aposentadoria, 1, 'só vidas que de fato pararam: deduzida (saiu do elenco no meio da edição com 36+) ou digitada. Quem ainda joga não entra')}
         ${linhaResumo('Anos de pico (peak end − peak start)', R.anos_de_pico)}
         ${linhaResumo('Anos até o pico (da entrada ao peak start)', R.anos_ate_o_pico)}
         ${linhaResumo('POT na entrada (A+ = 12 … F = 0)', R.pot_inicial, 1, 'o POT da 1ª temporada registrada')}

@@ -43,9 +43,9 @@ $buscarSessoes = function (array $ligas) use ($pdo, $LIGAS_LOTERIA) {
     if (!$ligas) return [];
     $ph = implode(',', array_fill(0, count($ligas), '?'));
 
-    /* SÓ A SPRINT ATUAL. A liga recomeça a cada sprint e as temporadas
+    /* SÓ A SPRINT ATUAL. A liga recomeça a cada edição e as temporadas
        antigas ficam no banco com a numeração que tinham — sem este corte,
-       a Temporada 20 de uma sprint encerrada volta a disputar com a atual. */
+       a Temporada 20 de uma edição encerrada volta a disputar com a atual. */
     $sprints = [];
     foreach ($ligas as $lg) {
         $sp = loteriaSprintAtiva($pdo, $lg);
@@ -155,7 +155,7 @@ $myViewLeague = $ligaAtual;
 $confirmedOrder = [];
 $confirmedSessionInfo = null;
 if (in_array($myViewLeague, $LIGAS_LOTERIA, true)) {
-    // Também só da sprint atual: a ordem de um draft de sprint encerrada não
+    // Também só da edição atual: a ordem de um draft de edição encerrada não
     // é "a ordem desta temporada" pra ninguém que esteja jogando hoje.
     $stmtLastSession = $pdo->prepare("
         SELECT ds.id, s.season_number, s.year

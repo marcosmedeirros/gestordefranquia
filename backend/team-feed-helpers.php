@@ -89,12 +89,12 @@ function isTeamGmOrAdmin(PDO $pdo, array $user, int $teamId): bool
 }
 
 /**
- * Início da sprint ativa da liga do time — o corte do feed do team-history.
+ * Início da edição ativa da liga do time — o corte do feed do team-history.
  *
- * A página do time mostra só a sprint em andamento, com a mesma régua da aba
- * Trades (api/team-stats.php): sprints.start_date da sprint 'active'. Sem
+ * A página do time mostra só a edição em andamento, com a mesma régua da aba
+ * Trades (api/team-stats.php): sprints.start_date da edição 'active'. Sem
  * sprint ativa devolve uma data no futuro, e o feed sai vazio em vez de
- * mostrar outra sprint. O Timeline global (api/timeline.php) não usa isto.
+ * mostrar outra edição. O Timeline global (api/timeline.php) não usa isto.
  */
 function feedInicioDaSprintDoTime(PDO $pdo, int $teamId): string
 {
@@ -120,7 +120,7 @@ function feedInicioDaSprintDoTime(PDO $pdo, int $teamId): string
  * $desde (só no modo de um time; é o que o feed do team-history passa, ver
  * feedInicioDaSprintDoTime) corta cada fonte na própria data: trade pela
  * CRIAÇÃO (created_at), igual à aba Trades — pela data do evento (updated_at)
- * uma multi-trade da sprint passada mexida depois voltava pro feed —;
+ * uma multi-trade da edição passada mexida depois voltava pro feed —;
  * punição, prêmio e playoff pelo created_at; pick pelo picked_at. Item sem
  * data já ficava de fora pelo FEED_DATA_CORTE lá embaixo, e continua fora.
  */
@@ -359,7 +359,7 @@ function getTeamPosts(PDO $pdo, ?int $teamId, int $userId, int $limit = 20, ?str
     if ($teamId !== null) { $sql .= " AND tp.team_id = ?"; $params[] = $teamId; }
     if ($league) { $sql .= " AND tm.league = ?"; $params[] = $league; }
     if ($before) { $sql .= " AND tp.created_at < ?"; $params[] = $before; }
-    // $desde: o feed do team-history só mostra a sprint ativa (ver getTeamTimeline).
+    // $desde: o feed do team-history só mostra a edição ativa (ver getTeamTimeline).
     if ($desde) { $sql .= " AND tp.created_at >= ?"; $params[] = $desde; }
     // Mesmo corte da timeline: post anterior à data não aparece mais no feed.
     $sql .= " AND tp.created_at >= ?"; $params[] = FEED_DATA_CORTE;
@@ -380,8 +380,8 @@ function getTeamPosts(PDO $pdo, ?int $teamId, int $userId, int $limit = 20, ?str
 
 function getActiveStories(PDO $pdo, int $teamId, int $userId, ?string $desde = null): array
 {
-    // Story vive 24h, então o $desde só pesa no dia em que a sprint começa:
-    // a story postada antes da virada é da sprint anterior e sai junto.
+    // Story vive 24h, então o $desde só pesa no dia em que a edição começa:
+    // a story postada antes da virada é da edição anterior e sai junto.
     $stmt = $pdo->prepare("
         SELECT ts.id, ts.team_id, ts.author_user_id, ts.photo_url, ts.texto, ts.created_at, ts.expira_em,
                EXISTS(SELECT 1 FROM team_story_views WHERE story_id = ts.id AND user_id = ?) AS vista_por_mim

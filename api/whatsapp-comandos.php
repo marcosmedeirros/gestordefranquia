@@ -313,8 +313,8 @@ function wcResolverTime(PDO $pdo, string $termo, ?string $ligaDoGrupo = null): a
 /**
  * A temporada corrente da liga — a da SPRINT ATIVA.
  *
- * Ordenava por season_number, e isso quebrava toda vez que uma sprint nova
- * começava: a sprint anterior tinha ido até a temporada 20, a nova começa na
+ * Ordenava por season_number, e isso quebrava toda vez que uma edição nova
+ * começava: a edição anterior tinha ido até a temporada 20, a nova começa na
  * 1, e "maior número" devolvia a 20 — uma temporada de um ciclo encerrado. O
  * bot então respondia "a ELITE ainda não tem jogos na temporada 20" enquanto
  * a liga jogava a temporada 1.
@@ -325,7 +325,7 @@ function wcResolverTime(PDO $pdo, string $termo, ?string $ligaDoGrupo = null): a
  */
 function wcTemporadaAtiva(PDO $pdo, string $league): ?array
 {
-    // 1) Em aberto, dentro da sprint ativa. É a resposta certa quase sempre.
+    // 1) Em aberto, dentro da edição ativa. É a resposta certa quase sempre.
     $st = $pdo->prepare("SELECT s.id, s.season_number, s.status, sp.sprint_number
                            FROM seasons s
                            JOIN sprints sp ON sp.id = s.sprint_id
@@ -335,7 +335,7 @@ function wcTemporadaAtiva(PDO $pdo, string $league): ?array
     $st->execute([$league]);
     if ($s = $st->fetch(PDO::FETCH_ASSOC)) return $s;
 
-    // 2) A última da sprint ativa, mesmo já encerrada — entre o fim de uma
+    // 2) A última da edição ativa, mesmo já encerrada — entre o fim de uma
     //    temporada e a criação da seguinte não há nenhuma "em aberto".
     $st = $pdo->prepare("SELECT s.id, s.season_number, s.status, sp.sprint_number
                            FROM seasons s
@@ -345,7 +345,7 @@ function wcTemporadaAtiva(PDO $pdo, string $league): ?array
     $st->execute([$league]);
     if ($s = $st->fetch(PDO::FETCH_ASSOC)) return $s;
 
-    // 3) Sem sprint ativa (liga recém-criada, ou sprint fechada e a próxima
+    // 3) Sem edição ativa (liga recém-criada, ou sprint fechada e a próxima
     //    ainda não aberta): a última temporada que existe, por id.
     $st = $pdo->prepare("SELECT id, season_number, status FROM seasons
                           WHERE league = ? ORDER BY id DESC LIMIT 1");
@@ -1059,7 +1059,7 @@ function wcHistorico(PDO $pdo, string $termo, ?string $ligaDoGrupo = null): stri
 
        A ordem era por `season_number`, e ele RECOMEÇA A CADA SPRINT: a NEXT
        já rodou dois, e a carreira do Kevin Durant lá tem as temporadas 1 a 8
-       do sprint de agora misturadas com as 8 a 20 do anterior. Ordenando
+       da edição de agora misturadas com as 8 a 20 do anterior. Ordenando
        assim, as três "últimas" eram 2042, 2043 e 2044 — anos de uma era que
        acabou em julho — e a temporada de 12/10, que é a de verdade, ficava no
        meio da lista. `seasons.start_date` é a data real, e é ela que sabe o
@@ -1657,7 +1657,7 @@ function wcPicks(PDO $pdo, string $termo, ?array $jaResolvido = null, ?string $l
        Quando o draft do ano corrente já aconteceu, nem ele entra: aquela
        classe foi sorteada e a pick virou jogador.
        Corte 0 significa que o sistema não sabe onde a liga está (sem sessão de
-       draft na sprint ativa); aí mostra tudo, que é melhor que esconder. */
+       draft na edição ativa); aí mostra tudo, que é melhor que esconder. */
     $corte = anoDeCorteDasPicks($pdo, (string)($t['league'] ?? ''));
 
     /* A CLASSE QUE ESTÁ NA MESA TAMBÉM SAI (pedido do Marcos, 04/12/2026).
@@ -2727,7 +2727,7 @@ function wcFichasDeForca(PDO $pdo, string $liga): ?array
        de ser só o OVR (pedido do Marcos, 18/10/2026), e as duas correções
        saem daqui: as colunas `skill_*` e a última temporada FECHADA.
 
-       A temporada é a última `completed` do sprint ativo — a que está
+       A temporada é a última `completed` da edição ativa — a que está
        rolando tem estatística pela metade, e meia temporada julgada como
        inteira castiga quem joga desde o começo.
        @see backend/power_elenco.php */
@@ -3293,7 +3293,7 @@ function wcDivisoes(PDO $pdo, string $termo = '', ?string $ligaDoGrupo = null): 
  *
  * O NOME É HOMENAGEM, E A CONTA NÃO É CHUTE. A mesma simulação que desenha o
  * SuperComputador no Mundo FBA (backend/supercomputador.php) responde aqui:
- * a edição inteiro sorteado a partir dos pontos de hoje, com os elencos
+ * a edição inteira sorteado a partir dos pontos de hoje, com os elencos
  * envelhecendo pela curva de idade medida na própria FBA.
  *
  * CAMPEÃO É QUEM TERMINA O EDIÇÃO EM 1º no ranking geral — não o campeão dos
@@ -4469,7 +4469,7 @@ function wcTrocas(PDO $pdo, string $termo, ?string $ligaDoGrupo): string
         $params  = $liga ? [$liga] : [];
     }
 
-    // SÓ A SPRINT ABERTA. Troca de sprint passada não é notícia — é
+    // SÓ A SPRINT ABERTA. Troca de edição passada não é notícia — é
     // história, e história tem a sala de troféus e a página de trades. Aqui
     // é "o que andou acontecendo", e o que aconteceu há duas sprints não
     // andou acontecendo.
@@ -4484,7 +4484,7 @@ function wcTrocas(PDO $pdo, string $termo, ?string $ligaDoGrupo): string
                                    WHERE league = ? AND status = 'active'");
             $stS->execute([$liga]);
             $inicioSprint = $stS->fetchColumn() ?: null;
-        } catch (Throwable $e) { /* sem tabela de sprint: mostra tudo */ }
+        } catch (Throwable $e) { /* sem tabela de edição: mostra tudo */ }
     }
     if ($inicioSprint) {
         $filtro  .= ' AND t.created_at >= ?';
@@ -4547,10 +4547,10 @@ function wcTrocas(PDO $pdo, string $termo, ?string $ligaDoGrupo): string
     $deQuem = $time ? wcNomeDoTime($time) : ($liga ?: '');
 
     if (!$todas) {
-        // "nesta sprint" e não "ainda": o time pode ter dez trocas na sprint
+        // "nesta edição" e não "ainda": o time pode ter dez trocas na edição
         // passada, e dizer "ainda" mandaria a pessoa procurar defeito.
         return 'Nenhuma troca aprovada' . ($deQuem ? " do {$deQuem}" : '')
-             . ($inicioSprint ? ' nesta sprint.' : ' ainda.');
+             . ($inicioSprint ? ' nesta edição.' : ' ainda.');
     }
 
     $txt = '*Últimas trocas' . ($deQuem ? " — {$deQuem}" : '') . "*\n";
@@ -5670,7 +5670,7 @@ function wcFantasy(PDO $pdo, string $arg, string $deQuem): string
 }
 
 /**
- * /temporada [número] [liga] — o resumo de uma temporada da sprint atual:
+ * /temporada [número] [liga] — o resumo de uma temporada da edição atual:
  * campeão, vice, MVP das Finais, seed 1 de cada conferência, os prêmios e a
  * pick 1 do draft daquela temporada.
  *
@@ -5679,7 +5679,7 @@ function wcFantasy(PDO $pdo, string $arg, string $deQuem): string
  * última temporada que já tem campeão.
  *
  * A temporada é a da SPRINT ATIVA — "temporada 1" é a T1 de agora, não a de
- * um ciclo antigo. Só sem sprint ativa cai na mais recente com esse número.
+ * um ciclo antigo. Só sem edição ativa cai na mais recente com esse número.
  */
 function wcTemporadaResumo(PDO $pdo, string $arg, ?string $ligaDoGrupo): string
 {
@@ -5710,7 +5710,7 @@ function wcTemporadaResumo(PDO $pdo, string $arg, ?string $ligaDoGrupo): string
     $stSprint = $pdo->prepare("SELECT COUNT(*) FROM sprints WHERE league = ? AND status = 'active'");
     $stSprint->execute([$liga]);
     if (!$s && $numero !== null && (int)$stSprint->fetchColumn() > 0) {
-        return "A {$liga} ainda não chegou na temporada {$numero} nesta sprint.";
+        return "A {$liga} ainda não chegou na temporada {$numero} nesta edição.";
     }
     if (!$s && $numero !== null) {
         $st = $pdo->prepare("SELECT id, season_number, year, status FROM seasons WHERE league = ? AND season_number = ? ORDER BY id DESC LIMIT 1");
@@ -5718,7 +5718,7 @@ function wcTemporadaResumo(PDO $pdo, string $arg, ?string $ligaDoGrupo): string
         $s = $st->fetch(PDO::FETCH_ASSOC);
     }
     if (!$s) {
-        return $numero === null ? "A {$liga} ainda não tem temporada com campeão nesta sprint."
+        return $numero === null ? "A {$liga} ainda não tem temporada com campeão nesta edição."
                                 : "A {$liga} não tem a temporada {$numero}.";
     }
     $sid = (int)$s['id'];

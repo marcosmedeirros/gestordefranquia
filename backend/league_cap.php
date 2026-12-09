@@ -344,8 +344,8 @@ function recalcularCapAgora(PDO $pdo, string $league, string $origem = ''): arra
     /* A TEMPORADA DA SPRINT ATIVA, e não a de maior número no banco.
        Pegando o maior season_number da liga, a ELITE caía na temporada 20 da
        sprint 1, encerrada — e o cálculo ia parar no histórico com esse número,
-       enquanto a liga está na temporada 2 da sprint 2. Os season_number
-       recomeçam a cada sprint, então "o maior" não quer dizer "a de agora". */
+       enquanto a liga está na temporada 2 da edição 2. Os season_number
+       recomeçam a cada edição, então "o maior" não quer dizer "a de agora". */
     $st = $pdo->prepare("SELECT s.id, s.season_number
                            FROM seasons s
                            JOIN sprints sp ON sp.id = s.sprint_id
@@ -354,7 +354,7 @@ function recalcularCapAgora(PDO $pdo, string $league, string $origem = ''): arra
     $st->execute([$league]);
     $temp = $st->fetch(PDO::FETCH_ASSOC);
 
-    // Liga sem sprint ativa (ainda não migrou, ou fechou a última): cai na
+    // Liga sem edição ativa (ainda não migrou, ou fechou a última): cai na
     // última temporada cadastrada, que é o que existe pra usar.
     if (!$temp) {
         $st = $pdo->prepare('SELECT id, season_number FROM seasons

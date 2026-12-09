@@ -28,7 +28,7 @@ function mcpEstudoFerramentas(): array
     return [
         [
             'name' => 'estudo_jogador',
-            'description' => 'LÊ a base de estudos de jogadores do Marcos. Com um NOME: todas as vidas (carreiras) daquele jogador, o peak start/end e a aposentadoria de cada uma, as médias e a estimativa pro jogo. Com um ID (ou nome de um jogador de uma vida só): a ficha completa e a carreira temporada a temporada. Peak end = idade em que começou a cair; aposentadoria é deduzida no jogo (saiu do elenco no meio do sprint com 36+); a estimativa pro jogo vem da carreira real convertida pra escala do 2K.',
+            'description' => 'LÊ a base de estudos de jogadores do Marcos. Com um NOME: todas as vidas (carreiras) daquele jogador, o peak start/end e a aposentadoria de cada uma, as médias e a estimativa pro jogo. Com um ID (ou nome de um jogador de uma vida só): a ficha completa e a carreira temporada a temporada. Peak end = idade em que começou a cair; aposentadoria é deduzida no jogo (saiu do elenco no meio da edição com 36+); a estimativa pro jogo vem da carreira real convertida pra escala do 2K.',
             'inputSchema' => ['type' => 'object', 'properties' => [
                 'jogador' => ['type' => 'string', 'description' => 'Nome do jogador (ex.: "John Wall") ou o id de uma vida (ex.: "1234")'],
                 'min_temporadas' => ['type' => 'integer', 'description' => 'No estudo por nome: só vidas com pelo menos N temporadas entram nas médias (padrão 3)'],
@@ -137,7 +137,7 @@ function mcpEstApos(?int $ap, string $estado): string
 {
     return match (true) {
         $ap !== null && $estado === 'manual' => "$ap anos (digitada pelo Marcos)",
-        $ap !== null => "$ap anos (deduzida: saiu do elenco no meio do sprint com 36+)",
+        $ap !== null => "$ap anos (deduzida: saiu do elenco no meio da edição com 36+)",
         $estado === 'ativo' => 'ainda joga (está num elenco)',
         default => '— (a vida acabou sem dar pra saber se aposentou)',
     };

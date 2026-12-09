@@ -134,7 +134,7 @@ function revisaoElenco(PDO $pdo, int $teamId): array
  * O ANO DA TEMPORADA EM CURSO. Serve pra cortar as picks antigas: pick de
  * draft que já passou só polui a tela de conferência.
  *
- * Mesma conta de trades.php — start_year do sprint mais o número da
+ * Mesma conta de trades.php — start_year da edição mais o número da
  * temporada. Quando não dá pra calcular, devolve 0 e a tela mostra tudo,
  * que é melhor que esconder pick de verdade por causa de config faltando.
  */

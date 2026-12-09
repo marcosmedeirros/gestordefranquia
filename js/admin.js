@@ -3330,7 +3330,7 @@ async function showLeilaoAdmin(league, filtros) {
       <div class="panel-header"><div class="panel-title"><i class="bi bi-clock-history" style="color:var(--text-3)"></i> Leilões realizados (${leiloes.length})</div></div>
       <div class="panel-body">
         ${filtrosHtml}
-        ${cards || `<p style="color:var(--text-3);font-size:13px">${filtrando ? 'Nenhum leilão com esses filtros.' : 'Nenhum leilão realizado nesta sprint ainda.'}</p>`}
+        ${cards || `<p style="color:var(--text-3);font-size:13px">${filtrando ? 'Nenhum leilão com esses filtros.' : 'Nenhum leilão realizado nesta edição ainda.'}</p>`}
       </div>
     </div>`;
 }
@@ -4247,7 +4247,7 @@ async function showLeague(league) {
     const seasons = seasonData.seasons || [];
     // Sem o `|| seasons[0]`: quando todas as temporadas estão concluídas não
     // existe temporada ativa, e cair na primeira da lista fazia o botão dizer
-    // "Avançar Temporada" onde o certo é "Iniciar Sprint".
+    // "Avançar Temporada" onde o certo é "Iniciar Edição".
     const currentSeason = seasons.find(s => s.status !== 'completed') || null;
     const seasonYear = currentSeason
       ? (currentSeason.start_year && currentSeason.season_number
@@ -4491,13 +4491,13 @@ async function showLeague(league) {
           ${currentSeason
             ? (totalSeasons !== '—' && Number(seasonNumber) >= Number(totalSeasons)
                 ? `<button class="btn-ghost" style="color:#ef4444;border-color:rgba(239,68,68,.3)" onclick="showFinalizarSprint('${league}')">
-                     <i class="bi bi-flag-fill me-1"></i>Finalizar Sprint
+                     <i class="bi bi-flag-fill me-1"></i>Finalizar Edição
                    </button>`
                 : `<button class="btn-ghost" style="color:#10b981;border-color:rgba(16,185,129,.3)" onclick="showAvancarTemporada('${league}')">
                      <i class="bi bi-arrow-right-circle-fill me-1"></i>Avançar Temporada
                    </button>`)
             : `<button class="btn-ghost" style="color:#f97316;border-color:rgba(249,115,22,.3)" onclick="showAvancarTemporada('${league}')">
-                 <i class="bi bi-play-circle-fill me-1"></i>Iniciar Sprint
+                 <i class="bi bi-play-circle-fill me-1"></i>Iniciar Edição
                </button>`
           }
         </div>
@@ -7094,7 +7094,7 @@ async function _loadLeagueConfigInline(league) {
                      data-league="${lg.league}" data-field="max_trades">
             </div>
             <div class="lgcfg-campo">
-              <label>Temporadas / sprint</label>
+              <label>Temporadas / edição</label>
               <input type="number" class="form-control form-control-sm" min="1" value="${lg.max_seasons || ''}"
                      data-league="${lg.league}" data-field="max_seasons">
             </div>
@@ -9569,7 +9569,7 @@ async function loadTapasData() {
           : teams.map(t => {
               const aplicadas = t.badges_aplicadas || [];
               const playersHtml = aplicadas.length === 0
-                ? `<div style="padding:10px 16px;color:var(--text-3);font-size:12px">Nenhuma badge aplicada neste sprint.</div>`
+                ? `<div style="padding:10px 16px;color:var(--text-3);font-size:12px">Nenhuma badge aplicada nesta edição.</div>`
                 : aplicadas.map(p => `
                     <div style="display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid rgba(255,255,255,.05)">
                       <div style="width:32px;height:32px;border-radius:7px;background:rgba(139,92,246,.15);border:1px solid rgba(139,92,246,.3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#a78bfa;flex-shrink:0">${p.ovr ?? '?'}</div>
@@ -10444,7 +10444,7 @@ function calcPtsPreview(seasonId) {
  * quiser: reescreve pela colocação, não soma.
  */
 async function recalcularPontosCampanha(league) {
-  if (!confirm(`Recalcular a pontuação de todas as temporadas da sprint atual da ${league}?\n\n`
+  if (!confirm(`Recalcular a pontuação de todas as temporadas da edição atual da ${league}?\n\n`
              + 'Refaz os três blocos — classificação, playoffs e prêmios — a partir do que ficou registrado, '
              + 'usando a régua de pontos atual.\n\n'
              + 'Ajuste manual feito no painel de revisão se perde.')) return;
@@ -10479,7 +10479,7 @@ async function showPointsManagement(league) {
         <i class="bi bi-snow"></i> Congelar classificação
       </button>
       <button class="btn btn-sm btn-outline-info float-end me-2" onclick="recalcularPontosCampanha('${league}')"
-              title="Refaz a pontuação de cada temporada desta sprint a partir do que ficou registrado — classificação, onde o time parou no playoff e prêmios — usando a régua atual. Ajuste manual feito na revisão se perde.">
+              title="Refaz a pontuação de cada temporada desta edição a partir do que ficou registrado — classificação, onde o time parou no playoff e prêmios — usando a régua atual. Ajuste manual feito na revisão se perde.">
         <i class="bi bi-arrow-repeat"></i> Recalcular pontuação
       </button>
     </div>
@@ -10511,7 +10511,7 @@ async function showPointsManagement(league) {
   }
 
   const fmtTitle = s => s.year ? String(s.year)
-    : ([s.sprint_number ? `Sprint ${s.sprint_number}` : '', s.season_number ? `Temp. ${s.season_number}` : ''].filter(Boolean).join(' · ') || 'Temporada');
+    : ([s.sprint_number ? `Edição ${s.sprint_number}` : '', s.season_number ? `Temp. ${s.season_number}` : ''].filter(Boolean).join(' · ') || 'Temporada');
 
   // Mais recente no topo
   const html = [...seasons].reverse().map(s => {
@@ -11392,7 +11392,7 @@ async function showRegistroPontuacao(league) {
   }
 
   const fmtTitle = s => [
-    s.sprint_number ? `Sprint ${s.sprint_number}` : '',
+    s.sprint_number ? `Edição ${s.sprint_number}` : '',
     s.season_number ? `Temporada ${s.season_number}` : '',
     s.year          ? String(s.year)                 : ''
   ].filter(Boolean).join(' · ');
@@ -12136,7 +12136,7 @@ async function _carregarDraftsPassados(league) {
         <div style="flex:1;min-width:150px">
           <div style="font-size:13.5px;font-weight:600;color:var(--text)">
             Temporada ${escapeHtml(String(x.season_number))}${x.year ? ' · ' + escapeHtml(String(x.year)) : ''}
-            ${x.sprint_number ? `<span style="color:var(--text-3);font-weight:500"> · sprint ${escapeHtml(String(x.sprint_number))}</span>` : ''}
+            ${x.sprint_number ? `<span style="color:var(--text-3);font-weight:500"> · edição ${escapeHtml(String(x.sprint_number))}</span>` : ''}
           </div>
           <div style="font-size:12px;color:var(--text-3)">
             ${x.feitas} de ${x.vagas} escolhas feitas
@@ -14031,7 +14031,7 @@ async function ftSubmit() {
 
 
 /* ── Congelamento da classificação do ranking ──────────────
-   O fim da sprint zera os pontos; congelar antes preserva quem ganhou o
+   O fim da edição zera os pontos; congelar antes preserva quem ganhou o
    ciclo e alimenta a variação de posição mostrada em rankings.php.
    O reset de temporada já faz isso sozinho — este botão é para congelar
    num momento escolhido pelo admin. */
@@ -14039,7 +14039,7 @@ async function congelarRanking(league) {
   if (!await confirmarSite(`Congelar a classificação atual da ${league}?\n\n`
     + 'A ordem de hoje fica salva no histórico e passa a ser a referência das setas de variação no ranking.')) return;
   try {
-    const rotulo = await perguntarSite('Nome deste congelamento (opcional):', 'Fim da sprint') || '';
+    const rotulo = await perguntarSite('Nome deste congelamento (opcional):', 'Fim da edição') || '';
     const d = await api(`history-points.php?action=save_ranking_snapshot&league=${encodeURIComponent(league)}&label=${encodeURIComponent(rotulo)}`);
     if (d.success) {
       showAlert('success', `Classificação congelada: ${d.saved} times salvos.`);

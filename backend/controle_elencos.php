@@ -103,7 +103,7 @@ function ceTimesDaLiga(PDO $pdo, string $liga): array
         ];
     }
 
-    // Pro seletor do modal: todas as da sprint ativa. A alvo vem marcada.
+    // Pro seletor do modal: todas as da edição ativa. A alvo vem marcada.
     $temporadas = array_map(fn($s) => [
         'id'     => (int)$s['id'],
         'numero' => (int)$s['season_number'],

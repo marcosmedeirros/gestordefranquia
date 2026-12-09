@@ -2,7 +2,7 @@
 /**
  * Queridômetro da temporada — GM escolhe outro time pra cada categoria (MVP, MIP,
  * Fraco, Cobra, Planta), sem repetir time entre elas. Um voto por time
- * POR TEMPORADA; o placar zera no avanço de temporada e no fim de sprint.
+ * POR TEMPORADA; o placar zera no avanço de temporada e no fim de edição.
  */
 
 require_once __DIR__ . '/../backend/db.php';

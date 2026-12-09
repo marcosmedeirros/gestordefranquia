@@ -1669,7 +1669,7 @@ function listAdminFaRequests(PDO $pdo, string $league): void
 function listNewFaHistory(PDO $pdo, string $league): void
 {
     $seasonFilter = isset($_GET['season_year']) ? (int)$_GET['season_year'] : null;
-    // Só a sprint em andamento — o histórico das sprints anteriores fica fora.
+    // Só a edição em andamento — o histórico das sprints anteriores fica fora.
     $where = 'r.league = ? AND r.status = "assigned"'
            . ' AND r.season_id IN (SELECT id FROM seasons WHERE sprint_id ='
            . ' (SELECT id FROM sprints WHERE league = ? AND status = "active" ORDER BY id DESC LIMIT 1))';
@@ -1717,7 +1717,7 @@ function adminFaHistory(PDO $pdo, array $adminLeagues = []): void
      *
      * Sem este recorte o card somava as 746 contratações de todas as sprints
      * já jogadas. Não dá pra separar por season_year: o ano se repete a cada
-     * sprint, então 2026 da sprint 1 e 2026 da sprint 2 caem no mesmo balde.
+     * sprint, então 2026 da edição 1 e 2026 da edição 2 caem no mesmo balde.
      * O vínculo confiável é season_id -> seasons.sprint_id, e a subconsulta
      * se amarra em r.league pra funcionar com o filtro em "todas as ligas".
      */
@@ -1751,7 +1751,7 @@ function adminFaHistory(PDO $pdo, array $adminLeagues = []): void
     $stmt->execute($params);
     $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    // O seletor de temporada só oferece as que existem na sprint atual —
+    // O seletor de temporada só oferece as que existem na edição atual —
     // senão ele lista anos que o filtro acima nunca vai devolver.
     $stmtS = $pdo->query('
         SELECT DISTINCT r.season_year FROM fa_requests r
@@ -2873,7 +2873,7 @@ function getTeamFaWins(PDO $pdo, int $teamId): int
     }
 
     try {
-        /* Só as desta sprint. Sem o recorte, este plano B contava a vida
+        /* Só as desta edição. Sem o recorte, este plano B contava a vida
            inteira do time — 37 contratações num caso — e o limite de 3 da
            FA barraria todo mundo pra sempre. */
         $stmt = $pdo->prepare('

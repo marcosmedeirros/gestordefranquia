@@ -1611,7 +1611,7 @@ if ($method === 'POST') {
                enxergar a campanha de uma temporada que veio depois dela. */
             /* A classificação vem da SPRINT ATUAL. A liga recomeça a cada
                sprint com outros times e outra numeração — buscar só pelo
-               número da temporada alcançava a campanha de uma sprint
+               número da temporada alcançava a campanha de uma edição
                encerrada e montava a loteria em cima dela. */
             $stmtStandingsSeason = $pdo->prepare("
                 SELECT s.id, s.season_number
@@ -2020,7 +2020,7 @@ if ($method === 'POST') {
                  * A urna fecha quando a classificação da temporada é salva.
                  * Se ela não foi salva, não há urna — e até 25/11/2026 o
                  * sorteio não reclamava: a busca por "a última classificação
-                 * lançada desta sprint" simplesmente caía na temporada
+                 * lançada desta edição" simplesmente caía na temporada
                  * ANTERIOR e montava um quadro inteiro em cima dela.
                  *
                  * Foi o que aconteceu na ELITE naquele dia. O sorteio rodou

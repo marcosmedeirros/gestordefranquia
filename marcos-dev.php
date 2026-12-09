@@ -6,8 +6,8 @@
  * diagnóstico com botão. Cada bloco RODA DE VERDADE contra o banco: nada aqui
  * é status guardado, é a pergunta sendo feita no momento em que a página abre.
  *
- * Por que existe: os defeitos da liga se repetem em família — sobra de sprint
- * encerrado poluindo consulta que não filtra sprint, dado clonado de uma
+ * Por que existe: os defeitos da liga se repetem em família — sobra de edição
+ * encerrado poluindo consulta que não filtra edição, dado clonado de uma
  * temporada pra outra, cache de dono desatualizado. Achar isso pelo log é
  * lento; numa tela é imediato, e dá pra consertar sem me chamar.
  *
@@ -56,7 +56,7 @@ $LIGAS = ['ELITE', 'NEXT', 'RISE', 'ROOKIE'];
 // DIAGNÓSTICOS
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Sessão de draft aberta numa temporada de sprint já encerrado. */
+/** Sessão de draft aberta numa temporada de edição já encerrada. */
 function devSessoesZumbi(PDO $pdo): array
 {
     $sql = "SELECT ds.id, ds.league, ds.status, se.season_number, se.year,
@@ -173,13 +173,13 @@ function devLinhaUnicaRepetida(PDO $pdo): array
 }
 
 /**
- * Temporada de sprint ENCERRADO que não ficou como 'completed'.
+ * Temporada de edição ENCERRADO que não ficou como 'completed'.
  *
- * Número de temporada repetido na liga é normal: cada sprint recomeça do #1.
- * O que não é normal é uma temporada de sprint fechado seguir "em aberto" —
+ * Número de temporada repetido na liga é normal: cada edição recomeça do #1.
+ * O que não é normal é uma temporada de edição fechada seguir "em aberto" —
  * aí toda consulta que procura "a temporada corrente" pode pescar ela.
- * Foi o caso da #1 da RISE (id 105), do sprint 1, parada em 'planejamento'
- * enquanto as outras 15 do mesmo sprint estavam completed.
+ * Foi o caso da #1 da RISE (id 105), da edição 1, parada em 'planejamento'
+ * enquanto as outras 15 do mesma edição estavam completed.
  */
 function devTemporadasPresas(PDO $pdo): array
 {
@@ -249,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             foreach (devSessoesZumbi($pdo) as $z) if ((int)$z['id'] === $id) $ok = true;
             if (!$ok) throw new RuntimeException("A sessão #$id não está mais na lista — recarregue a página.");
             $pdo->prepare("UPDATE draft_sessions SET status = 'completed' WHERE id = ?")->execute([$id]);
-            $aviso = ['ok', "Sessão #$id encerrada. Ela era de um sprint já fechado."];
+            $aviso = ['ok', "Sessão #$id encerrada. Ela era de uma edição já fechada."];
 
         } elseif ($acao === 'sincronizar_ordem') {
             $liga = (string)($_POST['liga'] ?? '');
@@ -385,7 +385,7 @@ $P = [];   // achados por página
 
 foreach ($zumbis as $z) {
     $a = achado(
-        "Sessão #{$z['id']} ({$z['status']}) na temporada #{$z['season_number']}, ano {$z['year']} — o sprint {$z['sprint_number']} já encerrou. {$z['vagas']} vaga(s).",
+        "Sessão #{$z['id']} ({$z['status']}) na temporada #{$z['season_number']}, ano {$z['year']} — a edição {$z['sprint_number']} já encerrou. {$z['vagas']} vaga(s).",
         ['acao' => 'fechar_sessao', 'id' => (int)$z['id'], 'rotulo' => 'Encerrar sessão', 'perigo' => true,
          'confirma' => "Encerrar a sessão #{$z['id']}?"],
         'Ela vence as consultas que procuram "o draft da liga", e as picks passam a se ligar a um draft que não existe mais.'
@@ -442,7 +442,7 @@ foreach ($clonadas as $c) {
 
 foreach ($tempDup as $t) {
     $P['admin.php'][] = ['liga' => $t['league']] + achado(
-        "Temporada #{$t['season_number']} (id {$t['id']}, ano {$t['year']}) está \"{$t['status']}\" — o sprint {$t['sprint_number']} já encerrou, e {$t['irmas_fechadas']} temporada(s) dele estão completed.",
+        "Temporada #{$t['season_number']} (id {$t['id']}, ano {$t['year']}) está \"{$t['status']}\" — a edição {$t['sprint_number']} já encerrou, e {$t['irmas_fechadas']} temporada(s) dele estão completed.",
         ['acao' => 'fechar_temporada', 'id' => (int)$t['id'], 'rotulo' => 'Marcar como completed',
          'confirma' => "Marcar a temporada id {$t['id']} como completed?"],
         'Mexe só no status: playoffs, pontuação e campeão dela ficam onde estão.'
@@ -461,8 +461,8 @@ foreach ($linhaUnica as $l) {
 /* As páginas do menu, na ordem do menu. `ver` é o que este card sabe olhar. */
 $PAGINAS = [
     ['Draft e picks', [
-        ['drafts.php', 'Draft', 'bi-trophy', ['sessão de sprint encerrado', 'ordem com time repetido', 'quem escolhe x dono da pick']],
-        ['lottery.php', 'Loteria', 'bi-shuffle', ['sessão de sprint encerrado']],
+        ['drafts.php', 'Draft', 'bi-trophy', ['sessão de edição encerrada', 'ordem com time repetido', 'quem escolhe x dono da pick']],
+        ['lottery.php', 'Loteria', 'bi-shuffle', ['sessão de edição encerrada']],
         ['picks.php', 'Picks', 'bi-calendar-check-fill', ['ano com pick faltando', 'quem escolhe x dono da pick']],
         ['trades.php', 'Trades', 'bi-arrow-left-right', ['ano com pick faltando', 'quem escolhe x dono da pick']],
     ]],
@@ -481,7 +481,7 @@ $PAGINAS = [
         ['mercado.php', 'Mercado', 'bi-shop', []],
     ]],
     ['Liga', [
-        ['admin.php', 'Admin', 'bi-shield-lock-fill', ['temporada de sprint encerrado em aberto', 'tabela de linha única duplicada']],
+        ['admin.php', 'Admin', 'bi-shield-lock-fill', ['temporada de edição encerrada em aberto', 'tabela de linha única duplicada']],
         ['rankings.php', 'Rankings', 'bi-bar-chart-fill', []],
         ['tabela.php', 'Tabela', 'bi-table', []],
         ['history.php', 'Prêmios', 'bi-trophy-fill', []],

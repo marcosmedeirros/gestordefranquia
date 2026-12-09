@@ -42,7 +42,7 @@ function statsTemporadaAlvo(PDO $pdo, string $liga): array
         $corrente = $st->fetch(PDO::FETCH_ASSOC) ?: null;
 
         /* A mais recente JÁ DISPUTADA: a última com classificação definida,
-           dentro da sprint que está rodando. Temporada de era passada não é o
+           dentro da edição que está rodando. Temporada de era passada não é o
            que ninguém está lançando hoje. */
         $st = $pdo->prepare("SELECT s.id, s.season_number, s.status, s.year, sp.start_year
                                FROM seasons s
@@ -54,7 +54,7 @@ function statsTemporadaAlvo(PDO $pdo, string $liga): array
         $disputada = $st->fetch(PDO::FETCH_ASSOC) ?: null;
 
         if (!$disputada) {
-            // Nenhuma temporada da sprint foi classificada ainda: só resta a
+            // Nenhuma temporada da edição foi classificada ainda: só resta a
             // corrente — é a primeira, e não há anterior pra onde mandar.
             return ['alvo' => $corrente, 'corrente' => $corrente,
                     'motivo' => 'nenhuma temporada classificada ainda'];
@@ -74,7 +74,7 @@ function statsTemporadaAlvo(PDO $pdo, string $liga): array
 }
 
 /**
- * As temporadas da sprint ativa da liga, da mais nova pra mais velha. É a
+ * As temporadas da edição ativa da liga, da mais nova pra mais velha. É a
  * lista do seletor da tela de edição: quem esqueceu de lançar a T1 e já está
  * na T3 precisa conseguir voltar nela.
  */
@@ -95,7 +95,7 @@ function statsTemporadasDaLiga(PDO $pdo, string $liga): array
 }
 
 /**
- * A temporada pedida, se for mesmo desta liga e da sprint ativa; senão, a
+ * A temporada pedida, se for mesmo desta liga e da edição ativa; senão, a
  * alvo de sempre. Id vindo da tela nunca decide sozinho onde gravar.
  */
 function statsTemporadaEscolhida(PDO $pdo, string $liga, ?int $id): ?array

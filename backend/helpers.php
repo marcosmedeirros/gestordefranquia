@@ -1931,7 +1931,7 @@ function accentColorHex(?string $accentColor): string {
 /**
  * Congela a classificação atual do ranking de uma liga.
  *
- * Chamado ao fechar a sprint (antes de zerar os pontos) e pelo botão manual do
+ * Chamado ao fechar a edição (antes de zerar os pontos) e pelo botão manual do
  * admin. Sem isto a pontuação do ciclo se perdia por completo — e é também a
  * referência da variação de posição mostrada em rankings.php.
  *
@@ -1980,7 +1980,7 @@ function congelarRankingDaSprint(PDO $pdo, string $league, ?string $label = null
         $linhas = $st->fetchAll(PDO::FETCH_ASSOC);
         if (!$linhas) return 0;
 
-        // Uma sprint que ja tinha sido congelada e regravada: o estado final
+        // Uma edição que ja tinha sido congelada e regravada: o estado final
         // manda, nao o de uma tentativa anterior.
         $ins = $pdo->prepare("INSERT INTO ranking_snapshots
             (league, sprint_id, sprint_number, team_id, position, points, titles, label)
@@ -2035,7 +2035,7 @@ function temporadaAtivaDaLiga(PDO $pdo, string $league): ?array
 /**
  * A sprint em andamento de uma liga.
  *
- * Toda tela deve mostrar só dados da sprint atual — sprint é um ciclo fechado,
+ * Toda tela deve mostrar só dados da edição atual — sprint é um ciclo fechado,
  * e o que ficou pra trás vira histórico, não se mistura. Esta consulta estava
  * copiada em três lugares (dashboard, api/team, api/seasons); aqui fica uma vez.
  *
@@ -2103,7 +2103,7 @@ function sprintAtualDaLiga(PDO $pdo, string $league): ?array
  *
  * Devolve [0] quando não há sprint ativa: um id impossível, pra consulta não
  * virar "sem filtro" e passar a mostrar tudo — falhar vazio é mais seguro que
- * falhar mostrando dados de outra sprint.
+ * falhar mostrando dados de outra edição.
  *
  * @return int[]
  */
@@ -2294,7 +2294,7 @@ function anoDeCorteDasPicks(PDO $pdo, ?string $liga): int
     try {
         /* SÓ A SPRINT EM ANDAMENTO.
            O corte é o MENOR ano entre os drafts abertos, e sobra por aí
-           sessão de sprint encerrada esquecida nesse estado. Uma delas
+           sessão de edição encerrada esquecida nesse estado. Uma delas
            puxava o corte anos para trás — a lista de picks então enchia de
            anos que já passaram, e a do draft atual sumia no meio. */
         /* O ano do DRAFT ABERTO sai de draftAnoDasPicks, e não da temporada.
@@ -2736,7 +2736,7 @@ function classificacaoGeralDaTemporada(PDO $pdo, int $seasonId, array $idsLiga):
  *
  * A régua antiga é `ranking_points`/`ranking_titles`, na mesma ordem de
  * congelarRankingDaSprint() — ou seja, a ordem que o GM vê no ranking. NÃO usa
- * season_standings: a linha da sprint corrente nasce zerada e a `position` de
+ * season_standings: a linha da edição corrente nasce zerada e a `position` de
  * lá é a posição dentro da conferência (1 a 15 repetindo num grupo de 30), que
  * nunca produziria a escada de 1º ao último.
  *

@@ -1110,9 +1110,9 @@ if ($method === 'POST') {
         jsonResponse(200, ['success' => true, 'tag' => $tag]);
     }
 
-    // ── sprint_review: revisão obrigatória dos dados no início de cada sprint ──
-    // Salva time + GM de uma vez só e marca a sprint como revisada, pra o popup
-    // bloqueante do dashboard parar de aparecer até a próxima sprint começar.
+    // ── sprint_review: revisão obrigatória dos dados no início de cada edição ──
+    // Salva time + GM de uma vez só e marca a edição como revisada, pra o popup
+    // bloqueante do dashboard parar de aparecer até a próxima edição começar.
     if (($body['action'] ?? '') === 'sprint_review') {
         $sessionUser = getUserSession();
         if (!$sessionUser || !isset($sessionUser['id'])) jsonResponse(401, ['error' => 'Sessão expirada.']);

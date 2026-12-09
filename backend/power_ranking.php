@@ -100,7 +100,7 @@ function fbaPowerRanking(PDO $pdo, string $league): array
     // página aplica.
     $campeao = $vice = 0;
     try {
-        // season_history, e do sprint ATIVO — é onde o mundo-fba busca. A
+        // season_history, e da edição ATIVO — é onde o mundo-fba busca. A
         // tabela guarda a história inteira da liga, então sem o recorte do
         // sprint o bônus iria pro campeão de uma era que já acabou.
         $s = $pdo->prepare("SELECT champion_team_id, runner_up_team_id

@@ -81,7 +81,7 @@ require_once __DIR__ . '/pontuacao_ranking.php';
 require_once __DIR__ . '/ranking_ciclos.php';
 
 /**
- * Quantas vezes a edição inteiro é sorteado.
+ * Quantas vezes a edição inteira é sorteada.
  *
  * Com 800 sorteios, uma chance perto de 20% sai com margem de ~1,4 ponto —
  * suficiente pra uma tela que arredonda em décimos, e é o que mantém o

@@ -262,7 +262,7 @@ function pendenciasDoGm(PDO $pdo, array $user, ?array $team): array
     // ── Elenco não atualizado depois do draft ───────────────────────────────
     // Vira temporada, o draft fecha, e o GM precisa registrar OVR/idade/skills.
     // Enquanto não faz, as trocas ficam bloqueadas pra ele — então é urgente,
-    // e antes só existia como modal (que some quando o de revisão de sprint
+    // e antes só existia como modal (que some quando o de revisão de edição
     // aparece, deixando a pessoa travada sem saber por quê).
     try {
         $temporada = temporadaAtivaDaLiga($pdo, $league);

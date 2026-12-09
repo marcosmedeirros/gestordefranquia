@@ -18,7 +18,7 @@ require_once __DIR__ . '/backend/auth.php';
 /* CADA LIGA TEM A SUA, e o ensaio abre na que interessa a quem chegou:
    a da URL quando vem da tela da loteria, senão a de quem está logado,
    senão a ELITE. A temporada não é escolhida — é sempre a que está
-   valendo na sprint em andamento, então a página acompanha a liga sozinha
+   valendo na edição em andamento, então a página acompanha a liga sozinha
    quando a temporada vira. */
 const LIGAS_ENSAIO = ['ELITE', 'NEXT', 'RISE', 'ROOKIE'];
 
@@ -281,7 +281,7 @@ th.n,td.n{text-align:right;font-family:'Oswald',sans-serif;font-weight:600;font-
 <script>
 /* A liga vem do PHP, que já decidiu qual é: a da URL quando se chega pela
    tela da loteria, senão a de quem está logado. A temporada não se escolhe
-   — é sempre a que vale na sprint em andamento, então a página acompanha
+   — é sempre a que vale na edição em andamento, então a página acompanha
    sozinha quando a liga vira de temporada. */
 const LIGA = <?= json_encode($ligaEnsaio) ?>;
 const $ = id => document.getElementById(id);

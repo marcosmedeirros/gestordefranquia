@@ -74,7 +74,7 @@ function draftAnoDasPicks(PDO $pdo, int $seasonId): int
     /* O DRAFT DE UMA TEMPORADA DISTRIBUI A CLASSE DO ANO SEGUINTE.
        A temporada jogada em 2026 termina com o draft de 2027 — é assim no
        basquete e é assim que as picks foram criadas aqui. Medido nas quatro
-       ligas: a menor classe de picks é sempre `start_year + 1` da sprint
+       ligas: a menor classe de picks é sempre `start_year + 1` da edição
        (ELITE 2025→2026, NEXT 2016→2017, RISE e ROOKIE 2025→2026).
 
        Isto lia o ano da temporada e conferia se existiam picks DAQUELE ano.
@@ -148,7 +148,7 @@ function draftAbertoDaLiga(PDO $pdo, string $liga): ?array
          * que não existe mais: nenhuma escolha com número na Trade Machine, e
          * o "Ajustar Picks" prestes a criar picks de 2044 pra todo mundo.
          *
-         * Sessão de sprint encerrado é história. Se o sprint não tem status
+         * Sessão de edição encerrada é história. Se a edição não tem status
          * (base antiga), a sessão continua valendo — a checagem não pode
          * esconder draft de liga que nunca usou sprint.
          */

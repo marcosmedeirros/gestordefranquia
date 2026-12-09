@@ -2114,14 +2114,14 @@ if ($method === 'GET') {
                 /* SÓ O SPRINT QUE ESTÁ RODANDO.
 
                    A lista sai de `seasons`, o calendário da liga, cortada no
-                   sprint ativo. Sem o corte ela vinha com o sprint anterior
+                   sprint ativo. Sem o corte ela vinha com a edição anterior
                    junto: a ELITE abria em 2044 e a temporada de hoje, 2033,
                    caía na décima segunda linha.
 
                    O corte também desfaz um empate que o ano sozinho não
-                   resolve: cada sprint recomeça a contagem, então 2033 é o
+                   resolve: cada edição recomeça a contagem, então 2033 é o
                    nome de duas temporadas diferentes da ELITE, uma em cada
-                   sprint. Com um sprint só, o ano volta a apontar pra uma
+                   sprint. Com uma edição só, o ano volta a apontar pra uma
                    temporada de verdade.
 
                    O que ficou pra trás continua na lista — some do filtro,

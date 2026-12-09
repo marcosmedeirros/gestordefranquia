@@ -35,7 +35,7 @@ if ($method === 'GET') {
     $teamId = (int)($_GET['team_id'] ?? 0);
     if (!$teamId) jsonResponse(422, ['error' => 'team_id é obrigatório']);
 
-    // O feed do team-history é só da sprint ativa da liga do time, como o
+    // O feed do team-history é só da edição ativa da liga do time, como o
     // resto da página. O mesmo corte vale nas respostas dos POSTs lá embaixo,
     // senão postar devolveria a lista sem ele.
     $desde = feedInicioDaSprintDoTime($pdo, $teamId);

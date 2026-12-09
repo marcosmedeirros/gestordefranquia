@@ -66,7 +66,7 @@ async function loadHistory(league) {
             const title = season.year
                 ? String(season.year)
                 : [
-                    season.sprint_number ? `Sprint ${season.sprint_number}` : '',
+                    season.sprint_number ? `Edição ${season.sprint_number}` : '',
                     season.season_number ? `Temp. ${season.season_number}`  : ''
                   ].filter(Boolean).join(' · ') || '—';
 

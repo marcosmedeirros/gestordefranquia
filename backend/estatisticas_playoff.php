@@ -1,6 +1,6 @@
 <?php
 /**
- * Estatísticas de playoff da sprint ativa — UMA conta, usada pela página
+ * Estatísticas de playoff da edição ativa — UMA conta, usada pela página
  * (estatisticas.php) e pelo bot (backend/estatisticas_bot.php).
  *
  * A fonte é o que o admin registra ao fechar cada temporada (api/seasons.php):
@@ -12,7 +12,7 @@
  *                        passou e em quantos jogos
  *
  * Antes estas seções liam playoff_brackets e playoff_matches, que o fluxo de
- * fechar temporada não preenche mais: na sprint ativa as duas tabelas estão
+ * fechar temporada não preenche mais: na edição ativa as duas tabelas estão
  * vazias nas quatro ligas, e por isso Títulos, Dinastia, Eterno Vice, Seed
  * Médio, Rivalidades e Domínio saíam "Sem dados" (14/09/2026).
  *
@@ -50,7 +50,7 @@ function epOrdena(array $linhas, bool $crescente = false): array
     return $linhas;
 }
 
-/** Campeões e vices das temporadas fechadas da sprint, por liga, em ordem de temporada. */
+/** Campeões e vices das temporadas fechadas da edição, por liga, em ordem de temporada. */
 function epFinalistas(PDO $pdo): array
 {
     static $cache = null;
@@ -70,7 +70,7 @@ function epFinalistas(PDO $pdo): array
     return $cache;
 }
 
-/** Ranking de Títulos: quantas vezes foi campeão na sprint. */
+/** Ranking de Títulos: quantas vezes foi campeão na edição. */
 function epTitulos(PDO $pdo): array
 {
     $map = [];
@@ -118,7 +118,7 @@ function epDinastia(PDO $pdo): array
 }
 
 /**
- * Eterno Vice: vice-campeonatos de quem nunca foi campeão na sprint. Se todo
+ * Eterno Vice: vice-campeonatos de quem nunca foi campeão na edição. Se todo
  * vice também tem título (raro), a lista mostra os vices marcando o título.
  */
 function epEternoVice(PDO $pdo): array
@@ -176,7 +176,7 @@ function epSeedMedio(PDO $pdo): array
     return $map;
 }
 
-/** As duplas que se enfrentaram em série de playoff na sprint, por liga. */
+/** As duplas que se enfrentaram em série de playoff na edição, por liga. */
 function epPares(PDO $pdo): array
 {
     static $cache = null;
@@ -278,7 +278,7 @@ function epTimes(PDO $pdo): array
 }
 
 /**
- * Quem foi ao playoff em cada temporada fechada da sprint: tem linha em
+ * Quem foi ao playoff em cada temporada fechada da edição: tem linha em
  * playoff_results naquela temporada, em qualquer fase. Só entram temporadas
  * com resultado registrado; a temporada em andamento não conta como "fora".
  *
@@ -309,7 +309,7 @@ function epClassificados(PDO $pdo): array
     return $cache;
 }
 
-/** Aparições no Playoff: em quantas temporadas fechadas da sprint o time foi ao playoff. */
+/** Aparições no Playoff: em quantas temporadas fechadas da edição o time foi ao playoff. */
 function epAparicoes(PDO $pdo): array
 {
     $map = [];
@@ -330,7 +330,7 @@ function epAparicoes(PDO $pdo): array
 
 /**
  * Maior sequência de idas ao playoff e maior jejum, temporada a temporada nas
- * temporadas fechadas da sprint. Um buraco na numeração quebra as duas contas.
+ * temporadas fechadas da edição. Um buraco na numeração quebra as duas contas.
  *
  * @return array ['sequencia' => mapa, 'jejum' => mapa]
  */

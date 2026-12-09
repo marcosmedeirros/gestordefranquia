@@ -318,7 +318,7 @@ function fanPrecoPorOvr(int $ovr): float
 
 /* ─── rodadas ─────────────────────────────────────────────────────────────── */
 
-/** As temporadas da ELITE na sprint ativa, da mais velha pra mais nova. */
+/** As temporadas da ELITE na edição ativa, da mais velha pra mais nova. */
 function fanTemporadas(PDO $pdo): array
 {
     $st = $pdo->prepare("SELECT s.id, s.season_number, s.status,

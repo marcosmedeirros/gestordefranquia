@@ -165,7 +165,7 @@ function draftMoverJogadorParaPick(PDO $pdo, int $destinoId, int $playerId, int 
  * Duas restrições, e as duas evitam editar o draft errado:
  *
  *  - só da liga pedida — o admin trabalha dentro da aba de uma;
- *  - só da sprint ativa — sprint encerrada é história, e os drafts dela ainda
+ *  - só da edição ativa — sprint encerrada é história, e os drafts dela ainda
  *    existem no banco. Listar tudo trazia dezenove drafts na NEXT, quase todos
  *    de ciclos que acabaram, e o de agora se perdia no meio deles.
  */
@@ -174,7 +174,7 @@ function draftListaDaLiga(PDO $pdo, string $league, int $limite = 40): array
     $league = strtoupper($league);
 
     /* A sprint ativa. Se nenhuma estiver marcada como tal — instalação antiga,
-       ou a sprint recém-criada ainda sem status — vale a mais recente, que é o
+       ou a edição recém-criada ainda sem status — vale a mais recente, que é o
        que o resto do sistema também assume. */
     $st = $pdo->prepare("SELECT id FROM sprints
                           WHERE league = ? AND status = 'active'

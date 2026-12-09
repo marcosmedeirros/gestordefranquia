@@ -4,14 +4,14 @@
  *
  * É O RESUMO DE FINAL DE SPRINT, não de temporada: a tela que o GM vê quando
  * o ciclo da liga dele fecha (a ROOKIE foi a primeira). Tela cheia, SEM menu
- * lateral — o sprint acabou, não há mais nada pra operar ali — e com a
+ * lateral — a edição acabou, não há mais nada pra operar ali — e com a
  * jornada do PRÓPRIO time em destaque antes do resto da liga.
  *
  * LOGO EM TUDO ("use logos, SEMPRE use LOGOS", 08/12/2026): time que aparece
  * na tela aparece com escudo. A fonte é teams.photo_url — a mesma do resto do
  * app —, com /img/default-team.png quando falta (1 time da NEXT não tem), e
  * onerror no <img> pro caso de arquivo sumido. O mapa de escudos é carregado
- * de uma vez pra TODOS os times, não só os da liga: campeão de sprint antigo
+ * de uma vez pra TODOS os times, não só os da liga: campeão de edição antiga
  * pode ter mudado de liga, e sem isso ele apareceria sem escudo.
  *
  * CHEGADA AUTOMÁTICA (pedido de 08/12/2026): liga SEM SPRINT ATIVA manda o GM
@@ -50,7 +50,7 @@ if (!in_array($minhaLiga, $LIGAS, true)) $minhaLiga = 'ROOKIE';
 
 $ehAdmin = hasAdminAccess($pdo, $uid);
 
-/* O "Dashboard" do topo leva ?painel=1 quando a liga do GM está sem sprint
+/* O "Dashboard" do topo leva ?painel=1 quando a liga do GM está sem edição
    ativa — é o que destrava o desvio do dashboard.php. Sem isso o clique
    voltaria pra cá na hora, e o botão viraria um laço. */
 $semSprintAtiva = sprintAtualDaLiga($pdo, $minhaLiga) === null;
@@ -62,7 +62,7 @@ if ($ehAdmin) {
     if (in_array($pedida, $LIGAS, true)) $liga = $pedida;
 }
 
-/* ── Dados do sprint mais recente da liga ────────────────────────────── */
+/* ── Dados da edição mais recente da liga ────────────────────────────── */
 
 $q = function (string $sql, array $p = []) use ($pdo): array {
     try { $st = $pdo->prepare($sql); $st->execute($p); return $st->fetchAll(PDO::FETCH_ASSOC); }
@@ -211,7 +211,7 @@ $maisTrocas = $q("
          WHERE league = ? AND status = 'accepted' AND COALESCE(resolved_at, created_at) >= ?
     ) x GROUP BY tid ORDER BY n DESC LIMIT 3", [$liga, $desde, $liga, $desde]);
 
-/* ── A jornada do MEU time neste sprint (só se ele é desta liga) ─────── */
+/* ── A jornada do MEU time nesta edição (só se ele é desta liga) ─────── */
 
 $meu = null;
 if ($team && strtoupper((string)$team['league']) === $liga) {
@@ -293,7 +293,7 @@ $retrato = function (string $nome, int $timeId, bool $grande = false) use ($esc,
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Fim do Sprint <?= $sprintNum ?> · <?= $esc($liga) ?> · FBA</title>
+<title>Fim da Edição <?= $sprintNum ?> · <?= $esc($liga) ?> · FBA</title>
 <link rel="icon" type="image/png" href="/games/fbagames.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -343,7 +343,7 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .hn span{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-3);margin-top:6px}
 .hn-dono{display:flex;align-items:center;gap:12px;padding:9px 18px 9px 10px;border:1px solid color-mix(in srgb, var(--liga) 36%, transparent);border-radius:999px;background:color-mix(in srgb, var(--liga) 8%, transparent)}
 /* O b/span aqui precisam do display:block que só .hn b tinha — sem isso o
-   nome do dono do sprint e o rótulo saíam colados na mesma linha. */
+   nome do dono da edição e o rótulo saíam colados na mesma linha. */
 .hn-dono .txt{text-align:left}
 .hn-dono .txt b{display:block;font-family:var(--osw);font-size:19px;font-weight:700;line-height:1.1;color:var(--liga)}
 .hn-dono .txt span{display:block;font-size:9.5px;font-weight:700;letter-spacing:1.6px;text-transform:uppercase;color:var(--text-3);margin-top:4px}
@@ -538,14 +538,14 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 
 <?php if (!$sprint || !$ranking): ?>
 <div class="sec card"><div class="vazio"><i class="bi bi-hourglass-split"></i>
-    A <?= $esc($liga) ?> ainda não tem sprint com temporadas registradas — o resumo nasce com elas.
+    A <?= $esc($liga) ?> ainda não tem edição com temporadas registradas — o resumo nasce com elas.
 </div></div>
 <?php else: ?>
 
 <header class="hero">
     <div class="hero-eyebrow">FBA Brasil</div>
     <div class="hero-liga"><?= $esc($liga) ?></div>
-    <div class="hero-fim">Fim do <b>Sprint <?= $sprintNum ?></b></div>
+    <div class="hero-fim">Fim da <b>Edição <?= $sprintNum ?></b></div>
     <div class="hero-sub">O ciclo fechou. Isto é tudo o que aconteceu — temporada por temporada, troféu por troféu.</div>
     <div class="hero-nums">
         <div class="hn"><b><?= count($historia) ?></b><span>temporadas</span></div>
@@ -553,7 +553,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
         <div class="hn"><b><?= $totalTrocas ?></b><span>trocas</span></div>
         <div class="hn-dono">
             <?= $escudo((int)$podio[0]['id'], 'lg-md') ?>
-            <div class="txt"><b><?= $esc($podio[0]['nome']) ?></b><span>dono do sprint</span></div>
+            <div class="txt"><b><?= $esc($podio[0]['nome']) ?></b><span>dono da edição</span></div>
         </div>
     </div>
 </header>
@@ -565,7 +565,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
             <?= $escudo((int)$meu['id'], 'lg-xg') ?>
             <div class="meu-pos">
                 <div class="num"><?= (int)$meu['pos'] ?><small>º</small></div>
-                <div class="leg">no sprint</div>
+                <div class="leg">na edição</div>
             </div>
             <div class="meu-info">
                 <span class="tag">A sua jornada</span>
@@ -586,7 +586,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
         <div class="meu-conq">
             <span class="rot">Conquistas</span>
             <?php if (!$meu['conquistas']): ?>
-                <span class="meu-vazio">O sprint passou em branco nos troféus — o próximo é seu.</span>
+                <span class="meu-vazio">A edição passou em branco nos troféus — a próxima é sua.</span>
             <?php else: foreach ($meu['conquistas'] as $c): ?>
                 <span class="conq <?= $c['ouro'] ? 'ouro' : '' ?>">
                     <?= $c['quem'] !== '' ? $retrato($c['quem'], (int)$meu['id']) : '<i class="bi ' . $c['icone'] . '"></i>' ?>
@@ -598,7 +598,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 <?php endif; ?>
 
 <section class="sec" style="--d:.14s">
-    <div class="sec-h"><h2><i class="bi bi-award-fill"></i>O pódio do sprint</h2><small>soma dos pontos de todas as temporadas</small></div>
+    <div class="sec-h"><h2><i class="bi bi-award-fill"></i>O pódio da edição</h2><small>soma dos pontos de todas as temporadas</small></div>
     <div class="podio">
         <?php foreach ($podio as $i => $p): ?>
         <div class="pod p<?= $i + 1 ?>">
@@ -654,7 +654,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 </section>
 
 <section class="sec" style="--d:.26s">
-    <div class="sec-h"><h2><i class="bi bi-stars"></i>Os donos dos prêmios</h2><small>quem mais levou cada um no sprint</small></div>
+    <div class="sec-h"><h2><i class="bi bi-stars"></i>Os donos dos prêmios</h2><small>quem mais levou cada um na edição</small></div>
     <div class="premios">
         <?php foreach ($PREMIOS_DEF as $k => $def): $lista = $premios[$k]; ?>
         <div class="card premio">
@@ -678,7 +678,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
 
 <section class="sec duo" style="--d:.32s">
     <div>
-        <div class="sec-h"><h2><i class="bi bi-bar-chart-fill"></i>Recordes do sprint</h2></div>
+        <div class="sec-h"><h2><i class="bi bi-bar-chart-fill"></i>Recordes da edição</h2></div>
         <div class="card">
             <table class="tb">
                 <tr><th colspan="2">Melhor campanha · pontos numa temporada</th></tr>
@@ -725,7 +725,7 @@ table.tb{width:100%;border-collapse:collapse;font-size:12.5px}
     </div>
 </section>
 
-<div class="rodape">FBA Brasil · <b><?= $esc($liga) ?></b> · Sprint <?= $sprintNum ?> encerrado</div>
+<div class="rodape">FBA Brasil · <b><?= $esc($liga) ?></b> · Edição <?= $sprintNum ?> encerrada</div>
 
 <?php endif; ?>
 </div>

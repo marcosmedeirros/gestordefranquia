@@ -318,7 +318,7 @@ function capEhCalouroNaTemporadaAtual(array $player, int|array|null $temporadaAt
  * quem não pegava era o jogador escolhido com ela.
  *
  * Aqui as duas entram na conta. A do draft ABERTO é a que carimbou quem
- * acabou de ser escolhido; a ativa cobre o resto do ano. Draft de sprint
+ * acabou de ser escolhido; a ativa cobre o resto do ano. Draft de edição
  * encerrado ou de temporada já concluída fica de fora — senão um calouro
  * antigo continuaria barato pra sempre.
  *
@@ -355,7 +355,7 @@ function capTemporadasDeCalouro(PDO $pdo, string $liga): array
      * eram escolhidos — a escolha 10 caía de 12M pro salário por OVR.
      *
      * O sprint continua filtrando, e é ele que impede o zumbi: `season_number`
-     * se repete a cada sprint, então sem esse filtro um "1" de sprint antigo
+     * se repete a cada edição, então sem esse filtro um "1" de edição antiga
      * daria rookie scale a jogador de outra era.
      */
     if ($ativa) {
@@ -563,9 +563,9 @@ function getAwardBonusesByPlayerName(PDO $pdo, string $league): array
     try {
         /*
          * A temporada corrente é a do SPRINT ATIVO. Sem esse recorte, uma
-         * temporada velha de sprint anterior que ficou sem status 'completed'
+         * temporada velha de edição anterior que ficou sem status 'completed'
          * ganhava o ORDER BY e o motor lia os prêmios da liga errada no tempo.
-         * Cada sprint recomeça a numeração, então season_number sozinho se
+         * Cada edição recomeça a numeração, então season_number sozinho se
          * repete e não identifica temporada nenhuma.
          */
         $stmtCurrent = $pdo->prepare("
@@ -586,7 +586,7 @@ function getAwardBonusesByPlayerName(PDO $pdo, string $league): array
             return $bonuses;
         }
 
-        // <=> compara com NULL sem tropeçar: liga sem sprint continua achando
+        // <=> compara com NULL sem tropeçar: liga sem edição continua achando
         // a anterior dela, em vez de nunca casar.
         $stmtPriorSeason = $pdo->prepare("SELECT id FROM seasons
                                            WHERE league = ? AND season_number = ? AND sprint_id <=> ?
