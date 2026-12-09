@@ -128,7 +128,11 @@
     let lista = null;
     let marcado = -1;
 
+    /* Vaga vazia é vazia: a option de valor nulo tem texto ("—" na ordem,
+       "Selecione..." nos prêmios) e escrevê-lo no campo faria o placeholder
+       nunca aparecer — e pior, "Selecione..." parece um time escolhido. */
     const nomeDe = v => {
+      if (!v) return '';
       const o = Array.from(sel.options).find(x => x.value === String(v));
       return o ? o.textContent : '';
     };
