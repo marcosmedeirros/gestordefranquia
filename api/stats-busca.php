@@ -91,7 +91,7 @@ try {
 
         if ($tipo === 'vezes_posicao') {
             $pos = $posicao ?: 1;
-            $sql = "SELECT t.id, CONCAT(t.city,' ',t.name) AS nome, t.photo_url,
+            $sql = "SELECT t.id, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS nome, t.photo_url,
                            COUNT(*) AS valor
                       FROM season_standings ss
                       JOIN teams t ON t.id = ss.team_id
@@ -112,7 +112,7 @@ try {
                 'pontos_liga' => 'SUM(COALESCE(trp.regular_season_points,0) + COALESCE(trp.playoff_points,0) + COALESCE(trp.awards_points,0))',
             ][$tipo];
             $ordem = $asc ? 'ASC' : 'DESC';
-            $sql = "SELECT t.id, CONCAT(t.city,' ',t.name) AS nome, t.photo_url,
+            $sql = "SELECT t.id, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS nome, t.photo_url,
                            $campo AS valor
                       FROM team_ranking_points trp
                       JOIN teams t ON t.id = trp.team_id
@@ -151,7 +151,7 @@ try {
         $ordem = $asc ? 'ASC' : 'DESC';
         $filtroT = $temporada !== null ? 'AND l.season_number = :t' : '';
         $sql = "SELECT l.player_name AS nome, l.ovr AS valor, l.season_number, l.age,
-                       t.photo_url, CONCAT(t.city,' ',t.name) AS time
+                       t.photo_url, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS time
                   FROM player_season_log l
              LEFT JOIN teams t ON t.id = l.team_id
                  WHERE l.league = :lg AND l.ovr IS NOT NULL $filtroT
@@ -201,7 +201,7 @@ try {
     $filtroT = $temporada !== null ? 'AND s.season_number = :t' : '';
 
     $sql = "SELECT p.name AS nome, s.$col AS valor, s.season_number, s.games,
-                   t.photo_url, CONCAT(t.city,' ',t.name) AS time
+                   t.photo_url, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS time
               FROM player_season_stats s
               JOIN players p ON p.id = s.player_id
          LEFT JOIN teams t ON t.id = s.team_id

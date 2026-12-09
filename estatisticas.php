@@ -540,6 +540,35 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .section-sub{font-size:11px;color:var(--text);margin-top:2px}
 
 /* Grid — sempre 1 card por vez (filtrado por liga) */
+/* A BUSCA — o primeiro bloco da página, acima de tudo.
+   Os 29 rankings respondem 29 perguntas; aqui a pessoa faz a dela. */
+.bq-painel{background:linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:22px}
+.bq-painel h2{font-family:'Oswald',sans-serif;font-size:17px;font-weight:700;margin:0 0 2px;letter-spacing:.3px}
+.bq-painel .bq-intro{font-size:12px;color:var(--text-3);margin-bottom:12px}
+.bq-campo-wrap{position:relative;display:flex;align-items:center}
+.bq-campo-wrap i.bi{position:absolute;left:13px;color:var(--text-3);font-size:15px;pointer-events:none}
+#bqCampo{width:100%;background:var(--bg);border:1px solid var(--border-md);color:var(--text);border-radius:10px;padding:12px 14px 12px 38px;font-size:14px;transition:border-color var(--t) var(--ease)}
+#bqCampo:focus{outline:none;border-color:var(--red)}
+#bqCampo::placeholder{color:var(--text-3)}
+.bq-chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.bq-chip{background:var(--panel-2);border:1px solid var(--border);color:var(--text-2);border-radius:999px;padding:5px 11px;font-size:11.5px;cursor:pointer;transition:all var(--t) var(--ease)}
+.bq-chip:hover{border-color:var(--red);color:var(--text)}
+.bq-resultado{margin-top:14px}
+.bq-cab h3{font-family:'Oswald',sans-serif;font-size:15px;font-weight:600;margin:0}
+.bq-sub{font-size:11.5px;color:var(--text-3);margin-bottom:10px}
+.bq-lista{display:flex;flex-direction:column;gap:6px}
+.bq-linha{display:grid;grid-template-columns:26px 28px 1fr auto;align-items:center;gap:10px;background:var(--panel-2);border:1px solid var(--border);border-radius:9px;padding:8px 12px}
+.bq-linha.top{border-color:color-mix(in srgb,var(--red) 45%,transparent);background:color-mix(in srgb,var(--red) 7%,var(--panel-2))}
+.bq-pos{font-family:'Oswald',sans-serif;font-size:14px;font-weight:700;color:var(--text-3);text-align:center}
+.bq-linha.top .bq-pos{color:var(--red)}
+.bq-linha img{width:26px;height:26px;object-fit:contain}
+.bq-nome b{display:block;font-size:13px;font-weight:600;line-height:1.25}
+.bq-nome span{display:block;font-size:11px;color:var(--text-3);margin-top:1px}
+.bq-valor{font-family:'Oswald',sans-serif;font-size:19px;font-weight:700;line-height:1;white-space:nowrap}
+.bq-valor i{font-size:10px;font-style:normal;font-weight:500;color:var(--text-3);margin-left:4px}
+.bq-nada{color:var(--text-3);font-size:12.5px;padding:16px 2px;line-height:1.55}
+.bq-nada b{display:block;color:var(--text-2);font-size:13px;margin-bottom:4px}
+@media(max-width:560px){.bq-linha{grid-template-columns:22px 24px 1fr auto;gap:8px;padding:7px 9px}.bq-valor{font-size:17px}}
 /* O PAINEL DE GRÁFICOS — a história de um time, antes dos rankings.
    Os 29 quadros abaixo dizem quem é o maior em cada coisa; nenhum conta se
    um time subiu, caiu ou ficou no meio a vida toda. */
@@ -614,6 +643,16 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .pair-b{font-size:11px;font-weight:500;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pair-row.my-team{background:color-mix(in srgb, var(--red) 10%, transparent);border-left:3px solid var(--red)}
 .pair-row.my-team .pair-a{color:#fff;font-weight:700}
+<div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
+  <h2>Perguntar à liga</h2>
+  <div class="bq-intro">Escreva o que quer saber. Vale "maiores pontuações", "mais rebotes na temporada 5", "time que ficou mais em 6º".</div>
+  <div class="bq-campo-wrap">
+    <i class="bi bi-search"></i>
+    <input type="text" id="bqCampo" autocomplete="off" placeholder="o que você quer saber?">
+  </div>
+  <div class="bq-chips" id="bqChips"></div>
+  <div class="bq-resultado" id="bqResultado"></div>
+</div>
 .pair-row.my-team .rn{color:var(--red)}
 
 .empty-state{padding:16px 14px;color:var(--text-3);text-align:center}
@@ -1269,6 +1308,7 @@ document.querySelectorAll('.copy-btn').forEach(btn => {
   });
 });
 </script>
+<script src="/js/estatisticas-busca.js?v=<?= time() ?>"></script>
 <script src="/js/estatisticas-graficos.js?v=<?= time() ?>"></script>
 </body>
 </html>
