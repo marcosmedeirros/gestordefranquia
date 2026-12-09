@@ -392,10 +392,14 @@
 
   function estadoDa(p) {
     if (p.reverted_at) return ['revert', 'revertida'];
-    if ((p.vigencia || '').toUpperCase() === 'EVENTO' || !p.vigencia) {
-      return Number(p.ja_cumprida) === 1 ? ['fim', 'já cobrada'] : ['esperand', 'esperando o momento'];
-    }
-    return Number(p.ja_cumprida) === 1 ? ['fim', 'cumprida'] : ['vale', 'valendo'];
+    if (p.cobrada) return ['fim', 'cumprida'];
+    const v = (p.vigencia || '').toUpperCase();
+    if (v === 'EVENTO') return ['esperand', 'esperando o momento'];
+    /* Punição anterior ao quadro não tem vigência gravada. Dizer dela
+       "esperando o momento" seria inventar um estado que ninguém conferiu —
+       o que se sabe é que está registrada, e é só isso que a tela diz. */
+    if (!v) return ['fim', 'registrada'];
+    return ['vale', 'valendo'];
   }
 
   async function abrirFicha(teamId, nome) {

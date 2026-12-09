@@ -315,7 +315,28 @@ if ($method === 'GET') {
             ORDER BY tp.created_at DESC, tp.id DESC
         ');
         $stmt->execute($params);
-        echo json_encode(['success' => true, 'punishments' => $stmt->fetchAll(PDO::FETCH_ASSOC)]);
+        $lista = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        /* A MESMA RÉGUA DO PAINEL. Perda de pick nunca marca ja_cumprida: o
+           que prova que foi cobrada é o carimbo na pick. Sem isto a ficha
+           dizia "esperando o momento" numa pick já tomada, enquanto o card
+           do mesmo time, dois painéis acima, dizia que estava cobrada. */
+        try {
+            $cob = [];
+            $st = $pdo->query('SELECT DISTINCT punicao_id FROM picks WHERE punicao_id IS NOT NULL');
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $pid) $cob[(int)$pid] = true;
+            foreach ($lista as &$p) {
+                $t = strtoupper((string)($p['effect_type'] ?? $p['type']));
+                $p['cobrada'] = ($t === 'PERDA_PICK_1R' || $t === 'PERDA_PICK_ESPECIFICA')
+                    ? isset($cob[(int)$p['id']])
+                    : (int)$p['ja_cumprida'] === 1;
+            }
+            unset($p);
+        } catch (Throwable $e) {
+            error_log('[punicoes] punishments cobradas: ' . $e->getMessage());
+        }
+
+        echo json_encode(['success' => true, 'punishments' => $lista]);
         exit;
     }
 
