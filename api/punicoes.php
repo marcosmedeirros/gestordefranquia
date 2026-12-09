@@ -292,6 +292,81 @@ if ($method === 'GET') {
         exit;
     }
 
+    /* O PAINEL DA LIGA: cada time com o que pesa sobre ele AGORA.
+       É o que faltava pra tela ser central de controle e não formulário —
+       antes só dava pra saber quem estava punido abrindo time por time no
+       histórico. Devolve as duas naturezas separadas, porque elas se
+       cobram de formas diferentes:
+         ativos    — penas que correm no tempo (bans). Acabam na data.
+         pendentes — penas de evento ainda não pagas (recuo no draft, odds).
+                     Não "correm": esperam o momento de serem cobradas.
+       O escudo vem junto: time na tela aparece com escudo. */
+    if ($action === 'painel') {
+        $league = strtoupper(trim($_GET['league'] ?? ''));
+        if ($league === '') {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe a liga']);
+            exit;
+        }
+        punBarrarLiga($league);
+
+        $st = $pdo->prepare('SELECT id, city, name, photo_url FROM teams WHERE league = ? ORDER BY name ASC');
+        $st->execute([$league]);
+        $times = $st->fetchAll(PDO::FETCH_ASSOC);
+
+        // Uma volta ao banco só, em vez de uma por time.
+        $st = $pdo->prepare("SELECT id, team_id, efeitos_json, ja_cumprida, punishment_label, motive, created_at
+                               FROM team_punishments
+                              WHERE league = ? AND reverted_at IS NULL AND type <> 'AVISO_TRADE'
+                           ORDER BY id DESC");
+        $st->execute([$league]);
+        $porTime = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $p) {
+            $porTime[(int)$p['team_id']][] = $p;
+        }
+
+        $saida = [];
+        foreach ($times as $t) {
+            $tid    = (int)$t['id'];
+            $ativos = punicaoEfeitosAtivos($pdo, $tid);
+
+            $pendentes = [];
+            foreach ($porTime[$tid] ?? [] as $p) {
+                if ((int)$p['ja_cumprida'] === 1) continue;
+                $efeitos = json_decode((string)$p['efeitos_json'], true);
+                if (!is_array($efeitos)) continue;
+                foreach ($efeitos as $e) {
+                    $nome = strtoupper(trim((string)($e['efeito'] ?? '')));
+                    $meta = PUNICAO_EFEITOS[$nome] ?? null;
+                    if (!$meta || $meta['duracao'] !== 'evento') continue;   // o que corre no tempo já está em ativos
+                    $pendentes[] = [
+                        'efeito'     => $nome,
+                        'label'      => $meta['label'],
+                        'tag'        => $meta['tag'],
+                        'modo'       => $meta['modo'],
+                        'valor'      => isset($e['valor']) ? (int)$e['valor'] : null,
+                        'punicao_id' => (int)$p['id'],
+                        'rotulo'     => $p['punishment_label'] ?: $p['motive'],
+                    ];
+                }
+            }
+
+            $saida[] = [
+                'team_id'   => $tid,
+                'nome'      => trim(($t['city'] ?? '') . ' ' . ($t['name'] ?? '')),
+                'logo'      => $t['photo_url'] ?: null,
+                'ativos'    => array_values(array_map(
+                                 fn($k, $v) => $v + ['efeito' => $k],
+                                 array_keys($ativos), $ativos)),
+                'pendentes' => $pendentes,
+                'total'     => count($porTime[$tid] ?? []),
+            ];
+        }
+
+        echo json_encode(['success' => true, 'liga' => $league, 'times' => $saida]);
+        exit;
+    }
+
     /* O QUADRO DE INFRAÇÕES DA LIGA — o que a tela nova oferece pra escolher.
        Antes o admin escolhia "motivo" (texto livre) e "consequência" (lista
        solta), sem nada ligando os dois. O edital já liga: cada infração tem a
@@ -517,6 +592,122 @@ if ($method === 'POST') {
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
             error_log('[punicoes] aplicar: ' . $e->getMessage());
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Erro ao aplicar a punição.']);
+        }
+        exit;
+    }
+
+    /* PUNIÇÃO DIRETA — o botão da central.
+     *
+     * O caminho do quadro ('aplicar') exige uma infração do edital, e é o
+     * certo pra quase tudo: ele conta reincidência e escolhe o degrau. Mas o
+     * admin também precisa poder dizer "derruba esse time 5 posições" sem
+     * procurar o artigo — foi esse pedido que criou a central.
+     *
+     * Por que não reusar a 'add' (a avulsa antiga): ela mexe direto nas
+     * colunas de ban em `teams` e NÃO grava `efeitos_json`, então as penas
+     * novas (recuo, odds, leilão, anulação) seriam rótulos sem efeito. Esta
+     * grava no mesmo formato do quadro e cumpre pela mesma régua, o que faz
+     * todo executor enxergá-la.
+     *
+     * Não conta reincidência de propósito: sem infração não há degrau, e
+     * inventar um poluiria a conta do edital. Quem quer reincidência usa o
+     * quadro.
+     */
+    if ($action === 'aplicar_direto') {
+        $teamId  = (int)($body['team_id'] ?? 0);
+        $efeito  = strtoupper(trim((string)($body['efeito'] ?? '')));
+        $motivo  = trim((string)($body['motivo'] ?? ''));
+        $notes   = trim((string)($body['notes'] ?? ''));
+        $duracao = strtoupper(trim((string)($body['duracao'] ?? 'TEMPORADA')));
+
+        if (!$teamId || !isset(PUNICAO_EFEITOS[$efeito])) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Informe o time e uma punição válida']);
+            exit;
+        }
+        $league = punLigaDoTime($pdo, $teamId);
+        punBarrarLiga($league);
+
+        $meta = PUNICAO_EFEITOS[$efeito];
+
+        /* A pena que pede número não pode entrar sem ele: "recua posições"
+           com valor vazio viraria uma punição que não faz nada, que é
+           exatamente o que a central veio consertar. */
+        $valor = isset($body['valor']) && $body['valor'] !== '' ? (int)$body['valor'] : null;
+        if ($meta['valor'] !== null && ($valor === null || $valor <= 0)) {
+            http_response_code(400);
+            echo json_encode(['success' => false, 'error' => 'Esta punição precisa de um número: ' . $meta['valor']]);
+            exit;
+        }
+
+        $m = punicaoMomentoDaLiga($pdo, (string)$league);
+        $v = $meta['duracao'] === 'periodo'
+            ? punicaoVigenciaDe($duracao, $m['temporada'], $m['ciclo'])
+            : ['vigencia' => 'EVENTO', 'desde' => null, 'ate' => null];
+
+        $efeitos = [[
+            'efeito'   => $efeito,
+            'valor'    => $valor,
+            'vigencia' => $v['vigencia'],
+            'desde'    => $v['desde'],
+            'ate'      => $v['ate'],
+        ]];
+        // Os dois efeitos que precisam saber em quem/no quê pegar.
+        if ($efeito === 'ANULACAO_TRADE') {
+            $efeitos[0]['trade_id']   = (int)($body['trade_id'] ?? 0);
+            $efeitos[0]['trade_tipo'] = ((string)($body['trade_tipo'] ?? '')) === 'multi' ? 'multi' : 'simples';
+        }
+        if ($efeito === 'PERDA_PICK_ESPECIFICA' && !empty($body['pick_id'])) {
+            $efeitos[0]['pick_id'] = (int)$body['pick_id'];
+        }
+
+        $jaCumprida = !empty($body['ja_cumprida']);
+
+        // DDL antes da transação — ver punicaoPrepararEsquemaDosEfeitos.
+        punicaoPrepararEsquemaDosEfeitos($pdo, $jaCumprida ? [] : $efeitos);
+
+        try {
+            $pdo->beginTransaction();
+            $rotulo = $motivo !== '' ? $motivo : $meta['label'];
+            $pdo->prepare('INSERT INTO team_punishments
+                    (team_id, league, type, effect_type, motive, punishment_label, notes,
+                     efeitos_json, vigencia, vigencia_desde, vigencia_ate, ja_cumprida, created_by)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([
+                    $teamId, $league, 'DIRETA', $efeito, $rotulo,
+                    punicaoEfeitosTexto($efeitos, $m['temporada'], $m['ciclo']),
+                    $notes ?: null,
+                    json_encode($efeitos, JSON_UNESCAPED_UNICODE),
+                    $v['vigencia'], $v['desde'], $v['ate'],
+                    $jaCumprida ? 1 : 0, (int)$user['id'],
+                ]);
+            $punicaoId = (int)$pdo->lastInsertId();
+
+            $avisos = [];
+            if (!$jaCumprida) {
+                $exec = punicaoExecutarEfeitos($pdo, $teamId, $punicaoId, $efeitos);
+                $avisos = $exec['avisos'];
+                if ($exec['regravar']) {
+                    $pdo->prepare('UPDATE team_punishments SET efeitos_json = ? WHERE id = ?')
+                        ->execute([json_encode($efeitos, JSON_UNESCAPED_UNICODE), $punicaoId]);
+                }
+            } else {
+                $avisos[] = 'Registrada como já cumprida: nada foi cobrado do time.';
+            }
+
+            /* O que o sistema NÃO executa sai dito com todas as letras. Não
+               mentir que o sistema fez o que não fez é a regra desta tela. */
+            if ($meta['modo'] === 'registra') {
+                $avisos[] = 'Esta punição fica registrada e aparece na tag do time, mas quem executa é você.';
+            }
+
+            $pdo->commit();
+            echo json_encode(['success' => true, 'punishment_id' => $punicaoId, 'avisos' => $avisos]);
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            error_log('[punicoes] aplicar_direto: ' . $e->getMessage());
             http_response_code(400);
             echo json_encode(['success' => false, 'error' => 'Erro ao aplicar a punição.']);
         }
