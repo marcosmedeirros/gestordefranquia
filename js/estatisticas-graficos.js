@@ -58,7 +58,13 @@
        gráfico, e a linha pareceria despencar sem ninguém ter perdido nada. */
     const maxTimes = Math.max(...DADOS.liga.map(i => i.posicao || 1), 2);
 
-    const W = 760, H = 320, ML = 34, MR = 14, MT = 14, MB = 26;
+    /* NO CELULAR O GRÁFICO PRECISA SER MAIS ALTO, não mais curto.
+       O SVG acompanha a largura do container, então a mesma proporção que
+       no desktop dá 760x320 dá 290x120 no telefone: dezesseis temporadas
+       espremidas numa tira em que nenhuma subida se distingue de uma
+       descida. Esticar o viewBox devolve a altura sem mexer no desenho. */
+    const estreito = (box.clientWidth || 760) < 560;
+    const W = 760, H = estreito ? 560 : 320, ML = 34, MR = 14, MT = 14, MB = 26;
     const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
                         : (W - ML - MR) * (temps.indexOf(t)) / (temps.length - 1));
     const py = p => MT + (H - MT - MB) * ((p - 1) / Math.max(1, maxTimes - 1));
@@ -130,7 +136,8 @@
     }
 
     const maxPts = Math.max(...serie.map(i => i.pontos), ...DADOS.media_liga.map(m => m.media), 1);
-    const W = 760, H = 300, ML = 30, MR = 14, MT = 14, MB = 26;
+    const estreito = (box.clientWidth || 760) < 560;
+    const W = 760, H = estreito ? 500 : 300, ML = 30, MR = 14, MT = 14, MB = 26;
     const faixa = (W - ML - MR) / serie.length;
     const larg = Math.min(34, faixa * 0.62);
     const px = i => ML + faixa * i + (faixa - larg) / 2;
@@ -249,6 +256,14 @@
 
     carregar(liga, meu);
   }
+
+  /* Girar o telefone atravessa o corte de 560px: sem isto o gráfico fica
+     com a altura da orientação anterior até alguém trocar de time. */
+  let t = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { if (DADOS) { desenharTrajetoria(); desenharPontos(); } }, 180);
+  });
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', iniciar);
