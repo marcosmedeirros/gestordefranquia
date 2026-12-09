@@ -514,6 +514,13 @@ try {
         .cen-ficha-estado.esperand { background: rgba(234,179,8,.12); color: #eab308; }
         .cen-ficha-estado.fim      { background: rgba(148,163,184,.12); color: #94a3b8; }
         .cen-ficha-estado.revert   { background: rgba(34,197,94,.12); color: #22c55e; }
+        /* Laranja, não cinza: pena escrita que nunca foi cobrada é dívida
+           em aberto, não assunto encerrado. */
+        .cen-ficha-estado.falhou   { background: rgba(249,115,22,.14); color: #f97316; }
+        .cen-tag.falhou {
+            background: rgba(249,115,22,.12); color: #f97316;
+            border-color: rgba(249,115,22,.30);
+        }
 
         .cen-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
         .cen-form-head { font-size: 13px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }

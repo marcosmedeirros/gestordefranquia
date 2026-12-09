@@ -364,10 +364,20 @@
       // O que corre no tempo: a tag diz até quando.
       t.ativos.forEach(a => tags.push(
         `<span class="cen-tag" title="${esc(a.label)} — ${esc(a.texto || '')}">${esc(a.tag || a.label)}</span>`));
-      // Pena de evento: ou já foi paga, ou está esperando o momento.
-      t.pendentes.forEach(p => tags.push(
-        `<span class="cen-tag ${p.cobrada ? 'paga' : 'evento'}" title="${esc(p.rotulo || p.label)}">
-           ${esc(p.tag || p.label)}${p.valor ? ' ' + p.valor : ''}${p.cobrada ? ' ✓' : ''}</span>`));
+      /* Pena de evento, pela mesma régua da ficha: paga, esperando um
+         gatilho que existe, na mão do admin, ou simplesmente não executada.
+         O card e a ficha do mesmo time discordando é pior que os dois
+         errados juntos — é não saber em qual acreditar. */
+      t.pendentes.forEach(p => {
+        const [classe, estado] = p.cobrada
+          ? ['paga', 'cumprida']
+          : p.modo === 'registra'  ? ['evento', 'você executa']
+          : ESPERA_EVENTO.has(p.efeito) ? ['evento', 'esperando o momento']
+          : ['falhou', 'não foi executada'];
+        tags.push(
+          `<span class="cen-tag ${classe}" title="${esc(p.rotulo || p.label)} — ${estado}">
+             ${esc(p.tag || p.label)}${p.valor ? ' ' + p.valor : ''}${p.cobrada ? ' ✓' : ''}</span>`);
+      });
 
       const logo = t.logo || '/img/default-team.png';
       return `<div class="cen-time${tags.length ? ' punido' : ''}" data-time="${t.team_id}" data-nome="${esc(t.nome)}" title="ver as punições deste time">
@@ -412,7 +422,7 @@
     /* Automática, de evento, e não consta cobrada: é de antes de o efeito
        ganhar executor. Nada vai cobrá-la — dizer "esperando o momento"
        prometeria uma cobrança que não vem. */
-    if (meta && meta.modo === 'aplica') return ['fim', 'não foi executada'];
+    if (meta && meta.modo === 'aplica') return ['falhou', 'não foi executada'];
     return ['fim', 'registrada'];
   }
 
