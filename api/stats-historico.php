@@ -32,6 +32,11 @@ if (!in_array($league, ['ELITE', 'NEXT', 'RISE', 'ROOKIE'], true)) {
     exit;
 }
 $teamId = (int)($_GET['team_id'] ?? 0);
+/* O segundo time existe pra comparar duas trajetorias nos mesmos eixos.
+   Duas telas lado a lado nao servem: escalas diferentes fazem a mesma
+   queda parecer maior num lado do que no outro. */
+$teamId2 = (int)($_GET['team_id2'] ?? 0);
+if ($teamId2 === $teamId) $teamId2 = 0;
 
 try {
     /* As temporadas da edição em andamento, em ordem. Uma liga sem sprint
@@ -107,7 +112,8 @@ try {
         $porTemporada[$n] = ($porTemporada[$n] ?? 0) + 1;
     }
 
-    $serie = [];     // a trajetória do time pedido
+    $serie  = [];    // a trajetória do time pedido
+    $serie2 = [];    // a do time comparado, quando há
     $liga  = [];     // a nuvem da liga: todo mundo, pro time ter contra o que se medir
     foreach ($linhas as $r) {
         [$est, $estLabel, $estN] = $estagioDe($r);
@@ -134,7 +140,8 @@ try {
             'estagio_n'   => $estN,
         ];
         $liga[] = $item;
-        if ($teamId && (int)$r['team_id'] === $teamId) $serie[] = $item;
+        if ($teamId  && (int)$r['team_id'] === $teamId)  $serie[]  = $item;
+        if ($teamId2 && (int)$r['team_id'] === $teamId2) $serie2[] = $item;
     }
 
     /* A média da liga por temporada: é a régua contra a qual a linha do time
@@ -151,6 +158,35 @@ try {
         $media[] = ['temporada' => (int)$n, 'media' => $cont[$n] ? round($s / $cont[$n], 2) : 0];
     }
 
+    /* A FORÇA DO ELENCO, temporada a temporada.
+       A posição final diz como terminou; isto diz com o que jogou. Os dois
+       juntos contam quando um elenco forte rendeu menos do que devia — e
+       separar as duas perguntas é o ponto de ter os dois gráficos.
+       O filtro é por season_id (não por season_number do próprio log), que
+       é o que amarra a temporada à edição em andamento. */
+    $ovr = [];
+    try {
+        $stO = $pdo->query("SELECT s.season_number, l.team_id,
+                                   ROUND(AVG(l.ovr), 1) AS media,
+                                   MAX(l.ovr) AS teto,
+                                   COUNT(*) AS jogadores
+                              FROM player_season_log l
+                              JOIN seasons s ON s.id = l.season_id
+                             WHERE s.id IN ($in) AND l.ovr IS NOT NULL AND l.team_id IS NOT NULL
+                          GROUP BY s.season_number, l.team_id");
+        foreach ($stO->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $ovr[] = [
+                'temporada' => (int)$r['season_number'],
+                'team_id'   => (int)$r['team_id'],
+                'media'     => (float)$r['media'],
+                'teto'      => (int)$r['teto'],
+                'jogadores' => (int)$r['jogadores'],
+            ];
+        }
+    } catch (Throwable $e) {
+        error_log('[stats-historico] ovr: ' . $e->getMessage());
+    }
+
     echo json_encode([
         'success'    => true,
         'league'     => $league,
@@ -158,6 +194,9 @@ try {
         'times'      => $times,
         'team_id'    => $teamId,
         'serie'      => $serie,
+        'serie2'     => $serie2,
+        'team_id2'   => $teamId2,
+        'ovr'        => $ovr,
         'liga'       => $liga,
         'media_liga' => $media,
     ]);
