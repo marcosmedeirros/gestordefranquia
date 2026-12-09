@@ -19,13 +19,22 @@
 (function () {
   'use strict';
 
-  /* Os selects de ordem, nas duas telas: leste_rank_N, oeste_rank_N e
-     geral_rank_N. */
-  const ALVO = 'select[name*="_rank_"]';
+  /* SÓ OS SELETORES DE TIME.
+     São as duas listas longas da tela: as vagas da ordem (leste_rank_N,
+     oeste_rank_N, geral_rank_N) e o time de cada prêmio, campeão e vice
+     (*_team_id) — todas com a liga inteira dentro.
+     O seletor de JOGADOR fica como está, de propósito: ele já abre com o
+     elenco de um time só, que é curto, e lá a lista pronta é mais rápida
+     que digitar. */
+  const ALVO = 'select[name*="_rank_"], select[name$="_team_id"]';
 
   /* "Pererês" tem que achar com "pereres", e "COY" com "coy". */
   const limpo = s => String(s || '')
     .normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+  /* A seta do form-select, redesenhada aqui porque ela também precisa ir
+     inline nos campos que herdam `background:` de um style do HTML. */
+  const CARET = "url(\"data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23999' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e\")";
 
   function estilo() {
     if (document.getElementById('cbtCss')) return;
@@ -35,12 +44,20 @@
        e some inteiro se este arquivo sair. */
     st.textContent = `
       .cbt { position: relative; flex: 1 1 auto; min-width: 0; }
+      /* A seta é o que diz "isto é um seletor, não uma caixa de texto" —
+         sem ela o campo some no meio dos outros e ninguém clica. É o mesmo
+         desenho do form-select, pra linha ficar igual às de cima. */
       .cbt-input {
-        width: 100%; border-radius: 10px; padding: .25rem .5rem;
+        width: 100%; border-radius: 10px; padding: .25rem 1.9rem .25rem .5rem;
         font-size: .875rem; line-height: 1.5;
-        background: #1a1a1a; color: #fff;
+        background: #1a1a1a; color: #fff; cursor: pointer;
         border: 1px solid var(--border-orange, rgba(249,115,22,.35));
+        background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23999' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+        background-repeat: no-repeat;
+        background-position: right .6rem center;
+        background-size: 13px 10px;
       }
+      .cbt.cbt-aberto .cbt-input { cursor: text; }
       .cbt-input::placeholder { color: #6b7280; }
       .cbt-input:focus {
         outline: none; border-color: var(--orange, #f97316);
@@ -68,6 +85,7 @@
 
   function enfeitar(sel) {
     if (sel._cbt) return;
+    if (sel.multiple) return;
     sel._cbt = true;
     estilo();
 
@@ -75,9 +93,28 @@
     box.className = 'cbt';
     const input = document.createElement('input');
     input.type = 'text';
-    input.className = 'cbt-input';
     input.placeholder = '— escolha ou digite —';
     input.autocomplete = 'off';
+
+    /* O CAMPO VESTE A ROUPA DO SELECT QUE ELE COBRE.
+       A tela tem dois visuais: as vagas da ordem usam classe (form-select
+       bg-dark border-orange) e os prêmios usam style inline (panel-3, borda
+       cinza, cantos menores). Herdar os dois é o que faz a busca passar
+       despercebida — um campo com cara própria no meio da coluna pareceria
+       outra coisa, de outra tela. */
+    input.className = 'cbt-input' + (sel.className ? ' ' + sel.className : '');
+    const styleDoSelect = sel.getAttribute('style') || '';
+    if (styleDoSelect) {
+      input.style.cssText = styleDoSelect;
+      /* A seta vem por último, senão o `background:` do style inline a
+         apaga — shorthand limpa o background-image. */
+      input.style.backgroundImage = CARET;
+      input.style.backgroundRepeat = 'no-repeat';
+      input.style.backgroundPosition = 'right .6rem center';
+      input.style.backgroundSize = '13px 10px';
+      input.style.paddingRight = '1.9rem';
+      input.style.cursor = 'pointer';
+    }
     box.appendChild(input);
 
     /* O select continua no DOM, logo ao lado: é ele que o formulário manda
@@ -86,6 +123,7 @@
     sel.style.display = 'none';
     /* O select tinha o flex da linha; agora quem ocupa o espaço é a caixa. */
     box.style.flex = sel.style.flex || '1 1 auto';
+    if (/width\s*:\s*100%/.test(styleDoSelect)) box.style.width = '100%';
 
     let lista = null;
     let marcado = -1;
@@ -113,6 +151,7 @@
 
     const fechar = () => {
       if (lista) { lista.remove(); lista = null; }
+      box.classList.remove('cbt-aberto');
       marcado = -1;
     };
 
@@ -126,6 +165,7 @@
     };
 
     const abrir = (texto) => {
+      box.classList.add('cbt-aberto');
       const busca = limpo(texto);
       const achados = disponiveis()
         .filter(t => !busca || limpo(t.n).includes(busca))
