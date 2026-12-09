@@ -9,6 +9,7 @@ require_once dirname(__DIR__) . '/backend/playoff_series.php';   // salvarPlayof
 require_once dirname(__DIR__) . '/backend/pontuacao_ranking.php'; // a régua de pontos do ranking
 require_once dirname(__DIR__) . '/backend/loteria_grupos.php';    // colunas e grupos da loteria
 require_once dirname(__DIR__) . '/backend/draft_swaps.php';       // draftAbertoDaLiga()
+require_once dirname(__DIR__) . '/backend/power_projecao.php';    // powerProjecaoGravar(): a projeção de cada temporada, guardada
 
 $action = $_GET['action'] ?? '';
 $method = $_SERVER['REQUEST_METHOD'];
@@ -1292,6 +1293,8 @@ try {
             // COMMIT/ROLLBACK que aparecesse. Garantir antes evita qualquer DDL
             // acontecer no meio da transação.
             ensurePlayerSeasonLogTable($pdo);
+            // Mesma razão da linha acima: CREATE TABLE comita sozinho no MySQL.
+            powerProjecaoGarantirEsquema($pdo);
 
             $pdo->beginTransaction();
             
@@ -1543,12 +1546,28 @@ try {
             }
 
             $pdo->commit();
-            
+
+            /* A PROJEÇÃO DA TEMPORADA QUE NASCE, guardada agora.
+               O power é calculado do elenco de agora e nunca foi salvo: no
+               fim da temporada, o elenco que gerou a projeção já não existe
+               e não havia registro de que ela tivesse existido. Aqui, com os
+               elencos montados e antes da primeira trade, é o único momento
+               em que esse número é a projeção — depois vira outra coisa.
+               Fora da transação e dentro de try: acessório não derruba a
+               criação da temporada. */
+            $projecaoGravada = 0;
+            try {
+                $projecaoGravada = powerProjecaoGravar($pdo, $league, (int)$seasonId, (int)$seasonNumber);
+            } catch (Throwable $e) {
+                error_log('[create_season] projecao do power: ' . $e->getMessage());
+            }
+
             $msgStats = $statsClonadas > 0 ? " Estatísticas: {$statsClonadas} clonadas da temporada anterior." : '';
             echo json_encode([
                 'success' => true,
                 'season_id' => $seasonId,
                 'stats_clonadas' => $statsClonadas,
+                'projecao_power' => $projecaoGravada,
                 'message' => "Temporada {$seasonNumber} criada! Picks: {$pickStats['created']} novas, {$pickStats['renamed']} ajustadas, {$pickStats['deleted']} removidas.{$msgStats}"
             ]);
             break;
