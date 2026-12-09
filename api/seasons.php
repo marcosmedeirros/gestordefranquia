@@ -3703,6 +3703,16 @@ try {
             recalcularTemporadasNaLiga($pdo, $league);
             congelarRankingDaSprint($pdo, $league, 'Fim da edição');
 
+            /* A tabela de punições, garantida AQUI FORA.
+               Era isto que quebrava a finalização: resetPunicoesEAvisosDaLiga
+               roda lá dentro da transação e trazia junto um CREATE TABLE IF
+               NOT EXISTS. DDL faz commit implícito no MySQL mesmo sem alterar
+               nada, então a transação morria no meio e o commit() estourava
+               "There is no active transaction" — com tudo já gravado e um 400
+               na cara do admin (09/12/2026, edição 1 da ROOKIE). */
+            require_once dirname(__DIR__) . '/backend/team_punishments.php';
+            garantirTabelaPunicoes($pdo);
+
             $pdo->beginTransaction();
             try {
                 // 1. Fecha a última temporada da edição (mesmo passo que advance_season já faz)

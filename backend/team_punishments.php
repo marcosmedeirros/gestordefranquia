@@ -48,9 +48,32 @@ function sqlSoPunicoes(string $alias = 'tp'): string
     return " AND {$col} NOT IN ({$lista})";
 }
 
-function resetPunicoesEAvisosDaLiga(PDO $pdo, string $league, ?int $triggeredBy = null): array
+/**
+ * Garante a team_punishments SEM rodar DDL à toa.
+ *
+ * Isto morava dentro de resetPunicoesEAvisosDaLiga, como um CREATE TABLE IF
+ * NOT EXISTS solto. Parecia inofensivo porque a tabela sempre existe e o
+ * comando não muda nada — mas no MySQL **todo DDL faz commit implícito,
+ * mesmo quando não altera coisa alguma**. Como o fim de edição chama esta
+ * função de dentro de uma transação, o CREATE commitava a transação no meio,
+ * e o $pdo->commit() lá do fim estourava "There is no active transaction":
+ * o trabalho ficava gravado e o admin via um 400 vermelho (09/12/2026, ao
+ * fechar a edição 1 da ROOKIE).
+ *
+ * O SHOW TABLES é consulta, não DDL, e não commita nada. Com ele o CREATE só
+ * roda na primeira instalação — onde não há transação aberta pra quebrar.
+ * Mesmo assim, quem chama de dentro de transação deve chamar ESTA função
+ * ANTES do beginTransaction. @see api/seasons.php (finalize_sprint)
+ */
+function garantirTabelaPunicoes(PDO $pdo): void
 {
+    static $pronta = false;
+    if ($pronta) return;
     try {
+        if ($pdo->query("SHOW TABLES LIKE 'team_punishments'")->fetchColumn()) {
+            $pronta = true;
+            return;
+        }
         $pdo->exec("CREATE TABLE IF NOT EXISTS team_punishments (
             id INT AUTO_INCREMENT PRIMARY KEY,
             team_id INT NOT NULL,
@@ -74,7 +97,13 @@ function resetPunicoesEAvisosDaLiga(PDO $pdo, string $league, ?int $triggeredBy 
             INDEX idx_punishments_team (team_id),
             INDEX idx_punishments_type (type)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;");
+        $pronta = true;
     } catch (Throwable $e) {}
+}
+
+function resetPunicoesEAvisosDaLiga(PDO $pdo, string $league, ?int $triggeredBy = null): array
+{
+    garantirTabelaPunicoes($pdo);
 
     $stmtCount = $pdo->prepare("
         SELECT COUNT(*) FROM team_punishments tp
