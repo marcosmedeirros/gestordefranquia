@@ -1083,7 +1083,7 @@ async function showFinalizarSprint(league) {
             <div class="panel-title"><i class="bi bi-flag-fill" style="color:#ef4444"></i> Finalizar Edição — ${league}</div>
             <p style="color:var(--text-2);font-size:13px;margin-bottom:4px">Última temporada da edição: <strong style="color:var(--red)">${seasonLabel}</strong></p>
             <p style="color:#22c55e;font-size:13px;margin-bottom:16px">
-                <i class="bi bi-check-circle-fill me-1"></i>Pontuação registrada. O sprint pode ser finalizado.
+                <i class="bi bi-check-circle-fill me-1"></i>Pontuação registrada. A edição pode ser finalizada.
             </p>
             <div style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:13px;color:var(--text)">
                 <div style="font-weight:700;color:#ef4444;margin-bottom:8px"><i class="bi bi-exclamation-triangle-fill me-1"></i>Isso é irreversível. Ao finalizar:</div>
