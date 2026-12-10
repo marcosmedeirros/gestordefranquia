@@ -855,7 +855,7 @@ label{display:block;font-size:12px;color:var(--txt2);margin-bottom:5px;font-weig
    pro rodapé no celular. */
 .banco-vert .banco-lista,
 .mesa-bloco .troca-banco{display:grid;gap:6px;max-height:none;overflow:visible;
-  grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+  grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
 /* O BANCO DA PARTIDA É O MESMO CARTÃO DA ESCALAÇÃO, e por isso divide o
    estilo em vez de copiá-lo: são duas telas pra fazer a mesma coisa —
    escolher quem entra — e se o desenho divergir a mão tem que reaprender
