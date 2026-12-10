@@ -31,14 +31,21 @@ try {
     /* Sem temporada pedida, a última que tem estatística — e não a última
        que existe: uma temporada recém-criada ainda não tem número nenhum, e
        a tela abriria vazia em todo começo de temporada. */
+    /* SÓ A EDIÇÃO EM ANDAMENTO: o season_number recomeça a cada edição, e
+       a tabela guarda a liga inteira. Sem o recorte, a lista de temporadas
+       mistura edições e a 5 de uma aparece junto da 5 da outra. */
+    $edicao = statsEdicaoAtivaSql($league);
+
     if ($temporada <= 0) {
-        $st = $pdo->prepare('SELECT MAX(season_number) FROM player_season_stats WHERE league = ? AND games > 0');
+        $st = $pdo->prepare("SELECT MAX(season_number) FROM player_season_stats
+                              WHERE league = ? AND games > 0 AND season_id IN $edicao");
         $st->execute([$league]);
         $temporada = (int)($st->fetchColumn() ?: 0);
     }
 
-    $st = $pdo->prepare('SELECT DISTINCT season_number FROM player_season_stats
-                          WHERE league = ? AND games > 0 ORDER BY season_number DESC');
+    $st = $pdo->prepare("SELECT DISTINCT season_number FROM player_season_stats
+                          WHERE league = ? AND games > 0 AND season_id IN $edicao
+                       ORDER BY season_number DESC");
     $st->execute([$league]);
     $temporadas = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
 
@@ -59,6 +66,7 @@ try {
                                JOIN players p ON p.id = s.player_id
                           LEFT JOIN teams t ON t.id = s.team_id
                               WHERE s.league = :lg AND s.season_number = :t
+                                AND s.season_id IN $edicao
                                 AND s.games >= :min AND s.$col IS NOT NULL
                            ORDER BY s.$col DESC, s.games DESC, p.name ASC
                               LIMIT 3");

@@ -150,11 +150,16 @@ try {
     if (preg_match('/\b(ovr|overall|geral|melhor jogador|melhores jogadores)\b/', $q)) {
         $ordem = $asc ? 'ASC' : 'DESC';
         $filtroT = $temporada !== null ? 'AND l.season_number = :t' : '';
+        /* SÓ A EDIÇÃO EM ANDAMENTO. O log guarda a liga inteira desde o
+           começo, e o season_number recomeça a cada edição: sem este
+           recorte, "maiores OVR" somava elencos de um jogo que já foi
+           desmontado — 4.675 linhas só na ELITE. */
+        $edicao = statsEdicaoAtivaSql($league);
         $sql = "SELECT l.player_name AS nome, l.ovr AS valor, l.season_number, l.age,
                        t.photo_url, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS time
                   FROM player_season_log l
              LEFT JOIN teams t ON t.id = l.team_id
-                 WHERE l.league = :lg AND l.ovr IS NOT NULL $filtroT
+                 WHERE l.league = :lg AND l.ovr IS NOT NULL AND l.season_id IN $edicao $filtroT
               ORDER BY l.ovr $ordem, l.player_name ASC
                  LIMIT $limite";
         $st = $pdo->prepare($sql);
@@ -174,7 +179,7 @@ try {
         $resposta['entendi']   = true;
         $resposta['tipo']      = 'jogador';
         $resposta['titulo']    = $asc ? 'Menores OVR' : 'Maiores OVR';
-        $resposta['subtitulo'] = "{$league}" . ($temporada !== null ? " · temporada {$temporada}" : ' · todas as temporadas');
+        $resposta['subtitulo'] = "{$league}" . ($temporada !== null ? " · temporada {$temporada}" : ' · todas as temporadas') . ' · edição atual';
         $resposta['unidade']   = 'OVR';
         $resposta['linhas']    = $linhas;
         echo json_encode($resposta);
@@ -199,13 +204,15 @@ try {
     $col   = $meta['coluna'];          // do catálogo, nunca do texto
     $ordem = $asc ? 'ASC' : 'DESC';
     $filtroT = $temporada !== null ? 'AND s.season_number = :t' : '';
+    $edicao  = statsEdicaoAtivaSql($league);   // mesma razão do OVR acima
 
     $sql = "SELECT p.name AS nome, s.$col AS valor, s.season_number, s.games,
                    t.photo_url, TRIM(CONCAT(COALESCE(t.city,''),' ',t.name)) AS time
               FROM player_season_stats s
               JOIN players p ON p.id = s.player_id
          LEFT JOIN teams t ON t.id = s.team_id
-             WHERE s.league = :lg AND s.games >= :min AND s.$col IS NOT NULL $filtroT
+             WHERE s.league = :lg AND s.season_id IN $edicao
+                               AND s.games >= :min AND s.$col IS NOT NULL $filtroT
           ORDER BY s.$col $ordem, s.games DESC, p.name ASC
              LIMIT $limite";
     $st = $pdo->prepare($sql);
@@ -227,6 +234,7 @@ try {
     $resposta['tipo']      = 'jogador';
     $resposta['titulo']    = ($asc ? 'Menores médias de ' : 'Maiores médias de ') . mb_strtolower($meta['label']);
     $resposta['subtitulo'] = "{$league}" . ($temporada !== null ? " · temporada {$temporada}" : ' · todas as temporadas')
+                           . ' · edição atual'
                            . ($minJogos > 1 ? " · mínimo de {$minJogos} jogos" : ' · sem mínimo de jogos');
     $resposta['unidade']   = $meta['curto'];
     $resposta['linhas']    = $linhas;

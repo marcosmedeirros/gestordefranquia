@@ -99,3 +99,26 @@ function statsNormalizar(string $s): string
             'a','a','a','a','a','e','e','e','e','i','i','i','i','o','o','o','o','o','u','u','u','u','c','n'];
     return trim(mb_strtolower(str_replace($de, $pra, $s)));
 }
+
+/**
+ * AS TEMPORADAS DA EDIÇÃO EM ANDAMENTO, como subconsulta.
+ *
+ * O season_number recomeça a cada edição, e as tabelas de jogador guardam a
+ * história inteira da liga: filtrar por `season_number = 5` traz a quinta
+ * temporada de todas as edições que já existiram, somadas sem aviso. Na
+ * ELITE isso são 4.675 linhas de elencos de um jogo que já foi desmontado
+ * entrando no ranking de OVR da edição atual.
+ *
+ * O recorte certo é por season_id. Sem edição ativa, vale a mais recente —
+ * senão a liga fica sem nenhuma estatística entre uma edição e outra.
+ *
+ * Devolve SQL para usar em `... AND season_id IN (...)`, sem parâmetros: a
+ * liga entra escapada aqui dentro, já validada contra a lista fechada.
+ */
+function statsEdicaoAtivaSql(string $league): string
+{
+    if (!in_array($league, ['ELITE', 'NEXT', 'RISE', 'ROOKIE'], true)) $league = 'ELITE';
+    return "(SELECT id FROM seasons WHERE league = '$league' AND sprint_id = COALESCE(
+                (SELECT id FROM sprints WHERE league = '$league' AND status = 'active' ORDER BY id DESC LIMIT 1),
+                (SELECT MAX(sprint_id) FROM seasons WHERE league = '$league')))";
+}
