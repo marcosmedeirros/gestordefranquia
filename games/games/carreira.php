@@ -833,6 +833,12 @@ label{display:block;font-size:12px;color:var(--txt2);margin-bottom:5px;font-weig
 .banco-vert .reserva{position:relative;width:auto;flex-direction:column;align-items:center;
   gap:1px;padding:7px 6px 6px;text-align:center;min-height:62px;justify-content:center}
 .banco-vert .reserva .r-ovr{font-size:15px;line-height:1.1;min-width:0}
+/* A MESMA ESCALA DE COR DO RESTO DO JOGO (.ovr.b / .ovr.m): verde pra 80+,
+   amarelo pro 70. O cartao usa .r-ovr e nao .ovr, entao as regras de la nao
+   alcancam estas -- e sem isso o banco inteiro saia num branco so, sem
+   dizer quem e o bom reserva. */
+.banco-vert .reserva .r-ovr.b{color:var(--verde-claro)}
+.banco-vert .reserva .r-ovr.m{color:var(--amarelo)}
 .banco-vert .reserva .r-nome{max-width:none;flex:none;font-size:10.5px;font-weight:700;
   line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;
   -webkit-box-orient:vertical;overflow:hidden;color:var(--txt2)}
