@@ -297,8 +297,11 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         elseif ($estado && $acao === 'vender') {
+            /* O comprador não vem mais do formulário: futCarreiraVender
+               escolhe um clube de verdade. O texto aqui é só o que sobra se
+               nenhum clube couber na janela — @see futCompradorPara. */
             $r = futCarreiraVender($estado, (string)($_POST['jogador'] ?? ''),
-                                   (float)($_POST['oferta'] ?? 0), (string)($_POST['comprador'] ?? 'um clube'));
+                                   (float)($_POST['oferta'] ?? 0), 'outro clube');
             $estado = $r['estado'];
             // Vender pela aba Mercado conta igual: @see o aceitar de proposta.
             if ($r['ok']) $estado = futDesafiosConferir($estado)['estado'];
@@ -3711,7 +3714,6 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
                 <input type="hidden" name="aba" value="elenco">
                 <input type="hidden" name="jogador" value="<?= h($j['nome']) ?>">
                 <input type="hidden" name="oferta" value="<?= $v ?>">
-                <input type="hidden" name="comprador" value="um clube interessado">
                 <button class="btn sec peq" type="submit">Vender</button>
               </form>
               <?php endif; ?>
