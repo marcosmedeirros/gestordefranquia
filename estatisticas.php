@@ -663,7 +663,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
    atenção com a nuvem da liga e nenhuma se lê. */
 .gx-cmp{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
 .gx-outro.fraco{opacity:.08}
-.gx-chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0 2px}
+.gx-chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:14px 0 18px}
 .gx-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);
          border:1px solid var(--c);border-radius:999px;padding:4px 6px 4px 8px;font-size:11.5px;color:var(--text-2)}
 .gx-chip::before{content:'';width:12px;height:2px;background:var(--c);border-radius:2px;display:inline-block}
