@@ -225,7 +225,7 @@ class Installer
      */
     private const TARGET_DAYS = 82;
 
-    /** O calendário do método do círculo. Público porque o Minha Temporada (jogo
+    /** O calendário do método do círculo. Público porque o FBA Simulator (jogo
      *  do /games) monta o calendário da FBA com ele. @see games/core/temporada_liga.php */
     public static function buildSchedule(array $teamIds): array
     {

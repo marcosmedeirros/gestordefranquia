@@ -2,7 +2,7 @@
 /**
  * A PONTE ENTRE O MINHA TEMPORADA E O MOTOR DO SIMULADOR.
  *
- * O Minha Temporada é um jogo do /games, com tela própria, card próprio e
+ * O FBA Simulator é um jogo do /games, com tela própria, card próprio e
  * save próprio. O que ele NÃO tem é motor de basquete — e não vai ter, porque
  * já existe um pronto e testado em /simulador: simulação por posses, box
  * score, classificação, play-in, playoffs, líderes e prêmios.

@@ -32,16 +32,6 @@ $__sbCurrent = basename($_SERVER['SCRIPT_NAME'] ?? '');
 <?php
 $__sbIsAdmin = !empty($user['id']) && hasAdminAccess($pdo, (int)$user['id']);
 
-/* Avisos do FBAX no menu. A conta é um COUNT num índice e devolve zero diante
-   de qualquer erro — este arquivo entra em TODA página do site, e um badge
-   não vale derrubar o menu de ninguém. */
-$__sbFbax = 0;
-try {
-    require_once __DIR__ . '/../backend/fbax_avisos.php';
-    $__sbFbax = fbaxAvisosNaoLidos($pdo, (int)($user['id'] ?? 0));
-} catch (Throwable $e) {
-    $__sbFbax = 0;
-}
 // Observar liga é só do admin geral — admin de liga já vê a própria liga
 // inteira, "ver outra liga" não é dele.
 $__sbIsGlobalAdmin = !empty($user['id']) && hasGlobalAdminAccess($pdo, (int)$user['id']);
@@ -55,7 +45,6 @@ echo observadorBarra($pdo, $user ?? null);
 // No modo observador a liga da TELA é a observada, e não a do time do
 // admin — senão o menu continuaria montado pra liga dele.
 $__sbLigaObs = observadorLiga();
-$__sbIsElite = (($__sbLigaObs ?? $team['league'] ?? $user['league'] ?? '') === 'ELITE');
 
 // Draft Inicial (initdraft) ativo: item no menu.
 // - Da liga do usuário: aparece abaixo de "Draft".
@@ -137,9 +126,8 @@ if (!function_exists('sbActive')) {
         <?php if ($__sbMyInitDraft): ?>
         <a href="/initdraftselecao.php?token=<?= urlencode($__sbMyInitDraft['access_token']) ?>"<?= sbActive('initdraftselecao.php', $__sbCurrent) ?>><i class="bi bi-stars"></i> Draft Inicial</a>
         <?php endif; ?>
-        <?php if ($__sbIsElite): ?>
-        <a href="/cap.php"<?= sbActive('cap.php', $__sbCurrent) ?>><i class="bi bi-cash-stack"></i> Salário Cap</a>
-        <?php endif; ?>
+        <?php /* SALÁRIO CAP SAIU DO MENU (10/12/2026, pedido dele). A tela
+           segue de pé em /cap.php, só sem item aqui. */ ?>
         <?php if ($__sbLotteryVisible): ?>
         <a href="/lottery.php"<?= sbActive('lottery.php', $__sbCurrent) ?>><i class="bi bi-shuffle"></i> Loteria</a>
         <?php endif; ?>
@@ -153,24 +141,16 @@ if (!function_exists('sbActive')) {
            A tela continua de pé em /timeline.php, só não tem mais item no
            menu: o lugar dela na seção Liga passou a valer mais pro Clube,
            que é onde a galera está marcando coisa. */ ?>
-        <a href="/clube.php"<?= sbActive('clube.php', $__sbCurrent) ?>><i class="bi bi-collection-fill"></i> Clube FBA</a>
-        <?php /* FBAX (/fbax.php): o Timeline refeito em formato de Twitter, em
-           02/10/2026. Entrou no menu no mesmo dia: enquanto o acesso dependia
-           de alguém lembrar o endereço, a tela não ia virar hábito de
-           ninguém. A tela velha segue de pé em /timeline.php, fora do menu. */ ?>
-        <a href="/fbax.php"<?= sbActive('fbax.php', $__sbCurrent) ?>>
-            <i class="bi bi-chat-square-text-fill"></i> FBAX
-            <?php if ($__sbFbax): /* O número é só o que é SEU: resposta ao seu
-                     post e marcação do seu time. Contar post novo da liga
-                     deixaria o badge sempre aceso, e badge sempre aceso é
-                     badge que ninguém olha. */ ?>
-            <span class="sb-badge"><?= $__sbFbax > 99 ? '99+' : (int)$__sbFbax ?></span>
-            <?php endif; ?>
-        </a>
-        <?php /* Voltou ao menu em 24/08/2026: com a escala das lives entrando
-           no calendário, ele deixou de ser só datas da liga e passou a ser
-           onde a pessoa vê que foi escalada. */ ?>
-        <a href="/calendario.php"<?= sbActive('calendario.php', $__sbCurrent) ?>><i class="bi bi-calendar3"></i> Calendário</a>
+        <?php /* CLUBE FBA SAIU DO MENU (10/12/2026, pedido dele). A tela
+           segue de pé em /clube.php, com as abas de série, música, filme e
+           livro — só sem item aqui. */ ?>
+        <?php /* FBAX SAIU DO MENU (10/12/2026, pedido dele). A tela segue de
+           pé em /fbax.php, e o COUNT de avisos não lidos saiu junto: era uma
+           consulta em toda página do site pra alimentar um badge que não
+           existe mais. */ ?>
+        <?php /* CALENDÁRIO SAIU DO MENU (10/12/2026, pedido dele). Esteve
+           aqui desde 24/08/2026, quando a escala das lives passou a cair
+           nele. A tela segue de pé em /calendario.php. */ ?>
         <a href="/games.php"<?= sbActive('games.php', $__sbCurrent) ?>><i class="bi bi-controller"></i> Games</a>
         <?php /* Playoffs da ELITE: tela existe (/playoffs-elite.php), mas fora
            do menu a pedido dele — é de uma liga só, e o menu é de todo mundo. */ ?>

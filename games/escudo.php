@@ -4,7 +4,7 @@
  *
  * Os escudos dos times são as fotos que os GMs subiram no site, no tamanho
  * em que subiram: há arquivos de 7,7 MB na pasta, e a pasta inteira pesa
- * 233 MB. A tela do Minha Temporada desenha esses escudos em 23 a 82
+ * 233 MB. A tela do FBA Simulator desenha esses escudos em 23 a 82
  * pixels — baixar sete megabytes para pintar um quadradinho de 23px é o
  * que fazia a lista de 32 times demorar a aparecer.
  *

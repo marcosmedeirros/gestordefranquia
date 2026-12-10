@@ -198,7 +198,7 @@ $cor = fn($c, $padrao = '#334155') => preg_match('/^#[0-9a-f]{6}$/i', trim((stri
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Minha Temporada · FBA</title>
+<title>FBA Simulator · FBA</title>
 <meta name="theme-color" content="#04060c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -714,7 +714,7 @@ tr.corte td{border-bottom:1px dashed var(--linha2)}
   <a class="voltar" href="/games.php" title="Voltar aos games"><i class="bi bi-arrow-left"></i></a>
   <div class="marca">
     <span class="slab"><b>FBA</b></span>
-    <span class="resto">Minha Temporada</span>
+    <span class="resto">FBA Simulator</span>
   </div>
   <span class="saldo"><i class="bi bi-coin"></i><b><?= number_format($moedas, 0, ',', '.') ?></b></span>
 </header>

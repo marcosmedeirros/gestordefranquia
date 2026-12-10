@@ -604,7 +604,8 @@ $jogosDiarios = [
     ['key' => 'memoria',   'nome' => 'Memória',     'sub' => 'Ache os pares',       'icone' => 'bi-grid-3x3-gap-fill','cor' => '#a855f7'],
     ['key' => 'bomba',     'nome' => 'Bomba',       'sub' => 'Ache os diamantes',   'icone' => 'bi-gem',              'cor' => '#ef4444'],
     ['key' => 'quemsoueu', 'nome' => 'Quem Sou Eu?','sub' => 'Descubra pelas dicas','icone' => 'bi-question-circle',  'cor' => '#3b82f6'],
-    ['key' => 'quizdodia', 'nome' => 'Quiz do Dia', 'sub' => 'Vote com a maioria', 'icone' => 'bi-chat-square-quote','cor' => '#eab308'],
+    /* QUIZ DO DIA SAIU DA GRADE (10/12/2026, pedido dele). O jogo segue de
+       pé: ainda abre por /games.php?game=quizdodia, só não tem mais card. */
 ];
 // O Copero é o primeiro da lista porque é o mais fundo dos daqui — uma
 // carreira que continua de onde parou, meses depois — e porque a seção
@@ -620,22 +621,12 @@ $jogosDiarios = [
 // também vem por `href` — é página inteira em /games/games/, e não passa pelo
 // carregador index.php?game=.
 $jogosLivres = [
-    // Fantasy FBA: o Cartola da ELITE. Página própria na raiz (/fantasy.php),
-    // por isso também vem por `href`. Primeiro da grade: é o jogo da temporada.
-    ['href' => '/fantasy.php', 'nome' => 'Fantasy FBA',
-     'sub'  => 'Escale e dispute ligas', 'icone' => 'bi-stars', 'cor' => '#fc0025'],
-    /* ── O escaleAi ENTROU NA GRADE (20/10/2026) ───────────────────────
-       Estreou só por link, e o que segurava o card era o nome: "Fantasy
-       NBA" ao lado de "Fantasy FBA" mandava a liga escolher entre dois
-       jogos que ela ainda não sabia que eram diferentes. Rebatizado, o
-       problema sumiu — e logo abaixo do Fantasy FBA é justamente onde ele
-       deve ficar, porque quem escala um é quem escala o outro.
-
-       O subtítulo diz "jogadores reais" porque é essa a diferença que
-       importa: o Fantasy FBA é com os elencos da liga, este é com a NBA.
-       @see escaleai.php */
-    ['href' => '/escaleai.php', 'nome' => 'escaleAi',
-     'sub'  => 'Escale jogadores reais da NBA', 'icone' => 'bi-clipboard-check-fill', 'cor' => '#fb923c'],
+    /* FANTASY FBA SAIU DA GRADE (10/12/2026, pedido dele). Era o primeiro
+       card daqui. A tela segue de pé em /fantasy.php, com o cron e as
+       tabelas intactos — saiu o card, não o jogo. */
+    /* O escaleAi SAIU DA GRADE (10/12/2026, pedido dele). Esteve aqui
+       desde 20/10/2026. A tela segue de pé em /escaleai.php — o cron, o
+       backend e as tabelas continuam com o nome fantasy_nba. */
     /* SÉRIES SAIU DO GAMES em 30/09/2026 e virou o Clube FBA (/clube.php),
        com item próprio no menu lateral. Não volta como card daqui: o Games é
        partida — entra, joga, sai com placar — e o Clube é acervo, que só faz
@@ -661,20 +652,9 @@ $jogosLivres = [
      'sub'  => 'Draft da NBA e uma temporada', 'icone' => 'bi-layers-fill', 'cor' => '#a855f7'],
     /* LENDAS DA QUADRA segue só por link (pedido do Victor, 09/10/2026):
        /games/games/lendas.php — o RPG de tabuleiro com duelo online. */
-    /* POKÉMON PVP ENTROU NA GRADE (18/11/2026). Nasceu em 17/11 e passou um
-       dia só por link.
-
-       É o único jogo daqui em que os dois jogam AO MESMO TEMPO: cada um
-       manda a escolha escondida e o turno resolve quando as duas chegam.
-       Por isso ele tem as duas portas — contra a máquina pra aprender, e
-       contra outro GM valendo moeda, em que o vencedor leva as duas
-       entradas.
-
-       Fica ao lado do FBA Draft e do Hoops porque divide com eles a mesma
-       ideia de coleção: lá são cartas de jogador, aqui são os bichos que
-       você compra na loja e escala pra batalha. */
-    ['href' => '/games/games/pokemonpvp.php', 'nome' => 'Pokémon PVP',
-     'sub'  => 'Batalhe contra outro GM', 'icone' => 'bi-circle-half', 'cor' => '#ef4444'],
+    /* POKÉMON PVP SAIU DA GRADE (10/12/2026, pedido dele). Esteve aqui
+       desde 18/11/2026. A tela segue de pé em /games/games/pokemonpvp.php,
+       com as cartas, a loja e o duelo valendo moeda. */
     // A Copa é do momento: enquanto tem uma rolando, ela é o que a galera vem
     // fazer. Fica logo no começo por isso, e não por ser nova.
     ['href' => '/games/games/copamundo.php', 'nome' => 'Copa do Mundo',
@@ -697,7 +677,7 @@ $jogosLivres = [
        O motor é o do /simulador (simulação por posses, playoffs, prêmios) —
        o jogo é daqui: tela própria, save próprio, e não aparece no "Meus
        saves" de lá. @see games/core/temporada.php */
-    ['href' => '/games/games/temporada.php', 'nome' => 'Minha Temporada',
+    ['href' => '/games/games/temporada.php', 'nome' => 'FBA Simulator',
      'sub'  => 'Leve um time da FBA ao título', 'icone' => 'bi-calendar3', 'cor' => '#f97316'],
     ['key' => 'buildplayer','nome' => 'Build-A-Player','sub' => 'Monte a lenda perfeita','icone' => 'bi-tools',      'cor' => '#f97316'],
     ['key' => 'dreamteam', 'nome' => 'Starting5x5', 'sub' => 'Monte o time e dispute','icone' => 'bi-people-fill',  'cor' => '#6366f1'],

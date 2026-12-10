@@ -79,7 +79,7 @@ function temporadaCriar(int $uid, string $liga, int $fbaTeamId, string $gmNome):
 
         League::setGmTeam((int) $time['id']);
         Database::setMeta('gm_name', trim($gmNome) !== '' ? trim($gmNome) : 'GM');
-        Database::setMeta('save_name', 'Minha Temporada · ' . $liga);
+        Database::setMeta('save_name', 'FBA Simulator · ' . $liga);
         Database::setMeta('difficulty', 'normal');
         Database::setMeta('phase', 'regular');
 
