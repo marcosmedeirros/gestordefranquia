@@ -640,6 +640,40 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .gx-amostraB{display:inline-block;width:14px;height:0;border-top:2px dashed #60a5fa;margin-right:6px;vertical-align:middle}
 #gxTimeB{background:var(--panel-2);border:1px solid var(--border-md);color:var(--text-2);border-radius:8px;padding:7px 10px;font-size:12.5px;cursor:pointer;max-width:200px}
 @media(max-width:860px){.ld-grid{grid-template-columns:1fr}.ld-top select{margin-left:0}}
+
+/* O BALÃO QUE SEGUE O MOUSE. O <title> do SVG demora um segundo, some
+   sozinho e mostra um ponto de cada vez -- o contrário do que serve num
+   gráfico de comparação. Fica no body pra não ser cortado pelo overflow do
+   painel, e não pega o mouse pra não fugir de si mesmo. */
+.gx-tip{position:fixed;z-index:9999;pointer-events:none;opacity:0;transform:translateY(4px);
+        transition:opacity .13s ease,transform .13s ease;
+        background:var(--panel);border:1px solid var(--border-md);border-radius:10px;
+        padding:9px 11px;box-shadow:0 10px 30px rgba(0,0,0,.45);max-width:290px}
+.gx-tip.on{opacity:1;transform:translateY(0)}
+.gx-tip-cab{font-family:'Oswald',sans-serif;font-size:12px;font-weight:600;letter-spacing:.3px;
+            color:var(--text);margin-bottom:6px}
+.gx-tip-linha{display:grid;grid-template-columns:9px 1fr;gap:6px;align-items:baseline;margin-top:4px}
+.gx-tip-linha i{width:9px;height:9px;border-radius:50%;display:block;margin-top:3px}
+.gx-tip-linha b{font-size:11.5px;font-weight:600;color:var(--text);grid-column:2}
+.gx-tip-linha span{font-size:11px;color:var(--text-3);grid-column:2}
+.gx-tip-rodape{margin-top:6px;padding-top:5px;border-top:1px solid var(--border);font-size:10.5px;color:var(--text-3)}
+.gx-guia{stroke:var(--text-3);stroke-width:1;stroke-dasharray:3 3;opacity:0;transition:opacity .1s ease}
+
+/* AS LINHAS DOS COMPARADOS. Três cores, e não mais: a quarta já disputa
+   atenção com a nuvem da liga e nenhuma se lê. */
+.gx-cmp{fill:none;stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.gx-outro.fraco{opacity:.08}
+.gx-chips{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin:10px 0 2px}
+.gx-chip{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2);
+         border:1px solid var(--c);border-radius:999px;padding:4px 6px 4px 8px;font-size:11.5px;color:var(--text-2)}
+.gx-chip::before{content:'';width:12px;height:2px;background:var(--c);border-radius:2px;display:inline-block}
+.gx-chip img{width:16px;height:16px;object-fit:contain}
+.gx-chip button{background:none;border:none;color:var(--text-3);cursor:pointer;font-size:15px;line-height:1;padding:0 2px}
+.gx-chip button:hover{color:var(--red)}
+.gx-add{background:var(--panel-2);border:1px dashed var(--border-md);color:var(--text-3);
+        border-radius:999px;padding:5px 10px;font-size:11.5px;cursor:pointer}
+.gx-add:hover{border-color:var(--text-2);color:var(--text-2)}
+.gx-limite{font-size:11px;color:var(--text-3)}
 .leagues-grid{display:block}
 
 /* Card */
@@ -741,10 +775,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
     <div class="gx-sel">
       <img id="gxLogo" src="/img/default-team.png" alt="">
       <select id="gxTime"></select>
-      <select id="gxTimeB" title="comparar com outro time"></select>
     </div>
     <div class="gx-sub">Onde terminou cada temporada e quanto pontuou, dentro desta edição.</div>
   </div>
+
+  <div class="gx-chips" id="gxCmp"></div>
 
   <div class="gx-kpis" id="gxResumo"></div>
 
@@ -759,7 +794,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
       <span><i style="background:#60a5fa"></i>Semifinal</span>
       <span><i style="background:#34d399"></i>Primeira rodada</span>
       <span><i style="background:#64748b"></i>Fora dos playoffs</span>
-      <span id="gxRotuloB"></span>
     </div>
   </div>
 
