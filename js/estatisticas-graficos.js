@@ -671,6 +671,11 @@
     const temps = (DADOS.temporadas || []).slice().sort((a, b) => a - b);
     if (!temps.length) { caixa.innerHTML = '<div class="gx-vazio">Sem temporadas nesta edição.</div>'; return; }
 
+    /* No modo ranking a posição não vem da temporada: vem do acumulado da
+       edição até ali. É a mesma conta do gráfico de subida no ranking. */
+    const rk = gdModo === 'rank' ? rankingPorTemporada() : null;
+    const noRank = (tid, n) => rk?.linhas[tid]?.find(x => x.temporada === n)?.posicao ?? null;
+
     /* Indexa por time e temporada. */
     const porTime = new Map();
     DADOS.liga.forEach(r => {
@@ -682,25 +687,31 @@
       const m = porTime.get(t.id) || {};
       const conf = temps.map(n => m[n]?.posicao).filter(Boolean);
       const ger  = temps.map(n => m[n]?.geral).filter(Boolean);
+      const rnk  = temps.map(n => noRank(t.id, n)).filter(Boolean);
       const ult  = temps.slice(-5).map(n => m[n]?.geral ?? m[n]?.posicao).filter(Boolean);
       const med = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
       return {
         ...t, cels: m,
         lado: (temps.map(n => m[n]?.conferencia).find(Boolean) || ''),
-        medConf: med(conf), medGer: med(ger), recente: med(ult),
+        medConf: med(conf), medGer: med(ger), medRank: med(rnk), recente: med(ult),
       };
-    }).filter(t => Object.keys(t.cels).length);
+    }).filter(t => Object.keys(t.cels).length || noRank(t.id, temps[temps.length - 1]));
 
     if (!linhas.length) { caixa.innerHTML = '<div class="gx-vazio">Esta edição ainda não tem classificação registrada.</div>'; return; }
 
     if (gdOrd === 'conf')    linhas.sort((a, b) => String(a.lado).localeCompare(String(b.lado)) || (a.medConf ?? 99) - (b.medConf ?? 99));
-    if (gdOrd === 'media')   linhas.sort((a, b) => (a.medGer ?? a.medConf ?? 99) - (b.medGer ?? b.medConf ?? 99));
+    if (gdOrd === 'media')   linhas.sort((a, b) => {
+      const v = x => gdModo === 'rank' ? (x.medRank ?? 99) : gdModo === 'conf' ? (x.medConf ?? 99) : (x.medGer ?? x.medConf ?? 99);
+      return v(a) - v(b);
+    });
     if (gdOrd === 'recente') linhas.sort((a, b) => (a.recente ?? 99) - (b.recente ?? 99));
 
     /* O máximo da escala é o tamanho real da liga, não um número fixo:
        a conferência tem metade dos times, o geral tem todos. */
     const nTimes = linhas.length;
-    const max = gdModo === 'conf' ? Math.max(2, Math.ceil(nTimes / 2)) : Math.max(2, nTimes);
+    const max = gdModo === 'conf' ? Math.max(2, Math.ceil(nTimes / 2))
+              : gdModo === 'rank' ? Math.max(2, rk?.total || nTimes)
+              : Math.max(2, nTimes);
     const passo = v => Math.max(0, Math.min(20, Math.round((v - 1) / (max - 1) * 20)));
 
     const cab = '<th class="gd-t">Time</th>' + temps.map(n => '<th>T' + n + '</th>').join('')
@@ -709,14 +720,18 @@
     const corpo = linhas.map(t => {
       const cels = temps.map(n => {
         const r = t.cels[n];
-        const v = r ? (gdModo === 'conf' ? r.posicao : r.geral) : null;
-        if (!v) return '<td class="gd-c vz" title="' + esc(t.nome) + ' · T' + n + ' · sem posição geral registrada">–</td>';
+        const rp = gdModo === 'rank' ? noRank(t.id, n) : null;
+        const v = gdModo === 'rank' ? rp : r ? (gdModo === 'conf' ? r.posicao : r.geral) : null;
+        if (!v) return '<td class="gd-c vz" title="' + esc(t.nome) + ' · T' + n + ' · sem registro">–</td>';
         const p = passo(v);
-        const tit = esc(t.nome) + ' · T' + n + ' · ' + r.posicao + 'º' + (r.conferencia ? ' no ' + esc(r.conferencia) : '')
-          + (r.geral ? ' · ' + r.geral + 'º geral' : '');
+        const tit = esc(t.nome) + ' · T' + n + ' · '
+          + (gdModo === 'rank'
+             ? rp + 'º no ranking da liga'
+             : r.posicao + 'º' + (r.conferencia ? ' no ' + esc(r.conferencia) : '')
+               + (r.geral ? ' · ' + r.geral + 'º geral' : ''));
         return '<td class="gd-c" title="' + tit + '" style="background:' + RAMPA[p] + ';color:' + TINTA[p] + '">' + v + '</td>';
       }).join('');
-      const md = gdModo === 'conf' ? t.medConf : t.medGer;
+      const md = gdModo === 'conf' ? t.medConf : gdModo === 'rank' ? t.medRank : t.medGer;
       return '<tr><td class="gd-t"><span class="gd-tm">'
         + '<img src="' + esc(t.logo) + '" alt="" onerror="this.src=\'/img/default-team.png\'">'
         + '<span class="gd-nm">' + esc(t.nome) + '</span>'

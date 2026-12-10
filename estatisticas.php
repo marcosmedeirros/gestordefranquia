@@ -869,11 +869,12 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 
   <div class="gx-bloco">
     <h3>A liga inteira, temporada a temporada</h3>
-    <div class="gx-hint">Onde cada um dos times terminou em cada temporada desta edição. Azul terminou em cima, vermelho embaixo — e o número está escrito no quadrado. A liga joga em duas conferências, então são duas posições diferentes: a da própria conferência e a da tabela dos 32. As duas existem em todas as temporadas da edição.</div>
+    <div class="gx-hint">Onde cada um dos times terminou em cada temporada desta edição. Azul terminou em cima, vermelho embaixo — e o número está escrito no quadrado. São três leituras do mesmo time. <b>Na conferência</b> e <b>Geral</b> são como ele terminou <i>aquela</i> temporada. <b>No ranking</b> é outra coisa: a posição dele no ranking acumulado da liga ao fim da temporada — dá pra terminar bem o ano e continuar caindo, porque o ranking é a edição inteira e os outros não param.</div>
     <div class="gd-ctrl">
       <div class="gd-grupo" id="gdModo">
         <button type="button" data-m="conf" aria-pressed="true">Na conferência</button>
         <button type="button" data-m="geral" aria-pressed="false">Geral</button>
+        <button type="button" data-m="rank" aria-pressed="false">No ranking</button>
       </div>
       <div class="gd-grupo" id="gdOrd">
         <button type="button" data-o="conf" aria-pressed="true">Por conferência</button>
