@@ -1,14 +1,17 @@
-/* A BUSCA DE ESTATÍSTICAS (09/12/2026)
+/* PERGUNTAR À LIGA (09/12/2026 · virou lista em 10/12/2026)
  *
- * A página tinha 29 rankings fixos. Eles respondem bem as 29 perguntas que
- * alguém escolheu um dia — e nenhuma outra. "Mais rebotes na temporada 5"
- * era um dado que existia no banco sem caminho até ele.
+ * Nasceu como campo de texto: a pessoa escrevia "mais rebotes na temporada
+ * 5" e recebia um top 5. Funcionava — pra quem já sabia o que podia pedir.
+ * Quem abre a página pela primeira vez não tem como saber que existe
+ * "tocos" e não existe "duplo-duplo", e uma busca que não acha ensina a não
+ * usá-la. A lista diz tudo que a liga sabe responder, de uma vez.
  *
- * Aqui a pessoa pergunta com as próprias palavras. Quando não entendemos, a
- * tela diz o que sabe responder em vez de devolver nada: uma busca que falha
- * calada ensina a pessoa a não usá-la.
+ * Os campos extras só aparecem quando a pergunta escolhida precisa deles:
+ * temporada não cabe em "times com mais títulos", e posição só cabe em
+ * "quem mais terminou em Nº". Um formulário com campos que não valem pra
+ * pergunta da vez é um formulário que mente sobre o que vai usar.
  *
- * @see api/stats-busca.php  quem interpreta a frase
+ * @see api/stats-busca.php · backend/stats_catalogo.php (o catálogo)
  */
 (function () {
   'use strict';
@@ -17,13 +20,12 @@
   const esc = s => (s == null ? '' : String(s))
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-  const campo = $('bqCampo');
-  if (!campo) return;
+  const raiz = $('bqPainel');
+  if (!raiz) return;
 
-  const caixa  = $('bqResultado');
-  const chips  = $('bqChips');
-  const raiz   = $('bqPainel');
+  const caixa = $('bqResultado');
   let liga = raiz.dataset.liga || 'ELITE';
+  let OPCOES = [];
   let emVoo = null;
 
   /* O número vem como float do banco: 16.9 é média, 6 é contagem. Mostrar
@@ -31,29 +33,57 @@
   const CONTAGENS = new Set(['vezes', 'OVR', 'J']);
   const num = (v, unidade) => {
     const n = Number(v);
-    /* Contagem é inteira; média não. Deixar o Number.isInteger decidir fazia
-       uma média de 14.0 rebotes virar "14" no meio de uma lista de 16.9 e
-       15.3, como se fosse outra coisa que se mede. */
     return CONTAGENS.has(unidade) ? String(Math.round(n)) : n.toFixed(1);
   };
 
-  function pintarChips() {
-    if (!chips) return;
-    chips.innerHTML = (window.__BQ_SUGESTOES || []).map(s =>
-      `<button class="bq-chip" type="button">${esc(s)}</button>`).join('');
-    chips.querySelectorAll('.bq-chip').forEach(b =>
-      b.addEventListener('click', () => { campo.value = b.textContent; buscar(); }));
+  const opAtual = () => OPCOES.find(o => o.id === $('bqOp')?.value);
+
+  /* ─── Montar os campos ────────────────────────────────────────────── */
+
+  function montar(d) {
+    OPCOES = d.opcoes || [];
+
+    const grupos = [];
+    OPCOES.forEach(o => {
+      let g = grupos.find(x => x.nome === o.grupo);
+      if (!g) grupos.push(g = { nome: o.grupo, itens: [] });
+      g.itens.push(o);
+    });
+
+    const sel = $('bqOp');
+    const antes = sel.value;
+    sel.innerHTML = grupos.map(g =>
+      `<optgroup label="${esc(g.nome)}">` +
+      g.itens.map(o => `<option value="${esc(o.id)}">${esc(o.label)}</option>`).join('') +
+      '</optgroup>').join('');
+    if (antes && OPCOES.some(o => o.id === antes)) sel.value = antes;
+
+    const selT = $('bqTemporada');
+    selT.innerHTML = '<option value="0">Todas as temporadas</option>'
+      + (d.temporadas || []).map(t => `<option value="${t}">Temporada ${t}</option>`).join('');
+
+    const selP = $('bqPos');
+    const max = Math.max(2, Number(d.max_posicao) || 16);
+    selP.innerHTML = Array.from({ length: max }, (_, i) =>
+      `<option value="${i + 1}">${i + 1}º lugar</option>`).join('');
+
+    ajustarCampos();
   }
+
+  /** Esconde o que não vale pra pergunta da vez. */
+  function ajustarCampos() {
+    const o = opAtual();
+    const mostrar = (id, sim) => { const e = $(id); if (e) e.style.display = sim ? '' : 'none'; };
+    mostrar('bqTemporada', !!o?.pede_temporada);
+    mostrar('bqPos',       !!o?.pede_posicao);
+    mostrar('bqOrdem',     !!o?.tem_inverso);
+  }
+
+  /* ─── Buscar e mostrar ───────────────────────────────────────────── */
 
   function pintar(d) {
     if (!d.entendi) {
-      caixa.innerHTML = `<div class="bq-nada">
-          <b>${esc(d.erro || 'Não entendi a pergunta.')}</b>
-          <div>Dá pra perguntar por pontos, rebotes, assistências, roubos, tocos, minutos,
-               aproveitamento, jogos e OVR — de toda a história ou de uma temporada
-               ("na temporada 5"). E sobre times: quem mais terminou em 1º, mais títulos,
-               mais vices, mais idas ao playoff.</div>
-        </div>`;
+      caixa.innerHTML = `<div class="bq-nada"><b>${esc(d.erro || 'Não consegui montar essa resposta.')}</b></div>`;
       return;
     }
     if (!d.linhas.length) {
@@ -81,20 +111,26 @@
   }
 
   async function buscar() {
-    const q = campo.value.trim();
-    if (!q) { caixa.innerHTML = ''; return; }
+    const o = opAtual();
+    if (!o) return;
+
+    const p = new URLSearchParams({ league: liga, op: o.id });
+    if (o.pede_temporada) {
+      const t = Number($('bqTemporada')?.value || 0);
+      if (t > 0) p.set('temporada', String(t));
+    }
+    if (o.pede_posicao) p.set('pos', $('bqPos')?.value || '1');
+    if (o.tem_inverso && $('bqOrdem')?.value === 'asc') p.set('ordem', 'asc');
 
     caixa.innerHTML = '<div class="bq-nada">Procurando…</div>';
-    /* Cada tecla dispara uma busca; sem cancelar a anterior, a resposta de
-       "pont" pode chegar depois da de "pontos" e sobrescrever o certo. */
+    /* Trocar de opção duas vezes rápido deixava a resposta da primeira
+       chegar por último e sobrescrever a certa. */
     if (emVoo) emVoo.abort();
     const meu = emVoo = new AbortController();
     try {
-      const r = await fetch(`/api/stats-busca.php?league=${encodeURIComponent(liga)}&q=${encodeURIComponent(q)}`,
-                            { credentials: 'same-origin', signal: meu.signal });
-      const d = await r.json();
+      const d = await (await fetch('/api/stats-busca.php?' + p.toString(),
+                                   { credentials: 'same-origin', signal: meu.signal })).json();
       if (meu.signal.aborted) return;
-      if (d.sugestoes) { window.__BQ_SUGESTOES = d.sugestoes; pintarChips(); }
       pintar(d);
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -102,20 +138,29 @@
     }
   }
 
-  let t = null;
-  campo.addEventListener('input', () => { clearTimeout(t); t = setTimeout(buscar, 350); });
-  campo.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); buscar(); } });
+  async function carregarCatalogo(lg) {
+    try {
+      const d = await (await fetch(`/api/stats-busca.php?league=${encodeURIComponent(lg)}&opcoes=1`,
+                                   { credentials: 'same-origin' })).json();
+      liga = d.league || lg;
+      montar(d);
+      buscar();
+    } catch (e) {
+      caixa.innerHTML = '<div class="bq-nada">Não deu pra carregar as opções.</div>';
+    }
+  }
 
-  // A aba de liga manda na busca: ver o ranking da ELITE com resposta da NEXT
-  // seriam duas telas no mesmo lugar.
+  $('bqOp')?.addEventListener('change', () => { ajustarCampos(); buscar(); });
+  ['bqTemporada', 'bqPos', 'bqOrdem'].forEach(id =>
+    $(id)?.addEventListener('change', buscar));
+
+  /* A aba de liga troca o catálogo inteiro: as temporadas de uma liga não
+     são as da outra, e manter o número escolhido faria a tela responder por
+     outra coisa sem avisar. */
   document.querySelectorAll('.league-tab').forEach(b =>
     b.addEventListener('click', () => {
-      if (b.dataset.league && b.dataset.league !== liga) { liga = b.dataset.league; if (campo.value.trim()) buscar(); }
+      if (b.dataset.league && b.dataset.league !== liga) carregarCatalogo(b.dataset.league);
     }));
 
-  // As sugestões iniciais vêm do servidor, que é quem sabe o que sabe responder.
-  fetch('/api/stats-busca.php?q=', { credentials: 'same-origin' })
-    .then(r => r.json())
-    .then(d => { window.__BQ_SUGESTOES = d.sugestoes || []; pintarChips(); })
-    .catch(() => {});
+  carregarCatalogo(liga);
 })();

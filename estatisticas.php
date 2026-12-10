@@ -545,6 +545,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .bq-painel{background:linear-gradient(180deg,var(--panel) 0%,var(--panel-2) 100%);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:22px}
 .bq-painel h2{font-family:'Oswald',sans-serif;font-size:17px;font-weight:700;margin:0 0 2px;letter-spacing:.3px}
 .bq-painel .bq-intro{font-size:12px;color:var(--text-3);margin-bottom:12px}
+.bq-controles{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+.bq-controles select{background:var(--bg);border:1px solid var(--border-md);color:var(--text);border-radius:9px;padding:10px 12px;font-size:13px;cursor:pointer;transition:border-color var(--t) var(--ease)}
+.bq-controles select:focus{outline:none;border-color:var(--red)}
+#bqOp{flex:1;min-width:240px;font-weight:600}
 .bq-campo-wrap{position:relative;display:flex;align-items:center}
 .bq-campo-wrap i.bi{position:absolute;left:13px;color:var(--text-3);font-size:15px;pointer-events:none}
 #bqCampo{width:100%;background:var(--bg);border:1px solid var(--border-md);color:var(--text);border-radius:10px;padding:12px 14px 12px 38px;font-size:14px;transition:border-color var(--t) var(--ease)}
@@ -568,7 +572,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 .bq-valor i{font-size:10px;font-style:normal;font-weight:500;color:var(--text-3);margin-left:4px}
 .bq-nada{color:var(--text-3);font-size:12.5px;padding:16px 2px;line-height:1.55}
 .bq-nada b{display:block;color:var(--text-2);font-size:13px;margin-bottom:4px}
-@media(max-width:560px){.bq-linha{grid-template-columns:22px 24px 1fr auto;gap:8px;padding:7px 9px}.bq-valor{font-size:17px}}
+@media(max-width:560px){.bq-controles select{flex:1 1 100%;min-width:0}.bq-linha{grid-template-columns:22px 24px 1fr auto;gap:8px;padding:7px 9px}.bq-valor{font-size:17px}}
 /* O PAINEL DE GRÁFICOS — a história de um time, antes dos rankings.
    Os 29 quadros abaixo dizem quem é o maior em cada coisa; nenhum conta se
    um time subiu, caiu ou ficou no meio a vida toda. */
@@ -749,15 +753,6 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
   <button class="league-tab<?= $lg === $myTeamLeague ? ' active' : '' ?>" data-league="<?= htmlspecialchars($lg) ?>"><?= htmlspecialchars($lg) ?></button>
   <?php endforeach; ?>
 </div>
-<div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
-  <h2>Perguntar à liga</h2>
-  <div class="bq-intro">Escreva o que quer saber. Vale "maiores pontuações", "mais rebotes na temporada 5", "time que ficou mais em 6º".</div>
-  <div class="bq-campo-wrap">
-    <i class="bi bi-search"></i>
-    <input type="text" id="bqCampo" autocomplete="off" placeholder="o que você quer saber?">
-  </div>
-  <div class="bq-chips" id="bqChips"></div>
-  <div class="bq-resultado" id="bqResultado"></div>
 <div class="ld-painel" id="ldPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
   <div class="ld-top">
     <h2>Líderes da temporada</h2>
@@ -824,6 +819,20 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
       <span><i style="background:#f87171"></i>Média da liga</span>
     </div>
   </div>
+</div>
+<div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
+  <h2>Perguntar à liga</h2>
+  <div class="bq-intro">Escolha o que quer ver. A lista tem tudo que a liga sabe responder.</div>
+  <div class="bq-controles">
+    <select id="bqOp"></select>
+    <select id="bqTemporada"></select>
+    <select id="bqPos"></select>
+    <select id="bqOrdem">
+      <option value="desc">Maiores</option>
+      <option value="asc">Menores</option>
+    </select>
+  </div>
+  <div class="bq-resultado" id="bqResultado"></div>
 </div>
 <?php
 
