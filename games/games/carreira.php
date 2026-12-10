@@ -311,8 +311,12 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
                    "escalação salva"; aqui saiu um jogador do elenco e entrou
                    dinheiro no caixa — vale a tela mostrar quem levou, com o
                    escudo, como qualquer transferência é noticiada. */
-                $vendaFeita = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
-                               'quem' => $r['quem'], 'valor' => (float)($_POST['oferta'] ?? 0)];
+                /* VAI PELA SESSÃO porque logo abaixo tem um redirect: o
+                   aviso de texto atravessa na querystring, mas um array não
+                   atravessa nada. Foi assim que o popup não apareceu nas
+                   duas primeiras vendas de verdade. @see $_SESSION['fut_relatorio'] */
+                $_SESSION['fut_venda'] = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
+                                          'quem' => $r['quem'], 'valor' => (float)($_POST['oferta'] ?? 0)];
             }
             else $erro = $r['motivo'];
         }
@@ -341,8 +345,8 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             futCarreiraSalvar($pdo, $idUsuario, $estado);
             if (!$r['ok']) $erro = $r['motivo'];
             elseif ($acao === 'oferta_aceitar' && !empty($r['saiu'])) {
-                $vendaFeita = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
-                               'quem' => $r['quem'], 'valor' => (float)($r['valor'] ?? 0)];
+                $_SESSION['fut_venda'] = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
+                                          'quem' => $r['quem'], 'valor' => (float)($r['valor'] ?? 0)];
             }
             else $aviso = $r['motivo'];
         }
@@ -370,6 +374,10 @@ if (!$aviso && !empty($_GET['msg'])) $aviso = mb_substr((string)$_GET['msg'], 0,
 if (!$relatorio && !empty($_SESSION['fut_relatorio'])) {
     $relatorio = $_SESSION['fut_relatorio'];
     unset($_SESSION['fut_relatorio']);
+}
+if (!empty($_SESSION['fut_venda'])) {
+    $vendaFeita = $_SESSION['fut_venda'];
+    unset($_SESSION['fut_venda']);   // some depois de mostrar, senão volta a cada F5
 }
 
 /* A ENTRADA É O INÍCIO. Quem abre o jogo quer ver como o clube está e
