@@ -634,6 +634,20 @@ $jogosLivres = [
      'sub'  => 'Uma carreira no futebol', 'icone' => 'bi-trophy-fill', 'cor' => '#22c55e'],
     ['href' => '/games/games/thejourney.php', 'nome' => 'The Journey',
      'sub'  => 'Uma carreira no basquete', 'icone' => 'bi-dribbble', 'cor' => '#f97316'],
+    /* O FBAFOOT ENTROU NA GRADE (10/12/2026, pedido dele). Estava de pé
+       desde 22/09/2026, mas só por link — e o jeito que a gente descobriu
+       disso foi olhando os saves: 13 pessoas acharam o endereço, e dessas a
+       maioria parou entre a 2ª e a 6ª rodada. O jogo não travava; ele só não
+       tinha porta de entrada.
+
+       Fica aqui, ao lado do Copero e do The Journey, porque os três são
+       carreira — mas é o único em que você é o TÉCNICO, e não o jogador:
+       assume um clube entre 212, bate a meta da diretoria, ganha reputação e
+       escolhe o próximo. São 270 clubes no catálogo (98 do Brasil e 172 da
+       Europa), e os 58 convidados das continentais não aparecem na escolha
+       porque não têm liga própria pra dar temporada. @see games/core/fut_* */
+    ['href' => '/games/games/carreira.php', 'nome' => 'FBAfoot',
+     'sub'  => 'Dirija um clube como técnico', 'icone' => 'bi-clipboard-check-fill', 'cor' => '#14b8a6'],
     /* ── OS DOIS DRAFTS ENTRARAM NA GRADE (14/10/2026) ────────────────
        "Adicione o jogo do draft e o do draft lá da NBA em /games, como 2
        cards novos" (Marcos). Os dois estrearam só por link — o FBA Draft em

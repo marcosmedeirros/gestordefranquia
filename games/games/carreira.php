@@ -569,7 +569,7 @@ if ($estado && ($estado['fase'] ?? '') === 'temporada') {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Carreira — Técnico de Futebol</title>
+<title>FBAfoot — Técnico de Futebol</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 <?php $corDoClube = coresDoClube((string)($estado['clube'] ?? '')); ?>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -1501,7 +1501,9 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
   ?>
   <div class="topo <?= $mostraBarra ? 'com-busca' : '' ?>">
     <a href="../games.php" class="voltar" title="Voltar"><i class="bi bi-arrow-left"></i></a>
-    <div class="marca"><i class="bi bi-trophy-fill"></i> Carreira</div>
+    <?php /* O mesmo nome e o mesmo ícone do card do /games: quem clica em
+         "FBAfoot" tem que chegar numa tela que diz FBAfoot. */ ?>
+    <div class="marca"><i class="bi bi-clipboard-check-fill"></i> FBAfoot</div>
 
     <?php if ($mostraBarra): ?>
       <div class="busca-caixa">
