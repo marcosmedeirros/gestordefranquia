@@ -189,7 +189,7 @@
     const maxTimes = Math.max(...DADOS.liga.map(i => i.posicao || 1), 2);
 
     const estreito = (box.clientWidth || 760) < 560;
-    const W = 760, H = estreito ? 560 : 320, ML = 34, MR = 14, MT = 14, MB = 26;
+    const W = 760, H = estreito ? 700 : 320, ML = 34, MR = 14, MT = 14, MB = 26;
     const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
                         : (W - ML - MR) * (temps.indexOf(t)) / (temps.length - 1));
     const py = p => MT + (H - MT - MB) * ((p - 1) / Math.max(1, maxTimes - 1));
@@ -296,7 +296,7 @@
     const min = Math.floor(Math.min(...vals) - 1), max = Math.ceil(Math.max(...vals) + 1);
 
     const estreito = (box.clientWidth || 760) < 560;
-    const W = 760, H = estreito ? 420 : 280, ML = 32, MR = 14, MT = 14, MB = 26;
+    const W = 760, H = estreito ? 560 : 280, ML = 32, MR = 14, MT = 14, MB = 26;
     const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
                         : (W - ML - MR) * temps.indexOf(t) / (temps.length - 1));
     const py = v => MT + (H - MT - MB) * (1 - (v - min) / Math.max(1, max - min));
@@ -371,7 +371,7 @@
 
     const maxPts = Math.max(...serie.map(i => i.pontos), ...DADOS.media_liga.map(m => m.media), 1);
     const estreito = (box.clientWidth || 760) < 560;
-    const W = 760, H = estreito ? 500 : 300, ML = 30, MR = 14, MT = 14, MB = 26;
+    const W = 760, H = estreito ? 640 : 300, ML = 30, MR = 14, MT = 14, MB = 26;
     const faixa = (W - ML - MR) / serie.length;
     const larg = Math.min(34, faixa * 0.62);
     const px = i => ML + faixa * i + (faixa - larg) / 2;
