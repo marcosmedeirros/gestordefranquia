@@ -455,9 +455,8 @@ $statusDiario = [
     'bomba'     => jogouHoje($pdo, "SELECT 1 FROM bomba_historico WHERE id_usuario=? AND data_jogo=? AND status<>'jogando' LIMIT 1", [$userId, $hoje]),
     // concluido_em é gravado tanto no acerto quanto ao esgotar as 8 tentativas
     'quemsoueu' => jogouHoje($pdo, "SELECT 1 FROM quemsoueu_partidas WHERE id_usuario=? AND data_jogo=? AND concluido_em IS NOT NULL LIMIT 1", [$userId, $hoje]),
-    // O quiz não tem tabela de partida: jogar é ter votado na pergunta do dia.
-    'quizdodia' => jogouHoje($pdo, "SELECT 1 FROM quiz_votos v JOIN quiz_perguntas p ON p.id = v.pergunta_id
-                                    WHERE v.id_usuario=? AND p.data_uso=? LIMIT 1", [$userId, $hoje]),
+    /* O quiz saiu da grade em 10/12/2026 e a conta dele saiu junto: com a
+       linha aqui, o denominador continuava 5 com 4 jogos na tela. */
 ];
 
 // Sequências: só valem se a última partida foi hoje ou ontem.
