@@ -224,6 +224,16 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        elseif ($estado && $acao === 'pedir_vaga') {
+            /* A conferência de verdade está em futVagaPedir: vaga aberta,
+               clube existente, sem pedido repetido e dentro do limite. Aqui
+               só se passa o nome, porque um POST montado à mão tem que bater
+               na mesma regra que o botão. */
+            $r = futVagaPedir($estado, futClubesDoJogo(), (string)($_POST['clube'] ?? ''));
+            if ($r['ok']) { $estado = $r['estado']; $aviso = $r['motivo']; futCarreiraSalvar($pdo, $idUsuario, $estado); }
+            else $erro = $r['motivo'];
+        }
+
         elseif ($estado && $acao === 'recusar_propostas') {
             $estado['propostas'] = [];
             futCarreiraSalvar($pdo, $idUsuario, $estado);
@@ -1382,6 +1392,9 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
 .cond.vermelho{color:#fca5a5;background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.3)}
 .proposta{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--borda)}
 .proposta:last-of-type{border-bottom:0}
+/* A vaga que a reputação ainda não alcança continua na lista, mas apagada:
+   ela é a régua do progresso — some quando ele cresce o bastante pra pedir. */
+.proposta.fora{opacity:.5}
 .noticia{font-size:12.5px;color:var(--txt2);padding:3px 0;line-height:1.45}
 
 /* ── Os desafios da temporada ─────────────────────────────────────── */
@@ -2971,7 +2984,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
   <div class="abas" <?= $emCampo ? 'hidden' : '' ?>>
     <?php foreach (['inicio' => 'Início', 'escalacao' => 'Escalação', 'elenco' => 'Elenco',
                     'stats' => 'Números', 'tabela' => 'Tabela', 'mercado' => 'Mercado',
-                    'carreira' => 'Carreira'] as $k => $rot): ?>
+                    'vagas' => 'Vagas', 'carreira' => 'Carreira'] as $k => $rot): ?>
       <a href="?aba=<?= $k ?>" class="<?= $aba === $k ? 'on' : '' ?>"><?= h($rot) ?></a>
     <?php endforeach; ?>
   </div>
@@ -2983,9 +2996,18 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
       <?php if (!empty($estado['propostas'])): ?>
         <div class="bloco" style="border-color:rgba(34,197,94,.4)">
           <h3><i class="bi bi-telephone-fill"></i> Clubes querem você</h3>
+          <?php /* O texto muda conforme a proposta tenha sido pedida ou não:
+               "sua campanha chamou atenção" numa vaga que ELE foi atrás soa
+               errado, e some com a única parte boa de ter se candidatado. */ ?>
+          <?php $pediu = false; foreach ($estado['propostas'] as $pr) if (($pr['origem'] ?? '') === 'pedido') $pediu = true; ?>
           <p style="color:var(--txt2);font-size:13px;margin:0 0 12px">
-            Sua campanha chamou atenção. Aceitar significa começar do zero em outro clube,
-            com elenco e caixa dele — a reputação e os títulos vão com você.
+            <?= $pediu ? 'Responderam sua candidatura.' : 'Sua campanha chamou atenção.' ?>
+            Aceitar significa começar do zero em outro clube, com elenco e caixa dele —
+            a reputação e os títulos vão com você.
+            <?php if (($estado['fase'] ?? '') === 'temporada' && (int)($estado['rodada'] ?? 0) > 0): ?>
+              <br><b>A temporada que você está jogando fica para trás</b>, com o que já
+              conquistou nela — no clube novo o calendário começa do primeiro jogo.
+            <?php endif; ?>
           </p>
           <?php foreach ($estado['propostas'] as $pr): ?>
             <div class="proposta">
@@ -4546,6 +4568,79 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
     <?php endif; ?>
 
   <?php // ── ABA: MERCADO ───────────────────────────────────────────── ?>
+  <?php // ── ABA: VAGAS — quem está sem técnico e o pedido dele ─────── ?>
+  <?php elseif ($aba === 'vagas'): ?>
+    <?php
+      $vagas = futVagasDisponiveis($estado, $clubesTodos);
+      $pedidos = array_filter($vagas, fn($v) => $v['pedido']);
+      $meuTeto = futVagaTetoDaReputacao((int)($estado['tecnico']['reputacao'] ?? 0));
+    ?>
+
+    <div class="bloco">
+      <h3><i class="bi bi-person-badge"></i> Clubes sem técnico</h3>
+      <p style="color:var(--txt2);font-size:13px;margin:0 0 12px">
+        <?php /* A régua dita em número, e não só em "não dá": sem isso a
+             recusa parece capricho do jogo. Com ela, a pessoa sabe o que
+             precisa fazer pra pedir o clube que quer. */ ?>
+        Clube demite técnico o ano inteiro. Você pode se candidatar a quem está sem comando —
+        eles pensam alguns dias e respondem. Sua reputação de
+        <b><?= (int)($estado['tecnico']['reputacao'] ?? 0) ?></b> abre clubes de até
+        <b><?= (int)$meuTeto ?></b> de força, e pedir bem no limite é moeda no ar.
+        <?php if (count($pedidos) >= FUT_CANDIDATURAS_MAX): ?>
+          <br><b>Você já está esperando <?= count($pedidos) ?> respostas</b> — é o máximo de uma vez.
+        <?php endif; ?>
+      </p>
+
+      <?php if (!$vagas): ?>
+        <div class="vazio">Nenhum clube está sem técnico agora. Jogue algumas rodadas e volte aqui.</div>
+      <?php else: ?>
+        <?php foreach ($vagas as $v): ?>
+          <div class="proposta<?= $v['alcance'] ? '' : ' fora' ?>">
+            <?= escudo($clubesTodos[$v['nome']] ?? ['nome' => $v['nome']], 32) ?>
+            <div style="min-width:0;flex:1">
+              <div style="font-weight:800"><?= h($v['nome']) ?></div>
+              <div style="font-size:11.5px;color:var(--txt2)">
+                <?= h(futCarreiraRotuloDaDivisao((string)$v['div'])) ?> ·
+                força <?= (int)$v['forca'] ?>
+                <?php if ($v['pedido']): ?>
+                  · <b style="color:var(--aviso,#f59e0b)">respondem em
+                    <?= (int)$v['responde'] ?> rodada<?= (int)$v['responde'] === 1 ? '' : 's' ?></b>
+                <?php elseif (!$v['alcance']): ?>
+                  · <span style="color:var(--txt3)">acima da sua reputação</span>
+                <?php else: ?>
+                  · <span style="color:var(--txt3)">fecha em <?= (int)$v['fecha'] ?> rodadas</span>
+                <?php endif; ?>
+              </div>
+            </div>
+            <?php if ($v['pedido']): ?>
+              <span class="btn sec peq" style="pointer-events:none;opacity:.7">Esperando</span>
+            <?php elseif (!$v['alcance']): ?>
+              <span class="btn sec peq" style="pointer-events:none;opacity:.45">Fora do alcance</span>
+            <?php elseif (count($pedidos) >= FUT_CANDIDATURAS_MAX): ?>
+              <span class="btn sec peq" style="pointer-events:none;opacity:.45">Aguarde</span>
+            <?php else: ?>
+              <form method="post"
+                    data-confirmar="Se candidatar ao <?= h($v['nome']) ?>? Se eles aceitarem, você decide depois se vai."
+                    data-confirmar-ok="Me candidatar">
+                <input type="hidden" name="acao" value="pedir_vaga">
+                <input type="hidden" name="clube" value="<?= h($v['nome']) ?>">
+                <button class="btn peq" type="submit">Me candidatar</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </div>
+
+    <?php if (!empty($estado['propostas'])): ?>
+      <div class="bloco" style="border-color:rgba(34,197,94,.4)">
+        <h3><i class="bi bi-telephone-fill"></i> Em cima da mesa</h3>
+        <p style="color:var(--txt2);font-size:13px;margin:0 0 10px">
+          Tem proposta esperando resposta sua no <a href="?aba=inicio">Início</a>.
+        </p>
+      </div>
+    <?php endif; ?>
+
   <?php elseif ($aba === 'mercado'): ?>
     <?php
       $div = $clubesTodos[$estado['clube']]['div'] ?? '';

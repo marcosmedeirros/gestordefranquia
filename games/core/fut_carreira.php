@@ -26,6 +26,7 @@ require_once __DIR__ . '/fut_evolucao.php';
 require_once __DIR__ . '/fut_mundo.php';
 require_once __DIR__ . '/fut_ofertas.php';   // propostas pelos seus jogadores
 require_once __DIR__ . '/fut_desafios.php';  // os três objetivos da temporada
+require_once __DIR__ . '/fut_vagas.php';     // vagas, candidaturas e propostas no meio do ano
 require_once __DIR__ . '/fut_europa.php';   // as seis ligas europeias
 
 /** A versão do save. Se o formato mudar, é por aqui que a migração começa. */
@@ -743,6 +744,7 @@ function futCarreiraJogarProxima(array $estado): array
     $estado['rodada'] = $i + 1;
     $estado = futOfertasDaRodada($estado);
     $estado = futDesafiosConferir($estado)['estado'];
+    $estado = futCarreiraMercadoDeTecnicos($estado);
 
     /* OS LANCES SÓ FICAM NOS ÚLTIMOS JOGOS. Uma temporada tem 50 partidas, e
        guardar lances e notas de todas engordaria o save a cada clique sem que
@@ -1332,6 +1334,7 @@ function futCarreiraAoVivoFechar(array $estado): array
     unset($estado['aovivo']);
     $estado = futOfertasDaRodada($estado);
     $estado = futDesafiosConferir($estado)['estado'];
+    $estado = futCarreiraMercadoDeTecnicos($estado);
 
     $n = count($estado['resultados']);
     if ($n > FUT_JOGOS_COM_RESUMO) {
@@ -2383,10 +2386,33 @@ function futCarreiraFecharTemporada(array $estado): array
        régua — receber convite do Palmeiras no mesmo dia em que foi demitido
        seria estranho. */
     $estado['propostas'] = $demitido ? [] : futPropostasDeEmprego($estado, $clubes);
+    /* Vaga e candidatura são de DENTRO da temporada: levar um pedido pendente
+       pro ano seguinte deixaria ele esperando resposta de um clube que já
+       contratou alguém na pré-temporada. */
+    $estado = futVagasVirarTemporada($estado);
 
     $estado['meta'] = futMetaDaTemporada($clube);
 
     return ['estado' => $estado, 'relatorio' => $relatorio];
+}
+
+/**
+ * O MERCADO DE TÉCNICOS ANDA UMA RODADA.
+ *
+ * Num lugar só porque os dois jeitos de jogar uma partida — o rápido e o ao
+ * vivo — têm que mexer o mundo igual. Quando isso ficava duplicado, uma
+ * correção pegava num caminho e no outro não.
+ *
+ * As notícias viram mensagem: é como o jogo já conta tudo que acontece fora
+ * de campo, e põe a demissão de um rival no mesmo lugar onde ele já procura
+ * as novidades da rodada.
+ */
+function futCarreiraMercadoDeTecnicos(array $estado): array
+{
+    $r = futVagasPassarRodada($estado, futClubesDoJogo());
+    $estado = $r['estado'];
+    foreach ($r['noticias'] as $m) $estado['mensagens'][] = $m;
+    return $estado;
 }
 
 /**
@@ -2417,6 +2443,9 @@ function futCarreiraTrocarDeClube(array $estado, string $novoClube): array
     $estado['rodada'] = 0;
     $estado['falhas'] = 0;        // clube novo, conta zerada
     $estado['propostas'] = [];
+    /* Pedido feito no emprego anterior não vale mais: ele mudou de patamar
+       e, se ainda quiser aquele clube, pede de novo de onde está agora. */
+    $estado['candidaturas'] = [];
     $estado['fase'] = 'mercado';
     $estado['meta'] = futMetaDaTemporada($c);
     $estado['mensagens'][] = 'Você assumiu o ' . $novoClube . '.';
