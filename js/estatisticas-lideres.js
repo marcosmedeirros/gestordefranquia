@@ -38,8 +38,22 @@
       temporada = d.temporada;
       pintarSeletor(d.temporadas);
 
+      /* A NOTA VEM ANTES DO CASO VAZIO.
+         Escrita só no fim, ela ficava com a liga anterior quando a nova não
+         tinha dados: abrir a ROOKIE mostrava "ELITE · temporada 16" em cima
+         de uma lista vazia. */
+      const nota = $('ldNota');
+      if (nota) {
+        nota.textContent = temporada
+          ? `${liga} · temporada ${temporada} · mínimo de ${d.min_jogos || 20} jogos`
+          : `${liga} · sem estatística lançada nesta edição`;
+      }
+
       if (!d.lideres.length) {
-        box.innerHTML = '<div class="ld-vazio">Esta temporada ainda não tem estatística lançada.</div>';
+        box.innerHTML = temporada
+          ? '<div class="ld-vazio">Esta temporada ainda não tem estatística lançada.</div>'
+          : `<div class="ld-vazio">A ${esc(liga)} ainda não teve estatística lançada nesta edição.
+             Os líderes aparecem assim que a primeira temporada for registrada.</div>`;
         return;
       }
 
@@ -68,8 +82,6 @@
           </div>`;
       }).join('');
 
-      const nota = $('ldNota');
-      if (nota) nota.textContent = `${liga} · temporada ${temporada} · mínimo de ${d.min_jogos} jogos`;
     } catch (e) {
       box.innerHTML = '<div class="ld-vazio">Não deu pra carregar os líderes.</div>';
     }
@@ -77,9 +89,13 @@
 
   function pintarSeletor(temps) {
     const sel = $('ldTemporada');
-    if (!sel || !temps) return;
-    sel.innerHTML = temps.map(t =>
+    if (!sel) return;
+    /* Lista vazia esvazia o seletor: deixá-lo com as temporadas da liga
+       anterior oferecia escolher a T16 numa liga que não tem T16. */
+    const lista = temps || [];
+    sel.innerHTML = lista.map(t =>
       `<option value="${t}"${t === temporada ? ' selected' : ''}>Temporada ${t}</option>`).join('');
+    sel.style.display = lista.length ? '' : 'none';
   }
 
   $('ldTemporada')?.addEventListener('change', e => carregar(liga, Number(e.target.value)));
