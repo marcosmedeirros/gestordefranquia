@@ -815,16 +815,38 @@ label{display:block;font-size:12px;color:var(--txt2);margin-bottom:5px;font-weig
   background:var(--panel3);border-radius:6px;padding:1px 7px;font-size:11.5px}
 
 /* ── Campo e banco lado a lado ──────────────────────── */
-.escalar-lado{display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+.escalar-lado{display:grid;grid-template-columns:minmax(0,1fr) 296px;gap:14px;align-items:start}
 .escalar-lado > .banco{margin-bottom:0}
-.banco-vert .banco-lista{flex-direction:column;flex-wrap:nowrap;gap:5px;
-  max-height:520px;overflow-y:auto;padding-right:2px}
-.banco-vert .reserva{width:100%}
-.banco-vert .reserva .r-nome{max-width:none;flex:1}
+
+/* ── O BANCO EM CARTÕES ──────────────────────────────────────────────
+   Era uma lista de uma coluna só: catorze linhas iguais empilhadas, com
+   rolagem interna e o nome cortado no meio. Pra achar um ponta a pessoa
+   rolava a lista inteira, e o reserva ficava parecendo item de planilha
+   em vez de jogador.
+
+   Em cartão cabem todos na mesma tela, e cada um ocupa o espaço de um
+   jogador e não o de uma linha. A grade se vira sozinha com a largura:
+   duas colunas ao lado do campo, quatro ou cinco quando o banco desce
+   pro rodapé no celular. */
+.banco-vert .banco-lista{display:grid;gap:6px;max-height:none;overflow:visible;
+  grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.banco-vert .reserva{position:relative;width:auto;flex-direction:column;align-items:center;
+  gap:1px;padding:7px 6px 6px;text-align:center;min-height:62px;justify-content:center}
+.banco-vert .reserva .r-ovr{font-size:15px;line-height:1.1;min-width:0}
+.banco-vert .reserva .r-nome{max-width:none;flex:none;font-size:10.5px;font-weight:700;
+  line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;
+  -webkit-box-orient:vertical;overflow:hidden;color:var(--txt2)}
+.banco-vert .reserva .r-pos{font-size:9px;opacity:.85}
+/* A ENERGIA SÓ APARECE QUANDO IMPORTA. Antes todo mundo carregava um "100"
+   verde do tamanho do overall, e dois números grandes na mesma linha brigam:
+   o olho não sabia qual era a qualidade do jogador. Quem está inteiro não
+   precisa dizer nada — o canto fica vazio, e aí o cansado salta. */
+.banco-vert .reserva .r-en{position:absolute;top:3px;right:4px;font-size:9px;
+  padding:0 3px;background:transparent}
+.banco-vert .reserva .r-en.cheio{display:none}
 @media (max-width:840px){
   .escalar-lado{grid-template-columns:1fr}
-  .banco-vert .banco-lista{flex-direction:row;flex-wrap:wrap;max-height:none}
-  .banco-vert .reserva{width:auto}
+  .banco-vert .banco-lista{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
 }
 
 /* ── Estratégia fora da partida ─────────────────────── */
@@ -3667,14 +3689,16 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
           </div>
           <div class="banco-lista" id="banco">
             <?php foreach ($reservas as $j): ?>
+              <?php $co = $j['ovr'] >= 80 ? ' b' : ($j['ovr'] >= 70 ? ' m' : ''); ?>
               <div class="reserva slot" data-vaga="" data-nome="<?= h($j['nome']) ?>"
                    data-pos="<?= h($j['pos']) ?>" draggable="true" tabindex="0" role="button"
                    aria-label="<?= h($j['nome']) ?>, <?= h($j['pos']) ?>, overall <?= (int)$j['ovr'] ?>">
-                <span class="r-ovr"><?= (int)$j['ovr'] ?></span>
+                <span class="r-ovr<?= $co ?>"><?= (int)$j['ovr'] ?></span>
                 <span class="r-nome"><?= h($j['nome']) ?></span>
                 <span class="r-pos"><?= h($j['pos']) ?></span>
                 <?php $en = futTextoEnergia((int)($j['energia'] ?? 100)); ?>
-                <span class="r-en <?= h($en['cor']) ?>" title="energia"><?= (int)($j['energia'] ?? 100) ?></span>
+                <span class="r-en <?= h($en['cor']) ?><?= (int)($j['energia'] ?? 100) >= 85 ? ' cheio' : '' ?>"
+                      title="energia"><?= (int)($j['energia'] ?? 100) ?></span>
               </div>
             <?php endforeach; ?>
             <?php if (!$reservas): ?>
@@ -3777,9 +3801,24 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         const nome = slot.dataset.nome;
         const j = JOGADORES[nome];
         if (slot.classList.contains('reserva')) {
-          slot.querySelector('.r-ovr').textContent = j ? j.ovr : '';
+          const bo = slot.querySelector('.r-ovr');
+          bo.textContent = j ? j.ovr : '';
+          /* A COR E A ENERGIA TAMBÉM SÃO DO JOGADOR, e não da casinha onde
+             ele está. Antes só o texto era trocado: quem saía do time
+             deixava pra trás a energia de quem entrou, e o banco mostrava
+             um número que não era de ninguém. */
+          bo.classList.toggle('b', !!j && j.ovr >= 80);
+          bo.classList.toggle('m', !!j && j.ovr >= 70 && j.ovr < 80);
           slot.querySelector('.r-nome').textContent = j ? j.nome : '';
           slot.querySelector('.r-pos').textContent = j ? j.pos : '';
+          const en = slot.querySelector('.r-en');
+          if (en) {
+            const e = j ? (j.energia === undefined ? 100 : j.energia) : 100;
+            en.textContent = e;
+            en.className = 'r-en ' + (e >= 65 ? 'verde' : (e >= 45 ? 'amarelo' : 'vermelho'))
+                         + (e >= 85 ? ' cheio' : '');
+            en.title = 'energia ' + e;
+          }
           return;
         }
         const pos = slot.dataset.pos;
