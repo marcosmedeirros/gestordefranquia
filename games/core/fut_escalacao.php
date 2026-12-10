@@ -258,6 +258,33 @@ function futValidarEscalacao(array $mapa, array $elenco, string $esquema, array 
     return ['ok' => true, 'erro' => '', 'escalados' => $escalados];
 }
 
+/**
+ * O NOME QUE CABE NA CAMISA.
+ *
+ * O campo tem sessenta pixels por jogador, e o que não cabia virava
+ * reticências: "João Pedro Tchoca" aparecia como "João Ped...", "José Andrés
+ * Hurtado" como "José And...". Um técnico abria a escalação, não reconhecia
+ * os próprios reforços e concluía que o jogo não tinha escalado eles — foi
+ * exatamente o que aconteceu (relato do Maia, 10/12/2026).
+ *
+ * A regra é a da camisa de verdade: primeiro e último nome ficam inteiros, o
+ * do meio vira inicial. Quem tem uma ou duas palavras não é tocado.
+ */
+function futNomeCamisa(string $nome): string
+{
+    $p = preg_split('/\s+/u', trim($nome)) ?: [];
+    if (count($p) <= 2) return $nome;
+    /* "de", "da", "dos" somem em vez de virar inicial: "Carlos V. d. Souza"
+       é pior que o nome cortado que isto veio consertar. */
+    $elo = ['de', 'da', 'do', 'das', 'dos', 'e', 'del', 'van', 'von'];
+    $meio = [];
+    foreach (array_slice($p, 1, -1) as $x) {
+        if (in_array(mb_strtolower($x), $elo, true)) continue;
+        $meio[] = mb_substr($x, 0, 1) . '.';
+    }
+    return $p[0] . ($meio ? ' ' . implode(' ', $meio) : '') . ' ' . end($p);
+}
+
 /** Os reservas: quem está no elenco, não está em campo e pode jogar. */
 function futReservas(array $elenco, array $escalados, array $fora = []): array
 {

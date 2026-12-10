@@ -1392,8 +1392,12 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
 .camisa .bola.improv{border-color:#fbbf24;background:#78350f}
 .camisa .bola.vazio{border-style:dashed;opacity:.55}
 .camisa .bola{color:var(--acento-txt)}
+/* DUAS LINHAS EM VEZ DE RETICÊNCIAS. Mesmo abreviado, nome grande não cabe
+   em sessenta pixels numa linha — e cortar o nome do jogador é cortar a
+   única coisa que diz quem está ali. */
 .camisa .nom{font-size:9.5px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.9);
-  line-height:1.15;max-width:60px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  line-height:1.15;max-width:76px;white-space:normal;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .camisa .vg{font-size:8px;color:rgba(255,255,255,.75);text-transform:uppercase;letter-spacing:.3px}
 /* ── A NOTA E A ENERGIA NA CAMISA (só na prancheta) ────────────────
    A nota fica colada na bola, como um selo: é o número que decide a
@@ -3681,7 +3685,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
                  draggable="true" tabindex="0" role="button"
                  aria-label="<?= h($v[0]) ?>: <?= h($j['nome'] ?? 'vazio') ?>">
               <div class="bola"><?= $j ? (int)futOvrNaVaga($j, $v[0]) : '—' ?></div>
-              <div class="nom"><?= $j ? h($j['nome']) : '—' ?></div>
+              <div class="nom"><?= $j ? h(futNomeCamisa($j['nome'])) : '—' ?></div>
               <div class="vg"><?= h($v[0]) ?></div>
             </div>
           <?php endforeach; ?>
@@ -3803,6 +3807,17 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         return Math.max(20, j.ovr - perda + ajusteCondicao(j));
       }
 
+      /* A MESMA REGRA DO futNomeCamisa() do servidor: se as duas divergirem,
+         o nome muda sozinho ao arrastar o jogador. */
+      function nomeCamisa(n) {
+        const p = String(n).trim().split(/\s+/);
+        if (p.length <= 2) return n;
+        const ELO = ['de','da','do','das','dos','e','del','van','von'];
+        const meio = p.slice(1, -1).filter(x => !ELO.includes(x.toLowerCase()))
+                      .map(x => x[0] + '.');
+        return p[0] + (meio.length ? ' ' + meio.join(' ') : '') + ' ' + p[p.length - 1];
+      }
+
       function pintar(slot) {
         const nome = slot.dataset.nome;
         const j = JOGADORES[nome];
@@ -3830,7 +3845,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         const pos = slot.dataset.pos;
         const bola = slot.querySelector('.bola');
         bola.textContent = j ? ovrNaVaga(nome, pos) : '—';
-        slot.querySelector('.nom').textContent = j ? j.nome : '—';
+        slot.querySelector('.nom').textContent = j ? nomeCamisa(j.nome) : '—';
         const perda = j ? ((AFIN[pos] && AFIN[pos][j.pos] !== undefined) ? AFIN[pos][j.pos] : 12) : 0;
         bola.classList.toggle('improv', !!j && perda >= 8);
         bola.classList.toggle('vazio', !j);
