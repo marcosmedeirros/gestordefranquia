@@ -1432,6 +1432,10 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
    uma linha de jogador no meio de trinta. */
 tr.setor td{background:var(--panel3);font-weight:800;font-size:11px;
   text-transform:uppercase;letter-spacing:.6px;color:var(--txt2);padding:7px 10px}
+/* No celular a tabela rola de lado pra mostrar salario e valor, e a faixa
+   acompanha a largura toda -- sem isto, o nome do setor saía da tela
+   justamente enquanto a pessoa percorre os jogadores dele. */
+tr.setor .rot{position:sticky;left:10px;display:inline-block}
 tr.setor .qtd{display:inline-block;margin-left:6px;padding:0 6px;border-radius:20px;
   background:var(--panel);color:var(--txt3);font-size:10px;letter-spacing:0}
 tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
@@ -3613,14 +3617,14 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
               $curto = $quantos <= (int)$cota['titulares'];
             ?>
             <tr class="setor">
-              <td colspan="9">
+              <td colspan="9"><span class="rot">
                 <?= h($setores[$setor]) ?>
                 <span class="qtd"><?= $quantos ?></span>
                 <?php if ($curto): ?>
                   <span class="curto"><i class="bi bi-exclamation-triangle-fill"></i>
                     sem reserva — uma lesão e você joga improvisado</span>
                 <?php endif; ?>
-              </td>
+              </span></td>
             </tr>
           <?php endif; ?>
           <?php foreach ($doSetor as $j):
