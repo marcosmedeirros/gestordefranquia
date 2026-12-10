@@ -869,7 +869,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 
   <div class="gx-bloco">
     <h3>A liga inteira, temporada a temporada</h3>
-    <div class="gx-hint">Onde cada um dos times terminou em cada temporada desta edição. Azul terminou em cima, vermelho embaixo — e o número está escrito no quadrado. A liga joga em duas conferências, então são duas posições diferentes: a da conferência existe em todas as temporadas, a geral só passou a ser registrada da 6ª em diante.</div>
+    <div class="gx-hint">Onde cada um dos times terminou em cada temporada desta edição. Azul terminou em cima, vermelho embaixo — e o número está escrito no quadrado. A liga joga em duas conferências, então são duas posições diferentes: a da própria conferência e a da tabela dos 32. As duas existem em todas as temporadas da edição.</div>
     <div class="gd-ctrl">
       <div class="gd-grupo" id="gdModo">
         <button type="button" data-m="conf" aria-pressed="true">Na conferência</button>
