@@ -52,6 +52,36 @@ function trRevLogTabela(PDO $pdo): void
 {
     static $feito = false;
     if ($feito) return;
+
+    /* DDL COMMITA A TRANSAÇÃO ABERTA — inclusive um IF NOT EXISTS que não
+     * faz nada. No MySQL não existe CREATE TABLE dentro de transação: o
+     * servidor fecha a que estiver aberta antes de executar.
+     *
+     * Aqui isso é grave. A reversão é atômica de propósito: ou os jogadores
+     * e as picks voltam todos, ou nenhum volta. Se este CREATE rodar com uma
+     * transação aberta, o rollBack() lá de cima já não alcança nada do que
+     * veio antes dele, e uma reversão que falha no meio deixa metade dos
+     * jogadores num time e metade no outro.
+     *
+     * Então: se a tabela já existe, nem toca no DDL (o caso de sempre). Se
+     * falta e há transação aberta, é melhor falhar alto do que commitar o
+     * que quer que esteja em curso.
+     */
+    try {
+        if ($pdo->query("SHOW TABLES LIKE 'trade_revert_log'")->fetchColumn()) {
+            $feito = true;
+            return;
+        }
+    } catch (Throwable $e) {
+        error_log('[trade-revert] log existe?: ' . $e->getMessage());
+    }
+
+    if ($pdo->inTransaction()) {
+        throw new RuntimeException(
+            'trade_revert_log não existe e não dá pra criar com transação aberta: '
+            . 'o CREATE commitaria a reversão pela metade.');
+    }
+
     $feito = true;
     try {
         $pdo->exec("CREATE TABLE IF NOT EXISTS trade_revert_log (
