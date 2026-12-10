@@ -1527,6 +1527,12 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
              cabe é "Pausar". O resto da frase explica o que o botão faz e é
              a primeira coisa a sair — esconder a palavra inteira deixaria um
              ícone de pausa sozinho, que não diz que dá pra mexer no time. */ ?>
+        <?php /* Um botão só, que cicla, em vez de três lado a lado: a barra
+             não tem largura pra três no celular, e o rótulo já diz em qual
+             das três a pessoa está. */ ?>
+        <button class="btn peq" id="btVelocidade" type="button"
+                title="Velocidade da partida"><i class="bi bi-speedometer2"></i>
+          <span class="vel-rot">Normal</span></button>
         <button class="btn peq" id="btPausar"><i class="bi bi-pause-fill"></i>
           Pausar<span class="so-largo"> e mexer no time</span></button>
         <button class="btn peq" id="btVoltar" hidden><i class="bi bi-play-fill"></i>
@@ -2038,7 +2044,23 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
     <script>
     (function () {
       var PASSO = <?= FUT_AOVIVO_PASSO ?>;   // minutos que o servidor simula por vez
-      var TIQUE = 420;                        // ms de verdade por minuto de jogo
+      /* AS TRÊS VELOCIDADES. O número é quanto tempo de verdade vale um
+         minuto de jogo, então 90 tiques dão os 20s, os ~38s e os 60s do
+         rótulo — na prática sai um pouco mais, porque o relógio para quando
+         alcança o que o servidor já simulou e espera o próximo pedaço. */
+      var VELOCIDADES = [
+        { id: 'lento',  rotulo: 'Lento',  ms: 667 },
+        { id: 'normal', rotulo: 'Normal', ms: 420 },
+        { id: 'rapido', rotulo: 'Rápido', ms: 222 }
+      ];
+      var iVel = 1;                           // Normal é o de sempre
+      try {
+        var velSalva = localStorage.getItem('fut_velocidade');
+        for (var vi = 0; vi < VELOCIDADES.length; vi++) {
+          if (VELOCIDADES[vi].id === velSalva) { iVel = vi; break; }
+        }
+      } catch (e) {}                          // navegador sem storage: fica no Normal
+      var TIQUE = VELOCIDADES[iVel].ms;       // ms de verdade por minuto de jogo
       var INTERVALO = 45;                     // onde o juiz manda pro vestiário
       var minuto = <?= (int)$vivo['minuto'] ?>;
       var carregado = minuto;                 // até que minuto o servidor já simulou
@@ -2051,6 +2073,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
       var barra = document.getElementById('barraTempo');
       var escCaixa = document.getElementById('escalacaoVivo');
       var marcasVivo = <?= json_encode($marcasVivo ?: new stdClass(), JSON_UNESCAPED_UNICODE) ?>;
+      var btVelocidade = document.getElementById('btVelocidade');
       var btPausar = document.getElementById('btPausar');
       var btVoltar = document.getElementById('btVoltar');
       var casa = <?= $casa ? 'true' : 'false' ?>;
@@ -2311,6 +2334,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         clearInterval(timer);
         btPausar.hidden = true;
         btVoltar.hidden = true;
+        if (btVelocidade) btVelocidade.hidden = true;   // acabou, não há o que acelerar
         rel.className = 'relogio parado';
         rlMin.textContent = '90';
         if (jaAcabou) return;
@@ -2446,6 +2470,27 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         clearInterval(timer);
         if (!jaAcabou) { btPausar.hidden = true; btVoltar.hidden = false; }
         pintaRelogio();
+      }
+
+      /* A VELOCIDADE PEGA NA HORA, inclusive com a bola rolando: trocar e só
+         valer no jogo seguinte seria inútil pra quem já está achando devagar.
+         Por isso o setInterval é refeito aqui — ele guarda o intervalo de
+         quando foi criado e não lê a variável de novo sozinho. */
+      function pintaVelocidade() {
+        if (!btVelocidade) return;
+        var v = VELOCIDADES[iVel];
+        btVelocidade.querySelector('.vel-rot').textContent = v.rotulo;
+        btVelocidade.title = 'Velocidade da partida: ' + v.rotulo + '. Toque pra trocar.';
+      }
+      if (btVelocidade) {
+        pintaVelocidade();
+        btVelocidade.addEventListener('click', function () {
+          iVel = (iVel + 1) % VELOCIDADES.length;
+          TIQUE = VELOCIDADES[iVel].ms;
+          try { localStorage.setItem('fut_velocidade', VELOCIDADES[iVel].id); } catch (e) {}
+          pintaVelocidade();
+          if (rolando) { clearInterval(timer); timer = setInterval(tique, TIQUE); }
+        });
       }
 
       /* PAUSAR É ABRIR A PRANCHETA. Não existe motivo pra parar a partida que
