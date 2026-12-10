@@ -4586,6 +4586,16 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         eles pensam alguns dias e respondem. Sua reputação de
         <b><?= (int)($estado['tecnico']['reputacao'] ?? 0) ?></b> abre clubes de até
         <b><?= (int)$meuTeto ?></b> de força, e pedir bem no limite é moeda no ar.
+        <?php /* QUEM ESCOLHEU UM GRANDE NA ESTREIA chega aqui dirigindo um
+             clube mais forte do que a reputação dele abriria — a porta de
+             entrada do jogo é aberta de propósito. Sem esta linha, a régua
+             acima parece defeito em vez de regra. */ ?>
+        <?php $forcaAtual = (int)($clubesTodos[$estado['clube']]['forca'] ?? 0); ?>
+        <?php if ($forcaAtual > $meuTeto): ?>
+          <br>Você escolheu o <?= h($estado['clube']) ?> na estreia, que é maior do que isso —
+          a porta de entrada do jogo é aberta. Para <b>voltar</b> a um clube desse tamanho
+          depois, a reputação precisa acompanhar.
+        <?php endif; ?>
         <?php if (count($pedidos) >= FUT_CANDIDATURAS_MAX): ?>
           <br><b>Você já está esperando <?= count($pedidos) ?> respostas</b> — é o máximo de uma vez.
         <?php endif; ?>
