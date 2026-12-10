@@ -1395,6 +1395,10 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
 /* A vaga que a reputação ainda não alcança continua na lista, mas apagada:
    ela é a régua do progresso — some quando ele cresce o bastante pra pedir. */
 .proposta.fora{opacity:.5}
+/* O irmao do .selo-venda, do outro lado da moeda: um diz que da pra levar,
+   o outro que nao adianta tentar. Mesma forma, cor de recusa. */
+.selo-nao{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;
+  background:rgba(239,68,68,.16);color:#fca5a5;margin-left:4px;vertical-align:middle;cursor:help}
 .noticia{font-size:12.5px;color:var(--txt2);padding:3px 0;line-height:1.45}
 
 /* ── Os desafios da temporada ─────────────────────────────────────── */
@@ -4673,7 +4677,8 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         foreach ($clubesTodos as $c) if (($c['div'] ?? '') === $d && $c['nome'] !== $estado['clube']) $fonte[] = $c;
       }
       $fonte = array_slice($fonte, 0, 30);
-      $lista = futMercadoDisponivel($fonte, (float)$estado['caixa'], 400, $estado['saidas'] ?? []);
+      $lista = futMercadoDisponivel($fonte, (float)$estado['caixa'], 400, $estado['saidas'] ?? [],
+                                    (int)(futCarreiraMeuClube($estado)['forca'] ?? 0));
 
       // ── Os filtros ────────────────────────────────────────────────
       $busca   = trim((string)($_GET['q'] ?? ''));
@@ -4689,6 +4694,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         if ($soVenda && empty($m['a_venda'])) return false;
         if ($soCabe && $m['pedido'] > (float)$estado['caixa']) return false;
         if (!empty($_GET['emp']) && empty($m['emprestavel'])) return false;
+        if (!empty($_GET['vem']) && empty($m['viria']['aceita'])) return false;
         return true;
       });
 
@@ -4798,8 +4804,13 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
             <input type="checkbox" name="emp" value="1" <?= !empty($_GET['emp']) ? 'checked' : '' ?> style="width:auto">
             só quem dá pra pegar emprestado
           </label>
+          <label style="display:flex;align-items:center;gap:6px;margin:0;cursor:pointer">
+            <input type="checkbox" name="vem" value="1" <?= !empty($_GET['vem']) ? 'checked' : '' ?> style="width:auto">
+            só quem toparia vir
+          </label>
           <button class="btn peq" type="submit"><i class="bi bi-funnel"></i> Filtrar</button>
-          <?php if ($busca !== '' || $fPos !== '' || $soVenda || $soCabe): ?>
+          <?php if ($busca !== '' || $fPos !== '' || $soVenda || $soCabe
+                    || !empty($_GET['emp']) || !empty($_GET['vem'])): ?>
             <a href="?aba=mercado" class="btn sec peq" style="text-decoration:none">Limpar</a>
           <?php endif; ?>
         </div>
@@ -4832,6 +4843,13 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
                 <a class="link-jogo" href="?aba=jogador&amp;nome=<?= urlencode($m['nome']) ?>&amp;clube=<?= urlencode($m['clube']) ?>&amp;de=mercado"><?= h($m['nome']) ?></a>
                 <?php if (!empty($m['a_venda'])): ?>
                   <span class="selo-venda">à venda</span>
+                <?php endif; ?>
+                <?php /* O SELO DIZ ANTES DO CLIQUE. Sem ele, a pessoa escolhia
+                     o reforço, juntava o dinheiro e só descobria no fim que o
+                     jogador não queria vir — e o motivo sumia num aviso
+                     vermelho. O title carrega a razão sem ocupar a linha. */ ?>
+                <?php if (isset($m['viria']) && empty($m['viria']['aceita'])): ?>
+                  <span class="selo-nao" title="<?= h($m['viria']['motivo']) ?>">não vem</span>
                 <?php endif; ?>
               </td>
               <td><span class="tagpos"><?= h($m['pos']) ?></span></td>

@@ -2598,7 +2598,8 @@ function futCarreiraComprar(array $estado, string $clubeVendedor, string $jogado
     // O jogador também precisa querer vir.
     $meu = futCarreiraMeuClube($estado);
     $salario = futSalarioDe((int)$alvo['ovr'], (int)$alvo['idade']);
-    $quer = futJogadorAceita((int)$alvo['ovr'], $salario, $salario, (int)$meu['forca']);
+    $quer = futJogadorAceita((int)$alvo['ovr'], $salario, $salario, (int)$meu['forca'],
+                             (int)($vendedor['forca'] ?? 0), $clubeVendedor);
     if (!$quer['aceita']) return ['ok' => false, 'motivo' => $quer['motivo'], 'estado' => $estado];
 
     $estado['caixa'] = round($estado['caixa'] - $oferta, 2);
@@ -2643,5 +2644,8 @@ function futCarreiraVender(array $estado, string $jogador, float $oferta, string
     $estado['mensagens'][] = sprintf('%s foi vendido ao %s por %.2f mi.', $jogador, $comprador, $oferta);
     $estado = futDesafioRegistrarVenda($estado, $oferta);
 
-    return ['ok' => true, 'motivo' => 'Venda fechada.', 'estado' => $estado];
+    /* O AVISO DIZ PRA QUEM E POR QUANTO. "Venda fechada" obrigava a pessoa a
+       ir procurar nas mensagens quem levou o jogador dela. */
+    return ['ok' => true, 'estado' => $estado,
+            'motivo' => sprintf('%s vendido ao %s por %s.', $jogador, $comprador, futDinheiro($oferta))];
 }

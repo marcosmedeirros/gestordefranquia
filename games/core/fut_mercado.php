@@ -375,7 +375,8 @@ function futAvaliarProposta(float $oferta, float $pedido, int $tamanhoElenco, in
  * Um 88 não desce pra Série C nem por salário alto, e é isso que impede o time
  * pequeno de comprar craque só porque teve um ano de sorte no caixa.
  */
-function futJogadorAceita(int $ovr, float $salarioOferecido, float $salarioAtual, int $forcaClube): array
+function futJogadorAceita(int $ovr, float $salarioOferecido, float $salarioAtual,
+                          int $forcaClube, int $forcaAtual = 0, string $clubeAtual = ''): array
 {
     $salarioJusto = $salarioOferecido >= $salarioAtual * 0.95;
 
@@ -389,10 +390,42 @@ function futJogadorAceita(int $ovr, float $salarioOferecido, float $salarioAtual
             return ['aceita' => false, 'motivo' => 'Ele não vê o clube como um passo à frente na carreira.'];
         }
     }
+
+    /* DE ONDE ELE ESTÁ SAINDO também pesa, e o degrau de cima não cobre isso.
+       Um OVR 72 que é reserva num clube de força 85 passa no teste acima pra
+       ir a um clube de 62 — e não devia: trocar a Europa grande pelo meio da
+       tabela do Brasil é decisão de carreira, não de planilha. Quem SOBE de
+       patamar nunca cai aqui, que é o caso do jogador da Série B indo pra A.
+
+       A resistência é menor que a do OVR de propósito: reserva de clube
+       grande querer jogar é real, e o salário continua sendo argumento. */
+    $queda = $forcaAtual - $forcaClube;
+    if ($forcaAtual > 0 && $queda >= 15 && $salarioOferecido < $salarioAtual * 1.45) {
+        return ['aceita' => false,
+                'motivo' => $clubeAtual !== ''
+                    ? 'Ele não quer deixar o ' . $clubeAtual . ' para descer de patamar.'
+                    : 'Ele não quer descer de patamar.'];
+    }
+
     if (!$salarioJusto) {
         return ['aceita' => false, 'motivo' => 'O salário oferecido está abaixo do que ele ganha hoje.'];
     }
     return ['aceita' => true, 'motivo' => 'Ele topou.'];
+}
+
+/**
+ * ELE VIRIA? — a mesma pergunta, para a TELA fazer antes do clique.
+ *
+ * A lista do mercado precisa poder dizer "esse não vem" ao lado do preço, em
+ * vez de deixar a pessoa escolher, juntar o dinheiro e levar não no final.
+ * Chama a mesma função da compra de propósito: se fossem duas contas, a tela
+ * mostraria um selo que a compra desmentiria.
+ */
+function futJogadorViria(array $item, int $forcaMeuClube): array
+{
+    $salario = (float)($item['salario'] ?? futSalarioDe((int)$item['ovr'], (int)$item['idade']));
+    return futJogadorAceita((int)$item['ovr'], $salario, $salario, $forcaMeuClube,
+                            (int)($item['forca_clube'] ?? 0), (string)($item['clube'] ?? ''));
 }
 
 /**
@@ -460,7 +493,8 @@ function futPropostasRecebidas(array $meuElenco, array $clubes, int $quantas = 3
  * @param array $clubes lista de ['nome','forca','div']
  * @param array $saidas [clube => [nomes que já deixaram o clube]]
  */
-function futMercadoDisponivel(array $clubes, float $meuCaixa, int $limite = 60, array $saidas = []): array
+function futMercadoDisponivel(array $clubes, float $meuCaixa, int $limite = 60, array $saidas = [],
+                              int $forcaMinhaEquipe = 0): array
 {
     $lista = [];
     foreach ($clubes as $c) {
@@ -483,6 +517,7 @@ function futMercadoDisponivel(array $clubes, float $meuCaixa, int $limite = 60, 
             if ($pedido > $meuCaixa * 2.5) continue;
 
             $lista[] = [
+                'viria'      => null,   // preenchido abaixo, quando se sabe o clube comprador
                 'a_venda'    => $aVenda,
                 'emprestavel' => futPodeSerEmprestado($j, $posto),
                 'nome'    => $j['nome'],
@@ -498,6 +533,36 @@ function futMercadoDisponivel(array $clubes, float $meuCaixa, int $limite = 60, 
                 'forca_clube' => (int)$c['forca'],
             ];
         }
+    }
+
+    /* QUEM TOPA VIR GARANTE LUGAR NA LISTA — mas o craque continua aparecendo.
+
+       Ordenar só por OVR deixava a aba inútil pra clube pequeno: num de força
+       62 os 400 nomes eram todos de gente que recusaria, e o catálogo tinha
+       5.377 que aceitariam. Nenhum entrava no corte.
+
+       Só que empurrar os inalcançáveis pra fora resolvia demais: aí o
+       Juazeirense nunca mais via um Mbappé na tela, e sonhar com quem você
+       ainda não alcança é metade da graça do mercado. Então o corte reserva
+       uma fatia pra eles — a vitrine — e o resto vai pra quem de fato vem.
+
+       A tela reordena por coluna depois disso, então os dois grupos aparecem
+       misturados por overall, cada um com seu selo. */
+    if ($forcaMinhaEquipe > 0) {
+        foreach ($lista as &$it) $it['viria'] = futJogadorViria($it, $forcaMinhaEquipe);
+        unset($it);
+        $topam = []; $sonho = [];
+        foreach ($lista as $it) {
+            if (!empty($it['viria']['aceita'])) $topam[] = $it; else $sonho[] = $it;
+        }
+        usort($topam, fn($a, $b) => $b['ovr'] <=> $a['ovr']);
+        usort($sonho, fn($a, $b) => $b['ovr'] <=> $a['ovr']);
+
+        $cota = min(count($sonho), max(1, (int)floor($limite * 0.1)));
+        $lista = array_merge(array_slice($topam, 0, max(0, $limite - $cota)),
+                             array_slice($sonho, 0, $cota));
+        usort($lista, fn($a, $b) => $b['ovr'] <=> $a['ovr']);
+        return $lista;
     }
 
     // Os melhores primeiro: é o que o jogador quer ver ao abrir o mercado.

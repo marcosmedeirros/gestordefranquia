@@ -217,8 +217,9 @@ function futOfertaAceitar(array $estado, int $i): array
     ]], $estado['imprensa'] ?? []), 0, 12);
 
     $estado = futOfertaTirarDaMesa($estado, $i);
-    return ['ok' => true, 'motivo' => sprintf('%s vendido por %s.', $o['jogador'], futDinheiro((float)$o['valor'])),
-            'estado' => $estado];
+    return ['ok' => true, 'estado' => $estado,
+            'motivo' => sprintf('%s vendido ao %s por %s.',
+                $o['jogador'], $o['clube'], futDinheiro((float)$o['valor']))];
 }
 
 /**
