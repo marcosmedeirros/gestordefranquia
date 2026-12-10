@@ -798,6 +798,16 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
   </div>
 
   <div class="gx-bloco">
+    <h3>Subida no ranking geral</h3>
+    <div class="gx-hint">Onde o time estava no ranking da liga ao fim de cada temporada — a mesma régua da tela de Rankings, acumulada. Dá pra terminar bem a temporada e continuar caindo: o ranking é a edição inteira, e os outros não param.</div>
+    <div id="gxRanking"></div>
+    <div class="gx-legenda">
+      <span><i style="background:#fbbf24"></i>1º do ranking</span>
+      <span><i style="background:#cbd5e1"></i>Pódio</span>
+    </div>
+  </div>
+
+  <div class="gx-bloco">
     <h3>Força do elenco</h3>
     <div class="gx-hint">A posição diz como o time terminou; isto diz com o que ele jogou. Linha cheia é a média de OVR do elenco, pontilhada clara é o melhor jogador, tracejada vermelha é a média da liga.</div>
     <div id="gxOvr"></div>

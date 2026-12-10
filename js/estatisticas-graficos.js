@@ -439,6 +439,125 @@
     }, W, H, MT, MB);
   }
 
+
+  /* ─── Gráfico 4: a subida no ranking geral ────────────────────────── */
+
+  /* A TRAJETÓRIA DIZ COMO FOI CADA TEMPORADA; ISTO DIZ ONDE ISSO DEIXOU O
+     TIME. São perguntas diferentes: dá pra terminar em 3º e continuar caindo
+     no ranking, porque o ranking é a soma da edição inteira e os outros não
+     pararam. É a tela de Rankings, temporada a temporada.
+     
+     A régua é a mesma de lá (api/history-points.php): pontos acumulados,
+     desempate por títulos e depois pelo nome. Calculado aqui porque o
+     payload já traz tudo — pedir de novo ao servidor seria perguntar o que
+     já está em mãos, e com o risco de as duas contas divergirem um dia. */
+  function rankingPorTemporada() {
+    if (!DADOS) return { linhas: {}, total: 0 };
+    const temps = DADOS.temporadas;
+    const nomeDe = id => timePorId(id)?.nome || String(id);
+
+    const acc = {};      // team_id -> { pts, titulos }
+    const linhas = {};   // team_id -> [{temporada, posicao, pontos, titulos}]
+    let total = 0;
+
+    temps.forEach(t => {
+      DADOS.liga.filter(i => i.temporada === t).forEach(i => {
+        const a = acc[i.team_id] || (acc[i.team_id] = { pts: 0, titulos: 0 });
+        a.pts += i.pontos;
+        if (i.estagio === 'campeao') a.titulos += 1;
+      });
+
+      const ordem = Object.keys(acc).map(Number).sort((x, y) =>
+        acc[y].pts - acc[x].pts
+        || acc[y].titulos - acc[x].titulos
+        || nomeDe(x).localeCompare(nomeDe(y)));
+
+      total = Math.max(total, ordem.length);
+      ordem.forEach((tid, idx) => {
+        (linhas[tid] = linhas[tid] || []).push({
+          temporada: t, posicao: idx + 1, pontos: acc[tid].pts, titulos: acc[tid].titulos,
+        });
+      });
+    });
+    return { linhas, total };
+  }
+
+  function desenharRanking() {
+    const box = $('gxRanking');
+    if (!box || !DADOS) return;
+
+    const temps = DADOS.temporadas;
+    if (!temps.length) { box.innerHTML = '<div class="gx-vazio">Sem temporadas nesta edição.</div>'; return; }
+
+    const { linhas, total } = rankingPorTemporada();
+    if (!linhas[timeAtual]) {
+      box.innerHTML = '<div class="gx-vazio">Este time não pontuou nesta edição.</div>';
+      return;
+    }
+
+    const emJogo = [timeAtual, ...comparados].filter(Boolean);
+    const estreito = (box.clientWidth || 760) < 560;
+    const W = 760, H = estreito ? 700 : 320, ML = 34, MR = 14, MT = 14, MB = 26;
+    const px = t => ML + (temps.length < 2 ? (W - ML - MR) / 2
+                        : (W - ML - MR) * temps.indexOf(t) / (temps.length - 1));
+    const py = p => MT + (H - MT - MB) * ((p - 1) / Math.max(1, total - 1));
+
+    const pontos = arr => arr.map(r => `${px(r.temporada).toFixed(1)},${py(r.posicao).toFixed(1)}`);
+
+    let fundo = '';
+    Object.keys(linhas).forEach(tid => {
+      if (emJogo.includes(Number(tid))) return;
+      const p = pontos(linhas[tid]);
+      if (p.length > 1) fundo += `<polyline points="${p.join(' ')}" class="gx-outro${comparados.length ? ' fraco' : ''}"/>`;
+    });
+
+    let cmp = '';
+    comparados.forEach((tid, idx) => {
+      const d = linhas[tid];
+      if (!d || d.length < 2) return;
+      const cor = CORES_CMP[idx];
+      cmp += `<polyline points="${pontos(d).join(' ')}" class="gx-cmp" style="stroke:${cor}"/>`;
+    });
+
+    const meus = linhas[timeAtual];
+    const linha = meus.length > 1
+      ? `<polyline points="${pontos(meus).join(' ')}" class="gx-meu"/>` : '';
+    /* O pódio ganha cor: subir de 20º pra 12º é bom, mas a pergunta que o
+       GM faz é se chegou em cima. */
+    const bolas = meus.map(r => {
+      const cor = r.posicao === 1 ? '#fbbf24' : r.posicao <= 3 ? '#cbd5e1' : 'var(--red)';
+      return `<circle cx="${px(r.temporada).toFixed(1)}" cy="${py(r.posicao).toFixed(1)}"
+                r="${r.posicao === 1 ? 6 : 4.5}" fill="${cor}" stroke="#0b0b0f" stroke-width="1.4"/>`;
+    }).join('');
+
+    const guias = [1, Math.round(total / 2), total].filter((v, i, a) => a.indexOf(v) === i);
+    const grade = guias.map(p =>
+      `<line x1="${ML}" y1="${py(p)}" x2="${W - MR}" y2="${py(p)}" class="gx-grade"/>
+       <text x="${ML - 6}" y="${py(p) + 3.5}" class="gx-eixo" text-anchor="end">${p}º</text>`).join('');
+
+    const passo = Math.ceil(temps.length / 8);
+    const eixoX = temps.filter((_, i) => i % passo === 0 || i === temps.length - 1)
+      .map(t => `<text x="${px(t)}" y="${H - 8}" class="gx-eixo" text-anchor="middle">T${t}</text>`).join('');
+
+    box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="gx-svg" preserveAspectRatio="xMidYMid meet">
+        ${grade}${eixoX}${fundo}${cmp}${linha}${bolas}
+      </svg>`;
+
+    animarLinhas(box);
+    ligarBalao(box, temps, px, t => {
+      const corpo = emJogo.map(tid => {
+        const r = (linhas[tid] || []).find(x => x.temporada === t);
+        if (!r) return '';
+        return `<div class="gx-tip-linha">
+            <i style="background:${corDe(tid)}"></i>
+            <b>${esc(timePorId(tid)?.nome || '')}</b>
+            <span>${r.posicao}º de ${total} · ${r.pontos} pts${r.titulos ? ` · ${r.titulos} título${r.titulos > 1 ? 's' : ''}` : ''}</span>
+          </div>`;
+      }).filter(Boolean).join('');
+      return corpo ? `<div class="gx-tip-cab">Ranking ao fim da T${t}</div>${corpo}` : '';
+    }, W, H, MT, MB);
+  }
+
   /* ─── O resumo em números ─────────────────────────────────────────── */
 
   function desenharResumo() {
@@ -511,6 +630,7 @@
   function redesenhar() {
     pintarComparados();
     desenharTrajetoria();
+    desenharRanking();
     desenharOvr();
   }
 
@@ -527,6 +647,7 @@
       pintarComparados();
       desenharResumo();
       desenharTrajetoria();
+      desenharRanking();
       desenharOvr();
       desenharPontos();
     } catch (e) {
@@ -572,7 +693,7 @@
     let t = null;
     window.addEventListener('resize', () => {
       clearTimeout(t);
-      t = setTimeout(() => { if (DADOS) { desenharTrajetoria(); desenharOvr(); desenharPontos(); } }, 180);
+      t = setTimeout(() => { if (DADOS) { desenharTrajetoria(); desenharRanking(); desenharOvr(); desenharPontos(); } }, 180);
     });
     window.addEventListener('scroll', esconderBalao, { passive: true });
 
