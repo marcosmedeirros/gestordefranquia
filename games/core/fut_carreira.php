@@ -1267,6 +1267,20 @@ function futCarreiraAoVivoFechar(array $estado): array
     }
     if (!$participaram) $participaram = $meus;
 
+    /* A POSIÇÃO QUE CONTA É A VAGA EM QUE ELE JOGOU, não a da ficha dele.
+       $participaram sai do elenco, onde cada um tem a posição de contrato;
+       quem foi escalado fora dela entrava aqui com a posição errada, e a
+       nota muda de verdade com isso: o bônus de não sofrer gol (+0,7) e o
+       desconto de levar três (-0,8) só valem para GOL, ZAG e LAT. Era por
+       isso que a ficha da temporada discordava da tela: o jogo ao vivo já
+       usava a vaga, e só este fechamento usava a do contrato. */
+    $vagaDe = [];
+    foreach ($meus as $x) $vagaDe[$x['nome']] = $x['pos'];
+    foreach ($participaram as &$x) {
+        if (isset($vagaDe[$x['nome']])) $x['pos'] = $vagaDe[$x['nome']];
+    }
+    unset($x);
+
     $p = [
         'meus'    => (int)$v['meus'],
         'deles'   => (int)$v['deles'],

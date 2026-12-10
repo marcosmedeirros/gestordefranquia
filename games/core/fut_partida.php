@@ -225,6 +225,12 @@ function futNotasDaPartida(array $escalados, array $gols, array $cartoes, int $g
         $notas[$n] -= $c['tipo'] === 'vermelho' ? 2.5 : 0.6;
     }
 
+    /* O que separa esta partida de qualquer outra: o placar e o minuto de
+       cada gol e cartão. Serve de semente pro acaso da nota lá embaixo. */
+    $assinatura = $golsPro . ':' . $golsContra;
+    foreach ($gols as $g)    $assinatura .= '|g' . ($g['minuto'] ?? '?') . ($g['autor']['nome'] ?? '');
+    foreach ($cartoes as $c) $assinatura .= '|c' . ($c['minuto'] ?? '?') . ($c['jogador']['nome'] ?? '');
+
     // O resultado mexe com todo mundo, e a defesa responde pelos gols sofridos.
     $resultado = $golsPro > $golsContra ? 0.5 : ($golsPro < $golsContra ? -0.5 : 0.0);
     foreach ($escalados as $j) {
@@ -234,8 +240,16 @@ function futNotasDaPartida(array $escalados, array $gols, array $cartoes, int $g
             if ($golsContra === 0)      $notas[$n] += 0.7;   // não sofreu: mérito da defesa
             elseif ($golsContra >= 3)   $notas[$n] -= 0.8;
         }
-        // Um tiquinho de acaso, pra dois jogos iguais não darem notas idênticas.
-        $notas[$n] += (mt_rand(-30, 30) / 100);
+        /* Um tiquinho de acaso, pra dois jogos iguais não darem notas
+           idênticas — mas SORTEADO A PARTIR DA PARTIDA, nunca na hora.
+           Com mt_rand aqui, a nota mudava a cada vez que alguém lia: a
+           tela ao vivo relê a cada minuto, e o número dançava sozinho na
+           frente do jogador; pior, o "melhor em campo" do fim de jogo saía
+           de uma leitura e a ficha da temporada de outra, e os dois
+           discordavam. A assinatura abaixo é a mesma enquanto a partida
+           for a mesma, e muda quando o placar, os gols ou os cartões
+           mudam — que é tudo que o acaso precisava separar. */
+        $notas[$n] += ((crc32($n . '|' . $assinatura) % 61) - 30) / 100;
         $notas[$n] = round(max(3.0, min(10.0, $notas[$n])), 1);
     }
     return $notas;
