@@ -130,6 +130,23 @@
       r.addEventListener('mouseenter', entrar);
       r.addEventListener('mousemove', entrar);
       r.addEventListener('mouseleave', () => { guia.style.opacity = '0'; esconderBalao(); });
+
+      /* NO CELULAR NÃO HÁ MOUSE. Sem isto, o balão só existia pra quem está
+         no computador — e metade da liga abre a página no telefone. O toque
+         arrasta pelo gráfico como o mouse arrastaria; o preventDefault
+         impede que o dedo role a página enquanto lê os números. */
+      const doDedo = ev => {
+        const p = ev.touches && ev.touches[0];
+        if (!p) return;
+        ev.preventDefault();
+        entrar({ clientX: p.clientX, clientY: p.clientY });
+      };
+      r.addEventListener('touchstart', doDedo, { passive: false });
+      r.addEventListener('touchmove',  doDedo, { passive: false });
+      r.addEventListener('touchend', () => {
+        // Some sozinho: no toque não existe "tirar o dedo de cima" devagar.
+        setTimeout(() => { guia.style.opacity = '0'; esconderBalao(); }, 2200);
+      });
       g.appendChild(r);
     });
     svg.appendChild(g);
