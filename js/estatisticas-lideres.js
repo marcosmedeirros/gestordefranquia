@@ -50,10 +50,15 @@
       }
 
       if (!d.lideres.length) {
-        box.innerHTML = temporada
-          ? '<div class="ld-vazio">Esta temporada ainda não tem estatística lançada.</div>'
-          : `<div class="ld-vazio">A ${esc(liga)} ainda não teve estatística lançada nesta edição.
-             Os líderes aparecem assim que a primeira temporada for registrada.</div>`;
+        const recado = !temporada
+          ? `A ${esc(liga)} ainda não teve estatística lançada nesta edição.
+             Os líderes aparecem assim que a primeira temporada for registrada.`
+          : d.motivo === 'sem_jogador'
+            ? `A temporada ${temporada} tem estatística registrada, mas os jogadores
+               da ${esc(liga)} dessa edição não estão mais no sistema — e o pódio
+               precisa do nome deles. Escolha outra temporada.`
+            : 'Esta temporada ainda não tem estatística lançada.';
+        box.innerHTML = `<div class="ld-vazio">${recado}</div>`;
         return;
       }
 

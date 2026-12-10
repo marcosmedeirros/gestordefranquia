@@ -89,10 +89,29 @@ try {
         ];
     }
 
+    /* POR QUE ESTÁ VAZIO — a tela não pode chutar.
+       A ROOKIE guarda a estatística mas perde o jogador: na virada de edição
+       os elencos dela somem de players, e o pódio precisa do nome, que só
+       existe lá. Dizer "ainda não tem estatística lançada" seria mentira:
+       a estatística está lá, o jogador é que não está mais. */
+    $motivo = null;
+    if (!$lideres) {
+        try {
+            $st = $pdo->prepare("SELECT COUNT(*) FROM player_season_stats s
+                                  WHERE s.league = ? AND s.season_number = ?
+                                    AND s.season_id IN $edicao AND s.games >= ?");
+            $st->execute([$league, $temporada, STATS_MIN_JOGOS]);
+            $motivo = ((int)$st->fetchColumn() > 0) ? 'sem_jogador' : 'sem_stats';
+        } catch (Throwable $e) {
+            error_log('[stats-lideres] motivo: ' . $e->getMessage());
+        }
+    }
+
     echo json_encode([
         'success'    => true,
         'league'     => $league,
         'temporada'  => $temporada,
+        'motivo'     => $motivo,
         'temporadas' => $temporadas,
         'min_jogos'  => STATS_MIN_JOGOS,
         'lideres'    => $lideres,
