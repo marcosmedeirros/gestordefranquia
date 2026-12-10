@@ -125,14 +125,14 @@ function trRevCabecalho(PDO $pdo, string $tipo, int $id): ?array
 {
     if ($tipo === 'multi') {
         $st = $pdo->prepare("SELECT mt.id, mt.status, mt.created_at,
-                                    COALESCE(mt.updated_at, mt.created_at) AS quando,
+                                    mt.created_at AS quando,
                                     COALESCE(mt.league, ct.league) AS league
                                FROM multi_trades mt
                                JOIN teams ct ON ct.id = mt.created_by_team_id
                               WHERE mt.id = ?");
     } else {
         $st = $pdo->prepare("SELECT id, status, created_at,
-                                    COALESCE(resolved_at, updated_at, created_at) AS quando,
+                                    COALESCE(resolved_at, created_at) AS quando,
                                     league, from_team_id, to_team_id
                                FROM trades WHERE id = ?");
     }
@@ -238,6 +238,23 @@ function trRevRotulo(PDO $pdo, string $tipo, int $id): string
  *
  * NÃO ESCREVE NADA. Quem escreve é trRevExecutar, com este plano na mão.
  */
+/* QUANDO A TROCA ACONTECEU — e por que não é o updated_at.
+ *
+ * A cascata desfaz da mais nova pra mais antiga, e essa ordem é a única
+ * coisa que faz a reversão ser possível: devolver um jogador exige que ele
+ * ainda esteja onde a troca o deixou.
+ *
+ * O `quando` saía de COALESCE(resolved_at, updated_at, created_at), e o
+ * updated_at muda a cada edição da linha — marcar o "Game" numa troca de
+ * ontem carimba hoje nela. Foi o que aconteceu com a #21813 em 10/12/2026:
+ * tocada às 09:13, ela passou a parecer mais nova que a #21825 das 18h do
+ * dia anterior, e reverter qualquer uma das duas virava impossível
+ * ("Jonathan Kuminga não está no time desta troca"). O GM ficou sem saída:
+ * uma apontava a outra.
+ *
+ * created_at é imutável e, numa troca aceita, fica a minutos do aceite.
+ * Erra por pouco; o updated_at errava por um dia inteiro.
+ */
 function trRevPlano(PDO $pdo, string $tipo, int $id): array
 {
     $out = ['ok' => false, 'erro' => null, 'base' => null, 'arrastadas' => [], 'ativos' => 0];
@@ -282,10 +299,10 @@ function trRevPlano(PDO $pdo, string $tipo, int $id): array
             if ($players) { $cond[] = 'ti.player_id IN (' . implode(',', array_fill(0, count($players), '?')) . ')'; $par = array_merge($par, $players); }
             if ($picks)   { $cond[] = 'ti.pick_id IN ('   . implode(',', array_fill(0, count($picks),   '?')) . ')'; $par = array_merge($par, $picks); }
 
-            $sql = "SELECT DISTINCT t.id, COALESCE(t.resolved_at, t.updated_at, t.created_at) AS quando
+            $sql = "SELECT DISTINCT t.id, COALESCE(t.resolved_at, t.created_at) AS quando
                       FROM trades t JOIN trade_items ti ON ti.trade_id = t.id
                      WHERE t.status = 'accepted'
-                       AND COALESCE(t.resolved_at, t.updated_at, t.created_at) > ?
+                       AND COALESCE(t.resolved_at, t.created_at) > ?
                        AND (" . implode(' OR ', $cond) . ')';
             $st = $pdo->prepare($sql);
             $st->execute(array_merge([$base['quando']], $par));
@@ -294,10 +311,10 @@ function trRevPlano(PDO $pdo, string $tipo, int $id): array
             }
 
             if ($temMulti) {
-                $sql = "SELECT DISTINCT mt.id, COALESCE(mt.updated_at, mt.created_at) AS quando
+                $sql = "SELECT DISTINCT mt.id, mt.created_at AS quando
                           FROM multi_trades mt JOIN multi_trade_items mi ON mi.trade_id = mt.id
                          WHERE mt.status = 'accepted'
-                           AND COALESCE(mt.updated_at, mt.created_at) > ?
+                           AND mt.created_at > ?
                            AND (" . str_replace('ti.', 'mi.', implode(' OR ', $cond)) . ')';
                 $st = $pdo->prepare($sql);
                 $st->execute(array_merge([$base['quando']], $par));
