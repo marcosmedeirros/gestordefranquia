@@ -5279,14 +5279,20 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
     });
   }
 
-  var msg = document.getElementById('popMsg');
-  if (msg) fechavel(msg);
+  /* TODO POPUP COM BOTÃO DE FECHAR JÁ NASCE FECHÁVEL.
+     Antes cada um tinha que ser inscrito na mão aqui, e quem escrevia um
+     popup novo não tinha como saber disso: o da venda ficou presa na tela,
+     sem jeito de sair a não ser recarregando a página. Agora a regra é a
+     que já estava no markup -- se tem [data-fechar], fecha. */
+  document.querySelectorAll('.fundo-popup').forEach(function (p) {
+    if (p.querySelector('[data-fechar]')) fechavel(p);
+  });
 
   var pc = document.getElementById('popConfirmar');
   var pcTexto = document.getElementById('pcTexto');
   var pcOk = document.getElementById('pcOk');
   var pendente = null;
-  fechavel(pc);
+  // fechavel(pc) saiu: o laço acima já inscreveu todos.
 
   document.querySelectorAll('form[data-confirmar]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
