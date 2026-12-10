@@ -1427,6 +1427,16 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
 /* A vaga que a reputação ainda não alcança continua na lista, mas apagada:
    ela é a régua do progresso — some quando ele cresce o bastante pra pedir. */
 .proposta.fora{opacity:.5}
+/* A FAIXA DE SETOR na tabela do elenco. Fundo próprio e não só negrito:
+   a linha tem que se ler como divisória à primeira vista, senão vira mais
+   uma linha de jogador no meio de trinta. */
+tr.setor td{background:var(--panel3);font-weight:800;font-size:11px;
+  text-transform:uppercase;letter-spacing:.6px;color:var(--txt2);padding:7px 10px}
+tr.setor .qtd{display:inline-block;margin-left:6px;padding:0 6px;border-radius:20px;
+  background:var(--panel);color:var(--txt3);font-size:10px;letter-spacing:0}
+tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
+  text-transform:none;letter-spacing:0;font-size:10.5px}
+.btn.sec.peq.on{border-color:var(--acento);color:var(--acento)}
 /* O irmao do .selo-venda, do outro lado da moeda: um diz que da pra levar,
    o outro que nao adianta tentar. Mesma forma, cor de recusa. */
 .selo-nao{display:inline-block;font-size:10px;font-weight:800;padding:1px 5px;border-radius:4px;
@@ -3550,9 +3560,20 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
   <?php elseif ($aba === 'elenco'): ?>
     <div class="bloco">
       <h3><i class="bi bi-people-fill"></i> Elenco (<?= count($estado['elenco']) ?>)</h3>
-      <div style="font-size:12px;color:var(--txt2);margin-bottom:10px">
-        Folha: <strong><?= h(futDinheiro($folha)) ?>/ano</strong> ·
-        Mínimo <?= FUT_ELENCO_MINIMO ?>, máximo <?= FUT_ELENCO_MAXIMO ?> jogadores
+      <div style="font-size:12px;color:var(--txt2);margin-bottom:10px;display:flex;
+                  gap:10px;align-items:center;flex-wrap:wrap">
+        <span>Folha: <strong><?= h(futDinheiro($folha)) ?>/ano</strong> ·
+        Mínimo <?= FUT_ELENCO_MINIMO ?>, máximo <?= FUT_ELENCO_MAXIMO ?> jogadores</span>
+        <span style="margin-left:auto;display:flex;gap:6px">
+          <?php /* Separar por setor responde "o que falta no elenco"; a lista
+               corrida por overall responde "quem é o melhor". São duas
+               perguntas diferentes e as duas aparecem, em vez de eu escolher
+               uma por ele. */ ?>
+          <a class="btn sec peq<?= ($_GET['ord'] ?? 'pos') !== 'ovr' ? ' on' : '' ?>"
+             href="?aba=elenco" style="text-decoration:none">Por posição</a>
+          <a class="btn sec peq<?= ($_GET['ord'] ?? '') === 'ovr' ? ' on' : '' ?>"
+             href="?aba=elenco&amp;ord=ovr" style="text-decoration:none">Por overall</a>
+        </span>
       </div>
       <div class="rolar"><table>
         <thead><tr>
@@ -3563,7 +3584,46 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
         <?php
           $elenco = $estado['elenco'];
           usort($elenco, fn($a, $b) => $b['ovr'] <=> $a['ovr']);
-          foreach ($elenco as $j):
+
+          /* POR SETOR, DO GOL PRO ATAQUE. Ordenado só por overall, o elenco
+             era uma pilha de trinta nomes onde a pergunta que a pessoa
+             realmente faz — "tenho zagueiro sobrando? falta ponta?" — exigia
+             ler linha por linha. FUT_POSICOES tem lateral antes de zagueiro,
+             que é a ordem de quem monta o elenco; aqui a ordem é a do campo,
+             que é a de quem olha pra ele. */
+          $setores = ['GOL' => 'Goleiros', 'ZAG' => 'Zagueiros', 'LAT' => 'Laterais',
+                      'VOL' => 'Volantes', 'MEI' => 'Meias', 'PON' => 'Pontas',
+                      'ATA' => 'Atacantes'];
+          $porSetor = [];
+          foreach ($elenco as $j) $porSetor[$j['pos']][] = $j;
+
+          $agrupado = ($_GET['ord'] ?? 'pos') !== 'ovr';
+          $blocos = $agrupado ? [] : ['' => $elenco];
+          if ($agrupado) foreach ($setores as $p => $rot) if (!empty($porSetor[$p])) $blocos[$p] = $porSetor[$p];
+        ?>
+        <?php foreach ($blocos as $setor => $doSetor): ?>
+          <?php if ($setor !== ''): ?>
+            <?php
+              /* O elenco ideal tem titulares + reservas por setor. Quando o
+                 número cai abaixo dos titulares + 1, uma lesão deixa o time
+                 sem opção ali — e é isso que o aviso diz, antes de a lesão
+                 acontecer. */
+              $cota = FUT_POSICOES[$setor] ?? ['titulares' => 1, 'total' => 2];
+              $quantos = count($doSetor);
+              $curto = $quantos <= (int)$cota['titulares'];
+            ?>
+            <tr class="setor">
+              <td colspan="9">
+                <?= h($setores[$setor]) ?>
+                <span class="qtd"><?= $quantos ?></span>
+                <?php if ($curto): ?>
+                  <span class="curto"><i class="bi bi-exclamation-triangle-fill"></i>
+                    sem reserva — uma lesão e você joga improvisado</span>
+                <?php endif; ?>
+              </td>
+            </tr>
+          <?php endif; ?>
+          <?php foreach ($doSetor as $j):
             $v = futValorDeMercado((int)$j['ovr'], (int)$j['idade']);
             $s = futSalarioDe((int)$j['ovr'], (int)$j['idade']);
             $cls = $j['ovr'] >= 80 ? 'b' : ($j['ovr'] >= 70 ? 'm' : '');
@@ -3617,6 +3677,7 @@ tr.eu td:first-child{box-shadow:inset 3px 0 0 var(--acento)}
               <?php endif; ?>
             </td>
           </tr>
+          <?php endforeach; ?>
         <?php endforeach; ?>
         </tbody>
       </table></div>
