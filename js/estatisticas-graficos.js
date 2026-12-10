@@ -634,6 +634,103 @@
     desenharOvr();
   }
 
+  /* ─── A liga inteira, temporada a temporada ────────────────────────
+     Uma célula por time e temporada, com a posição escrita dentro. A cor é
+     uma rampa divergente — azul em cima, cinza no meio, vermelho embaixo —
+     e não carrega informação sozinha: o número está sempre lá.
+
+     As duas rampas foram conferidas uma a uma pelo contraste do número
+     contra a própria célula (pior caso 4,7:1 no claro, 4,65:1 no escuro).
+     A escura não é a clara invertida: no fundo escuro o meio precisa
+     RECUAR, senão um 8º lugar brilha mais que um 1º. */
+  const GD_CLARA  = ["#0e3d7e","#314c89","#495d95","#5e6da0","#737fac","#8790b7","#9ba2c3","#afb5cf","#c3c8da","#d8dbe6","#eceff2","#e6dadb","#e0c5c4","#d8b1ad","#d09d97","#c78982","#bd756d","#ad5c53","#a84d45","#9c3732","#8f1f20"];
+  const GD_TCLARA = ["#ffffff","#ffffff","#ffffff","#ffffff","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#141414","#ffffff","#ffffff","#ffffff","#ffffff"];
+  const GD_ESCURA = ["#84b9f3","#7dabde","#769dca","#6e90b6","#6782a3","#607590","#58687d","#505c6b","#48505a","#404448","#383838","#4a3d3c","#5b4240","#6d4745","#7e4b49","#90504d","#a25451","#b45856","#cc605f","#d85f5f","#eb6263"];
+  const GD_TESC   = ["#141414","#141414","#141414","#141414","#141414","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#141414","#141414","#141414"];
+
+  let gdModo = 'conf', gdOrd = 'conf';
+
+  /* O tema sai da luminância do próprio painel: assim vale pra qualquer
+     jeito que o site use pra trocar de tema, hoje e depois. */
+  function gdEscuro() {
+    const el = $('gxGrade') || document.body;
+    const m = getComputedStyle(el).backgroundColor.match(/[\d.]+/g);
+    if (!m) return true;
+    const [r, g, b] = m.map(Number).map(v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
+    return (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.35;
+  }
+
+  function desenharGrade() {
+    const caixa = $('gxGrade');
+    if (!caixa || !DADOS || !DADOS.liga) return;
+
+    const esc2 = DADOS && gdEscuro();
+    const RAMPA = esc2 ? GD_ESCURA : GD_CLARA;
+    const TINTA = esc2 ? GD_TESC : GD_TCLARA;
+
+    const temps = (DADOS.temporadas || []).slice().sort((a, b) => a - b);
+    if (!temps.length) { caixa.innerHTML = '<div class="gx-vazio">Sem temporadas nesta edição.</div>'; return; }
+
+    /* Indexa por time e temporada. */
+    const porTime = new Map();
+    DADOS.liga.forEach(r => {
+      if (!porTime.has(r.team_id)) porTime.set(r.team_id, {});
+      porTime.get(r.team_id)[r.temporada] = r;
+    });
+
+    const linhas = DADOS.times.map(t => {
+      const m = porTime.get(t.id) || {};
+      const conf = temps.map(n => m[n]?.posicao).filter(Boolean);
+      const ger  = temps.map(n => m[n]?.geral).filter(Boolean);
+      const ult  = temps.slice(-5).map(n => m[n]?.geral ?? m[n]?.posicao).filter(Boolean);
+      const med = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+      return {
+        ...t, cels: m,
+        lado: (temps.map(n => m[n]?.conferencia).find(Boolean) || ''),
+        medConf: med(conf), medGer: med(ger), recente: med(ult),
+      };
+    }).filter(t => Object.keys(t.cels).length);
+
+    if (!linhas.length) { caixa.innerHTML = '<div class="gx-vazio">Esta edição ainda não tem classificação registrada.</div>'; return; }
+
+    if (gdOrd === 'conf')    linhas.sort((a, b) => String(a.lado).localeCompare(String(b.lado)) || (a.medConf ?? 99) - (b.medConf ?? 99));
+    if (gdOrd === 'media')   linhas.sort((a, b) => (a.medGer ?? a.medConf ?? 99) - (b.medGer ?? b.medConf ?? 99));
+    if (gdOrd === 'recente') linhas.sort((a, b) => (a.recente ?? 99) - (b.recente ?? 99));
+
+    /* O máximo da escala é o tamanho real da liga, não um número fixo:
+       a conferência tem metade dos times, o geral tem todos. */
+    const nTimes = linhas.length;
+    const max = gdModo === 'conf' ? Math.max(2, Math.ceil(nTimes / 2)) : Math.max(2, nTimes);
+    const passo = v => Math.max(0, Math.min(20, Math.round((v - 1) / (max - 1) * 20)));
+
+    const cab = '<th class="gd-t">Time</th>' + temps.map(n => '<th>T' + n + '</th>').join('')
+      + '<th class="gd-md">Média</th>';
+
+    const corpo = linhas.map(t => {
+      const cels = temps.map(n => {
+        const r = t.cels[n];
+        const v = r ? (gdModo === 'conf' ? r.posicao : r.geral) : null;
+        if (!v) return '<td class="gd-c vz" title="' + esc(t.nome) + ' · T' + n + ' · sem posição geral registrada">–</td>';
+        const p = passo(v);
+        const tit = esc(t.nome) + ' · T' + n + ' · ' + r.posicao + 'º' + (r.conferencia ? ' no ' + esc(r.conferencia) : '')
+          + (r.geral ? ' · ' + r.geral + 'º geral' : '');
+        return '<td class="gd-c" title="' + tit + '" style="background:' + RAMPA[p] + ';color:' + TINTA[p] + '">' + v + '</td>';
+      }).join('');
+      const md = gdModo === 'conf' ? t.medConf : t.medGer;
+      return '<tr><td class="gd-t"><span class="gd-tm">'
+        + '<img src="' + esc(t.logo) + '" alt="" onerror="this.src=\'/img/default-team.png\'">'
+        + '<span class="gd-nm">' + esc(t.nome) + '</span>'
+        + (t.lado ? '<span class="gd-lado">' + esc(String(t.lado).slice(0, 1)) + '</span>' : '')
+        + '</span></td>' + cels
+        + '<td class="gd-md">' + (md ? md.toFixed(1) + 'º' : '–') + '</td></tr>';
+    }).join('');
+
+    caixa.innerHTML = '<table><thead><tr>' + cab + '</tr></thead><tbody>' + corpo + '</tbody></table>';
+
+    const barra = $('gdBarra');
+    if (barra) barra.innerHTML = RAMPA.map(c => '<i style="background:' + c + '"></i>').join('');
+  }
+
   /* ─── Carregar e trocar ───────────────────────────────────────────── */
 
   /* SÓ A ELITE TEM GRÁFICO (10/12/2026).
@@ -677,6 +774,7 @@
       desenharRanking();
       desenharOvr();
       desenharPontos();
+      desenharGrade();
     } catch (e) {
       if (alvo) alvo.innerHTML = '<div class="gx-vazio">Não deu pra carregar o histórico desta liga.</div>';
     }
@@ -698,6 +796,19 @@
 
     const liga = raiz.dataset.liga || 'ELITE';
     const meu  = Number(raiz.dataset.meuTime || 0);
+
+    $('gdModo')?.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      gdModo = b.dataset.m;
+      [...e.currentTarget.children].forEach(x => x.setAttribute('aria-pressed', x === b));
+      desenharGrade();
+    });
+    $('gdOrd')?.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      gdOrd = b.dataset.o;
+      [...e.currentTarget.children].forEach(x => x.setAttribute('aria-pressed', x === b));
+      desenharGrade();
+    });
 
     $('gxTime')?.addEventListener('change', e => {
       comparados = [];   // trocar de time zera a comparação: era com o outro

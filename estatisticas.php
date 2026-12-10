@@ -576,6 +576,37 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 /* O PAINEL DE GRÁFICOS — a história de um time, antes dos rankings.
    Os 29 quadros abaixo dizem quem é o maior em cada coisa; nenhum conta se
    um time subiu, caiu ou ficou no meio a vida toda. */
+.gd-ctrl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.gd-grupo{display:inline-flex;background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:3px;gap:2px}
+.gd-grupo button{appearance:none;border:0;background:transparent;color:var(--text-2);font:inherit;font-size:12px;
+  font-weight:600;padding:6px 12px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.gd-grupo button[aria-pressed="true"]{background:var(--red);color:#fff}
+#gxGrade{overflow-x:auto;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+#gxGrade table{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
+#gxGrade th,#gxGrade td{padding:0;text-align:center}
+#gxGrade thead th{position:sticky;top:0;background:var(--panel-2);color:var(--text-2);font-size:10px;font-weight:700;
+  padding:8px 0;border-bottom:1px solid var(--border);z-index:2}
+#gxGrade thead th.gd-t,#gxGrade td.gd-t{width:206px;text-align:left;padding-left:12px}
+#gxGrade thead th.gd-t{z-index:3}
+#gxGrade td.gd-t{background:var(--panel);border-right:1px solid var(--border);position:sticky;left:0;z-index:1;padding-right:9px}
+.gd-tm{display:flex;align-items:center;gap:7px;height:31px}
+.gd-tm img{width:19px;height:19px;object-fit:contain;flex:0 0 auto;border-radius:3px}
+.gd-nm{font-weight:600;font-size:11.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:134px}
+.gd-lado{font-size:9px;font-weight:700;color:var(--text-3);border:1px solid var(--border);border-radius:4px;padding:1px 4px;flex:0 0 auto}
+.gd-c{min-width:29px;height:31px;font-weight:700;font-size:11px;line-height:31px;
+  border-right:2px solid var(--panel);border-bottom:2px solid var(--panel)}
+.gd-c.vz{color:var(--text-3);font-weight:400;background:var(--panel-2)}
+#gxGrade td.gd-md{font-variant-numeric:tabular-nums;color:var(--text-2);font-size:11px;font-weight:600;
+  padding:0 9px;border-left:1px solid var(--border);white-space:nowrap}
+.gd-leg{display:flex;align-items:center;gap:10px;margin:11px 0 0;flex-wrap:wrap;font-size:11px;color:var(--text-3)}
+.gd-barra{display:flex;height:10px;border-radius:3px;overflow:hidden;width:170px}
+.gd-barra i{flex:1}
+@media(max-width:560px){
+  #gxGrade thead th.gd-t,#gxGrade td.gd-t{width:150px}
+  .gd-nm{max-width:86px}
+  .gd-c{min-width:26px;font-size:10.5px}
+  .gd-grupo button{padding:6px 10px;font-size:11.5px}
+}
 .gx-so-elite{display:flex;gap:13px;align-items:flex-start;background:var(--bg);border:1px dashed var(--border-md);border-radius:12px;padding:16px 18px;margin-top:14px}
 .gx-so-elite .bi{font-size:19px;color:var(--yellow,#fbbf24);margin-top:2px;flex:0 0 auto}
 .gx-so-elite b{display:block;font-size:14px;margin-bottom:4px}
@@ -833,6 +864,26 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
       <span><i style="background:#60a5fa"></i>Playoff</span>
       <span><i style="background:#fbbf24"></i>Prêmios</span>
       <span><i style="background:#f87171"></i>Média da liga</span>
+    </div>
+  </div>
+
+  <div class="gx-bloco">
+    <h3>A liga inteira, temporada a temporada</h3>
+    <div class="gx-hint">Onde cada um dos times terminou em cada temporada desta edição. Azul terminou em cima, vermelho embaixo — e o número está escrito no quadrado. A liga joga em duas conferências, então são duas posições diferentes: a da conferência existe em todas as temporadas, a geral só passou a ser registrada da 6ª em diante.</div>
+    <div class="gd-ctrl">
+      <div class="gd-grupo" id="gdModo">
+        <button type="button" data-m="conf" aria-pressed="true">Na conferência</button>
+        <button type="button" data-m="geral" aria-pressed="false">Geral</button>
+      </div>
+      <div class="gd-grupo" id="gdOrd">
+        <button type="button" data-o="conf" aria-pressed="true">Por conferência</button>
+        <button type="button" data-o="media" aria-pressed="false">Por média</button>
+        <button type="button" data-o="recente" aria-pressed="false">Últimas 5</button>
+      </div>
+    </div>
+    <div id="gxGrade"></div>
+    <div class="gd-leg">
+      <span>Terminou em cima</span><span class="gd-barra" id="gdBarra"></span><span>Terminou embaixo</span>
     </div>
   </div>
 </div>
