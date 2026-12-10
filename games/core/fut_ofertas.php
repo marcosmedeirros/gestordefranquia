@@ -158,6 +158,42 @@ function futOfertasGerar(array $estado): array
     return $estado;
 }
 
+/**
+ * QUEM LEVOU O JOGADOR que você pôs à venda.
+ *
+ * A venda pela aba Elenco dizia "vendido ao um clube interessado" — além do
+ * português torto, era uma venda pro nada: o jogador sumia do mundo em vez de
+ * ir jogar em algum lugar. Aqui sai um clube de verdade, pela mesma régua das
+ * propostas que chegam sozinhas (@see futOfertasGerar): tem que ser forte o
+ * bastante pra querer o jogador, e ter vaga no elenco.
+ *
+ * Volta null quando ninguém serve — aí quem chama decide o que fazer.
+ */
+function futCompradorPara(array $estado, array $jogador): ?array
+{
+    $ovr = (int)($jogador['ovr'] ?? 0);
+    $meu = (string)($estado['clube'] ?? '');
+    $possiveis = [];
+    foreach (futClubesDoJogo() as $c) {
+        if ($c['nome'] === $meu) continue;
+        $forca = (int)$c['forca'];
+        /* UMA JANELA, e não só um piso. Com piso sozinho o Leipzig vinha
+           buscar reserva de overall 45: todo clube grande "podia" comprar
+           qualquer um, e o peso ainda puxava pros maiores. Quem está muito
+           acima do jogador não liga pra ele — o reserva do time pequeno vai
+           pro time pequeno, e é isso que faz a venda parecer notícia de
+           jornal em vez de sorteio. */
+        if ($forca < $ovr - 2) continue;
+        if ($forca > $ovr + 15) continue;
+        if (count(futElencoNoJogo($estado, $c['nome'], $forca)) >= FUT_ELENCO_MAXIMO) continue;
+        $possiveis[] = [$c, max(1, 17 - abs($forca - $ovr))];
+    }
+    /* Ninguém na janela: o jogador é tão fraco (ou tão bom) que não há clube
+       no ponto certo. Volta null e quem chama decide — a venda ainda acontece,
+       só sem nome de comprador. */
+    return $possiveis ? futOfertaSortear($possiveis) : null;
+}
+
 /** O que acontece no mercado depois de cada partida. */
 function futOfertasDaRodada(array $estado): array
 {
@@ -217,7 +253,13 @@ function futOfertaAceitar(array $estado, int $i): array
     ]], $estado['imprensa'] ?? []), 0, 12);
 
     $estado = futOfertaTirarDaMesa($estado, $i);
+    /* 'saiu' e 'comprador' saem daqui pra tela poder mostrar a transferência
+       com escudo, igual à venda pela aba Elenco: as duas são a mesma coisa
+       pra quem está jogando, e mostrar uma bonita e a outra num aviso de
+       linha faria parecer que uma valeu mais que a outra. */
     return ['ok' => true, 'estado' => $estado,
+            'saiu' => $saiu, 'comprador' => (string)$o['clube'], 'valor' => (float)$o['valor'],
+            'quem' => futClubesDoJogo()[$o['clube']] ?? null,
             'motivo' => sprintf('%s vendido ao %s por %s.',
                 $o['jogador'], $o['clube'], futDinheiro((float)$o['valor']))];
 }

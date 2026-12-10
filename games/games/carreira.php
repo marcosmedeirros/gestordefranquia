@@ -35,6 +35,7 @@ $pdo = db();
 $erro = null;
 $aviso = null;
 $relatorio = null;
+$vendaFeita = null;
 
 $estado = $idUsuario > 0 ? futCarreiraCarregar($pdo, $idUsuario) : null;
 
@@ -301,7 +302,15 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             $estado = $r['estado'];
             // Vender pela aba Mercado conta igual: @see o aceitar de proposta.
             if ($r['ok']) $estado = futDesafiosConferir($estado)['estado'];
-            if ($r['ok']) { $aviso = $r['motivo']; futCarreiraSalvar($pdo, $idUsuario, $estado); }
+            if ($r['ok']) {
+                futCarreiraSalvar($pdo, $idUsuario, $estado);
+                /* VENDA TEM CARA DE VENDA. O aviso de uma linha servia pra
+                   "escalação salva"; aqui saiu um jogador do elenco e entrou
+                   dinheiro no caixa — vale a tela mostrar quem levou, com o
+                   escudo, como qualquer transferência é noticiada. */
+                $vendaFeita = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
+                               'quem' => $r['quem'], 'valor' => (float)($_POST['oferta'] ?? 0)];
+            }
             else $erro = $r['motivo'];
         }
 
@@ -327,7 +336,12 @@ if ($idUsuario > 0 && $_SERVER['REQUEST_METHOD'] === 'POST') {
             /* Recusar também grava: a proposta sai da mesa e a moral pode ter
                mudado. Sem o save, um F5 traria a proposta de volta. */
             futCarreiraSalvar($pdo, $idUsuario, $estado);
-            if ($r['ok']) $aviso = $r['motivo']; else $erro = $r['motivo'];
+            if (!$r['ok']) $erro = $r['motivo'];
+            elseif ($acao === 'oferta_aceitar' && !empty($r['saiu'])) {
+                $vendaFeita = ['jogador' => $r['saiu'], 'clube' => $r['comprador'],
+                               'quem' => $r['quem'], 'valor' => (float)($r['valor'] ?? 0)];
+            }
+            else $aviso = $r['motivo'];
         }
 
         elseif ($acao === 'recomecar') {
@@ -1099,6 +1113,28 @@ a.link-jogo:hover{color:var(--acento);border-bottom-color:var(--acento)}
 .popup h4{margin:0 0 4px;font-size:15px;font-weight:900;letter-spacing:-.4px;display:flex;align-items:center;gap:8px}
 .popup h4 i{color:var(--acento)}
 .popup-sub{color:var(--txt2);font-size:12.5px;margin:0 0 14px}
+
+/* ── A VENDA FECHADA ────────────────────────────────────────────────
+   Os dois escudos lado a lado com a seta no meio: é assim que uma
+   transferência é mostrada em qualquer lugar, e lê-se sem ler. */
+.pop-venda{max-width:380px;text-align:center}
+.pv-topo{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--txt3);margin-bottom:14px}
+.pv-topo i{color:var(--acento)}
+.pv-jogador{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:16px}
+.pv-ovr{min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  border-radius:10px;background:var(--panel3);border:1px solid var(--borda);
+  font-weight:900;font-size:17px}
+.pv-nome{font-weight:900;font-size:16px;letter-spacing:-.3px;text-align:left}
+.pv-meta{font-size:11.5px;color:var(--txt3);text-align:left}
+.pv-rota{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:16px}
+.pv-clube{display:flex;flex-direction:column;align-items:center;gap:6px;width:108px}
+.pv-clube span{font-size:11.5px;font-weight:700;color:var(--txt2);line-height:1.2}
+.pv-seta{font-size:18px;color:var(--txt3);flex-shrink:0}
+.pv-valor{font-size:26px;font-weight:900;letter-spacing:-1px;color:var(--verde-claro);line-height:1}
+.pv-valor small{display:block;font-size:11px;font-weight:600;color:var(--txt3);
+  letter-spacing:0;margin-top:5px}
+.pop-venda .popup-acoes{justify-content:center}
 .popup-acoes{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
 
 .opcoes{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
@@ -5148,6 +5184,47 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
     </div>
   <?php endif; ?>
 
+<?php endif; ?>
+
+<?php // ── A VENDA FECHADA ────────────────────────────────────────── ?>
+<?php if ($vendaFeita && !empty($vendaFeita['jogador'])): ?>
+  <?php $vj = $vendaFeita['jogador']; $vc = $vendaFeita['quem'] ?? ['nome' => $vendaFeita['clube']]; ?>
+  <div class="fundo-popup" id="popVenda">
+    <div class="popup pop-venda">
+      <div class="pv-topo">
+        <i class="bi bi-arrow-left-right"></i> Transferência fechada
+      </div>
+
+      <div class="pv-jogador">
+        <div class="pv-ovr"><?= (int)$vj['ovr'] ?></div>
+        <div style="min-width:0">
+          <div class="pv-nome"><?= h($vj['nome']) ?></div>
+          <div class="pv-meta"><?= h($vj['pos']) ?> · <?= (int)$vj['idade'] ?> anos</div>
+        </div>
+      </div>
+
+      <div class="pv-rota">
+        <div class="pv-clube">
+          <?= escudo($clubesTodos[$estado['clube']] ?? ['nome' => $estado['clube']], 40) ?>
+          <span><?= h($estado['clube']) ?></span>
+        </div>
+        <i class="bi bi-arrow-right pv-seta"></i>
+        <div class="pv-clube">
+          <?= escudo($clubesTodos[$vc['nome']] ?? ['nome' => $vc['nome']], 40) ?>
+          <span><?= h($vc['nome']) ?></span>
+        </div>
+      </div>
+
+      <div class="pv-valor">
+        <?= h(futDinheiro((float)$vendaFeita['valor'])) ?>
+        <small>no caixa · agora você tem <?= h(futDinheiro((float)$estado['caixa'])) ?></small>
+      </div>
+
+      <div class="popup-acoes">
+        <button type="button" class="btn" data-fechar>Fechado</button>
+      </div>
+    </div>
+  </div>
 <?php endif; ?>
 
 <?php // ── O RECADO DO JOGO ───────────────────────────────────────── ?>

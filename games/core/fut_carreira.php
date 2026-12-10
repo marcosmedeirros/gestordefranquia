@@ -2632,6 +2632,7 @@ function futCarreiraVender(array $estado, string $jogador, float $oferta, string
             return ['ok' => false, 'estado' => $estado,
                     'motivo' => $jogador . ' está emprestado pelo ' . $j['emprestado_de'] . ' — o passe não é seu.'];
         }
+        $saiu = $j;
         unset($estado['elenco'][$i]);
         $achou = true;
         break;
@@ -2641,11 +2642,23 @@ function futCarreiraVender(array $estado, string $jogador, float $oferta, string
     $estado['elenco'] = array_values($estado['elenco']);
     $estado['escalacao'] = [];   // vendeu alguém: a escalação velha não vale mais
     $estado['caixa'] = round($estado['caixa'] + $oferta, 2);
-    $estado['mensagens'][] = sprintf('%s foi vendido ao %s por %.2f mi.', $jogador, $comprador, $oferta);
+
+    /* O COMPRADOR SAI DAQUI, e não do formulário. A tela mandava sempre o
+       mesmo texto fixo ("um clube interessado"), que além do português torto
+       era uma venda pro nada: o jogador sumia do mundo em vez de ir jogar em
+       algum lugar. E nome vindo do POST entraria cru no histórico. */
+    $quem = futCompradorPara($estado, $saiu);
+    if ($quem) {
+        $comprador = $quem['nome'];
+        // O comprador fica com ele de verdade — senão o vendido podia
+        // reaparecer no mercado do próprio clube que o vendeu.
+        $estado['entradas'][$quem['nome']][] = $saiu;
+    }
+
+    $estado['mensagens'][] = sprintf('%s foi vendido ao %s por %s.', $jogador, $comprador, futDinheiro($oferta));
     $estado = futDesafioRegistrarVenda($estado, $oferta);
 
-    /* O AVISO DIZ PRA QUEM E POR QUANTO. "Venda fechada" obrigava a pessoa a
-       ir procurar nas mensagens quem levou o jogador dela. */
     return ['ok' => true, 'estado' => $estado,
+            'comprador' => $comprador, 'quem' => $quem, 'saiu' => $saiu,
             'motivo' => sprintf('%s vendido ao %s por %s.', $jogador, $comprador, futDinheiro($oferta))];
 }
