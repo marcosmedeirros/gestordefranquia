@@ -853,28 +853,42 @@ label{display:block;font-size:12px;color:var(--txt2);margin-bottom:5px;font-weig
    jogador e não o de uma linha. A grade se vira sozinha com a largura:
    duas colunas ao lado do campo, quatro ou cinco quando o banco desce
    pro rodapé no celular. */
-.banco-vert .banco-lista{display:grid;gap:6px;max-height:none;overflow:visible;
+.banco-vert .banco-lista,
+.mesa-bloco .troca-banco{display:grid;gap:6px;max-height:none;overflow:visible;
   grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
-.banco-vert .reserva{position:relative;width:auto;flex-direction:column;align-items:center;
-  gap:1px;padding:7px 6px 6px;text-align:center;min-height:62px;justify-content:center}
-.banco-vert .reserva .r-ovr{font-size:15px;line-height:1.1;min-width:0}
+/* O BANCO DA PARTIDA É O MESMO CARTÃO DA ESCALAÇÃO, e por isso divide o
+   estilo em vez de copiá-lo: são duas telas pra fazer a mesma coisa —
+   escolher quem entra — e se o desenho divergir a mão tem que reaprender
+   no meio do jogo, que é o pior momento possível. */
+.banco-vert .reserva,
+.mesa-bloco .troca-banco .reserva{position:relative;width:auto;flex-direction:column;
+  align-items:center;gap:1px;padding:7px 6px 6px;text-align:center;min-height:62px;
+  justify-content:center}
+.banco-vert .reserva .r-ovr,
+.mesa-bloco .troca-banco .reserva .r-ovr{font-size:15px;line-height:1.1;min-width:0}
 /* A MESMA ESCALA DE COR DO RESTO DO JOGO (.ovr.b / .ovr.m): verde pra 80+,
    amarelo pro 70. O cartao usa .r-ovr e nao .ovr, entao as regras de la nao
    alcancam estas -- e sem isso o banco inteiro saia num branco so, sem
    dizer quem e o bom reserva. */
-.banco-vert .reserva .r-ovr.b{color:var(--verde-claro)}
-.banco-vert .reserva .r-ovr.m{color:var(--amarelo)}
-.banco-vert .reserva .r-nome{max-width:none;flex:none;font-size:10.5px;font-weight:700;
-  line-height:1.2;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;
-  -webkit-box-orient:vertical;overflow:hidden;color:var(--txt2)}
-.banco-vert .reserva .r-pos{font-size:9px;opacity:.85}
+.banco-vert .reserva .r-ovr.b,
+.mesa-bloco .troca-banco .reserva .r-ovr.b{color:var(--verde-claro)}
+.banco-vert .reserva .r-ovr.m,
+.mesa-bloco .troca-banco .reserva .r-ovr.m{color:var(--amarelo)}
+.banco-vert .reserva .r-nome,
+.mesa-bloco .troca-banco .reserva .r-nome{max-width:none;flex:none;font-size:10.5px;
+  font-weight:700;line-height:1.2;white-space:normal;display:-webkit-box;
+  -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--txt2)}
+.banco-vert .reserva .r-pos,
+.mesa-bloco .troca-banco .reserva .r-pos{font-size:9px;opacity:.85}
 /* A ENERGIA SÓ APARECE QUANDO IMPORTA. Antes todo mundo carregava um "100"
    verde do tamanho do overall, e dois números grandes na mesma linha brigam:
    o olho não sabia qual era a qualidade do jogador. Quem está inteiro não
    precisa dizer nada — o canto fica vazio, e aí o cansado salta. */
-.banco-vert .reserva .r-en{position:absolute;top:3px;right:4px;font-size:9px;
+.banco-vert .reserva .r-en,
+.mesa-bloco .troca-banco .reserva .r-en{position:absolute;top:3px;right:4px;font-size:9px;
   padding:0 3px;background:transparent}
-.banco-vert .reserva .r-en.cheio{display:none}
+.banco-vert .reserva .r-en.cheio,
+.mesa-bloco .troca-banco .reserva .r-en.cheio{display:none}
 @media (max-width:840px){
   .escalar-lado{grid-template-columns:1fr}
   .banco-vert .banco-lista{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
@@ -1171,9 +1185,8 @@ a.link-jogo:hover{color:var(--acento);border-bottom-color:var(--acento)}
 .mesa-campo{min-width:0}
 .mesa-lado{display:flex;flex-direction:column;gap:12px;min-width:0}
 .mesa-bloco{min-width:0}
-.mesa-bloco .troca-banco{flex-direction:column;flex-wrap:nowrap;max-height:30vh;overflow-y:auto}
-.mesa-bloco .troca-banco .reserva{width:100%;cursor:grab}
-.mesa-bloco .troca-banco .reserva .r-nome{flex:1;max-width:none}
+.mesa-bloco .troca-banco{max-height:30vh;overflow-y:auto}
+.mesa-bloco .troca-banco .reserva{cursor:grab}
 .mesa-select{width:100%;padding:8px 9px;border-radius:9px;border:1px solid var(--borda);
   background:var(--panel3);color:inherit;font-size:12.5px;font-weight:700}
 .mesa-chips{display:flex;gap:5px;flex-wrap:wrap}
@@ -1192,8 +1205,7 @@ a.link-jogo:hover{color:var(--acento);border-bottom-color:var(--acento)}
   /* No celular não existe "ao lado": o campo vem primeiro e o banco logo
      embaixo dele, com o resto da prancheta em seguida. */
   .mesa{grid-template-columns:1fr}
-  .mesa-bloco .troca-banco{flex-direction:row;flex-wrap:wrap;max-height:22vh}
-  .mesa-bloco .troca-banco .reserva{width:auto}
+  .mesa-bloco .troca-banco{max-height:22vh;grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
 }
 
 /* ── O resumo do apito final ────────────────────────── */
@@ -1584,6 +1596,23 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
   table{min-width:420px}
 }
 </style>
+<script>
+/* O NOME NA CAMISA, NUMA SÓ CÓPIA.
+   Ela nasceu no script da aba Escalação, mas o banco da partida ao vivo é
+   outra tela, com outro <script>, e lá dentro ela não existiria: o banco
+   quebraria no meio do jogo, que é quando dá menos pra consertar. Aqui no
+   head ela existe pra todas as telas.
+   A MESMA REGRA DO futNomeCamisa() do servidor: se as duas divergirem, o
+   nome muda sozinho ao arrastar o jogador. */
+function nomeCamisa(n) {
+  const p = String(n).trim().split(/\s+/);
+  if (p.length <= 2) return n;
+  const ELO = ['de','da','do','das','dos','e','del','van','von'];
+  const meio = p.slice(1, -1).filter(x => !ELO.includes(x.toLowerCase()))
+                .map(x => x[0] + '.');
+  return p[0] + (meio.length ? ' ' + meio.join(' ') : '') + ' ' + p[p.length - 1];
+}
+</script>
 </head>
 <body>
 <div id="app">
@@ -2712,10 +2741,15 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
            telas pra fazer a mesma coisa — escolher quem entra — e cada uma com
            um cartão diferente, então a mão tinha que reaprender. */
         listaEntra.innerHTML = dados.banco.map(function (j) {
-          var en = j.energia >= 80 ? 'verde' : (j.energia >= 55 ? 'amarelo' : 'vermelho');
+          /* AS MESMAS FAIXAS DO RESTO DO JOGO (futTextoEnergia: 85/65/45).
+             Aqui eram 80 e 55, então o mesmo jogador aparecia verde na mesa e
+             amarelo no elenco. */
+          var en = j.energia >= 65 ? 'verde' : (j.energia >= 45 ? 'amarelo' : 'vermelho');
+          if (j.energia >= 85) en += ' cheio';
+          var co = j.ovr >= 80 ? ' b' : (j.ovr >= 70 ? ' m' : '');
           return '<button type="button" class="reserva troca-op" draggable="true" data-nome="' + j.nome + '">' +
-                 '<span class="r-ovr">' + j.ovr + '</span>' +
-                 '<span class="r-nome">' + j.nome + '</span>' +
+                 '<span class="r-ovr' + co + '">' + j.ovr + '</span>' +
+                 '<span class="r-nome">' + nomeCamisa(j.nome) + '</span>' +
                  '<span class="r-pos">' + (j.pos || '') + '</span>' +
                  '<span class="r-en ' + en + '">' + j.energia + '</span></button>';
         }).join('') || '<div style="color:var(--txt3);font-size:12px">Banco vazio.</div>';
@@ -3916,17 +3950,6 @@ tr.setor .curto{margin-left:8px;color:var(--amarelo);font-weight:700;
         if (!j) return 0;
         const perda = (AFIN[pos] && AFIN[pos][j.pos] !== undefined) ? AFIN[pos][j.pos] : 12;
         return Math.max(20, j.ovr - perda + ajusteCondicao(j));
-      }
-
-      /* A MESMA REGRA DO futNomeCamisa() do servidor: se as duas divergirem,
-         o nome muda sozinho ao arrastar o jogador. */
-      function nomeCamisa(n) {
-        const p = String(n).trim().split(/\s+/);
-        if (p.length <= 2) return n;
-        const ELO = ['de','da','do','das','dos','e','del','van','von'];
-        const meio = p.slice(1, -1).filter(x => !ELO.includes(x.toLowerCase()))
-                      .map(x => x[0] + '.');
-        return p[0] + (meio.length ? ' ' + meio.join(' ') : '') + ' ' + p[p.length - 1];
       }
 
       function pintar(slot) {
