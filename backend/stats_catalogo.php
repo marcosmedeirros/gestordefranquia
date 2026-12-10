@@ -122,3 +122,54 @@ function statsEdicaoAtivaSql(string $league): string
                 (SELECT id FROM sprints WHERE league = '$league' AND status = 'active' ORDER BY id DESC LIMIT 1),
                 (SELECT MAX(sprint_id) FROM seasons WHERE league = '$league')))";
 }
+
+/**
+ * O CATÁLOGO INTEIRO, PRONTO PRA VIRAR LISTA.
+ *
+ * Digitar a pergunta só funciona pra quem já sabe o que pode pedir. Quem
+ * abre a página pela primeira vez não tem como saber que existe "tocos" e
+ * não existe "duplo-duplo" — e uma busca que não acha ensina a não usá-la.
+ * A lista diz tudo que a liga sabe responder, de uma vez.
+ *
+ * Cada opção carrega o que a tela precisa pra se montar sozinha: se pede
+ * temporada, se pede posição, e qual o rótulo do número.
+ */
+function statsOpcoes(): array
+{
+    $saida = [];
+
+    foreach (statsMetricasJogador() as $chave => $m) {
+        $saida[] = [
+            'id'    => 'jog_' . $chave,
+            'grupo' => 'Jogadores',
+            'label' => ($chave === 'jogos' ? 'Quem mais jogou' : 'Maiores médias de ' . mb_strtolower($m['label'])),
+            'pede_temporada' => true,
+            'pede_posicao'   => false,
+            'tem_inverso'    => $chave !== 'jogos',
+        ];
+    }
+
+    $saida[] = [
+        'id' => 'jog_ovr', 'grupo' => 'Jogadores', 'label' => 'Maiores OVR',
+        'pede_temporada' => true, 'pede_posicao' => false, 'tem_inverso' => true,
+    ];
+
+    $saida[] = [
+        'id' => 'time_posicao', 'grupo' => 'Times',
+        'label' => 'Quem mais terminou em…',
+        'pede_temporada' => false, 'pede_posicao' => true, 'tem_inverso' => false,
+    ];
+    foreach ([
+        'titulos'     => 'Times com mais títulos',
+        'vices'       => 'Times com mais vices',
+        'playoffs'    => 'Times com mais idas ao playoff',
+        'pontos_liga' => 'Times com mais pontos no ranking',
+    ] as $k => $rot) {
+        $saida[] = [
+            'id' => 'time_' . $k, 'grupo' => 'Times', 'label' => $rot,
+            'pede_temporada' => false, 'pede_posicao' => false, 'tem_inverso' => false,
+        ];
+    }
+
+    return $saida;
+}

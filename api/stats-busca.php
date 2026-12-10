@@ -26,8 +26,43 @@ $qBruto = (string)($_GET['q'] ?? '');
 $league = strtoupper(trim((string)($_GET['league'] ?? '')));
 if (!in_array($league, ['ELITE', 'NEXT', 'RISE', 'ROOKIE'], true)) $league = 'ELITE';
 
+/* A LISTA DO QUE DÁ PRA PERGUNTAR.
+   Digitar só funciona pra quem já sabe o que pode pedir; quem abre a
+   página pela primeira vez não tem como saber que existe "tocos" e não
+   existe "duplo-duplo". A tela monta o dropdown a partir daqui. */
+if (isset($_GET['opcoes'])) {
+    $temporadas = [];
+    try {
+        $edicao = statsEdicaoAtivaSql($league);
+        $st = $pdo->prepare("SELECT DISTINCT season_number FROM player_season_stats
+                              WHERE league = ? AND games > 0 AND season_id IN $edicao
+                           ORDER BY season_number DESC");
+        $st->execute([$league]);
+        $temporadas = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    } catch (Throwable $e) {
+        error_log('[stats-busca] opcoes: ' . $e->getMessage());
+    }
+    /* Quantos times a liga tem hoje: é o teto do "terminou em Nº". Oferecer
+       32 posições numa liga de 16 seria prometer resposta que não existe. */
+    $maxPos = 0;
+    try {
+        $st = $pdo->prepare('SELECT COUNT(*) FROM teams WHERE league = ?');
+        $st->execute([$league]);
+        $maxPos = (int)$st->fetchColumn();
+    } catch (Throwable $e) { $maxPos = 0; }
+
+    echo json_encode(['success' => true, 'league' => $league, 'opcoes' => statsOpcoes(),
+                      'temporadas' => $temporadas, 'max_posicao' => $maxPos ?: 16]);
+    exit;
+}
+
+/* A ESCOLHA DIRETA, vinda do dropdown. Vale mais que o texto: aqui não há
+   o que interpretar, e uma opção escolhida na lista nunca deve cair no
+   "não entendi" por uma palavra que o parser não conhece. */
+$op = trim((string)($_GET['op'] ?? ''));
+
 $q = statsNormalizar($qBruto);
-if ($q === '') {
+if ($op === '' && $q === '') {
     echo json_encode(['success' => true, 'entendi' => false, 'sugestoes' => statsSugestoes()]);
     exit;
 }
@@ -69,6 +104,30 @@ if ($posicao !== null && preg_match('/\b(ficou|terminou|acabou|mais vezes|vezes)
 $minJogos = STATS_MIN_JOGOS;
 if (preg_match('/\bsem\s+minimo\b/', $q)) $minJogos = 1;
 
+/* O dropdown manda: se veio uma opção escolhida, ela define tudo e o que
+   foi lido do texto acima é descartado. */
+$metricaForcada = null;
+$ehOvr = (bool)preg_match('/\b(ovr|overall|geral|melhor jogador|melhores jogadores)\b/', $q);
+if ($op !== '') {
+    $ehTime = str_starts_with($op, 'time_');
+    $ehOvr  = ($op === 'jog_ovr');
+    if (!$ehTime && !$ehOvr && str_starts_with($op, 'jog_')) {
+        $cand = substr($op, 4);
+        if (isset(statsMetricasJogador()[$cand])) $metricaForcada = $cand;
+    }
+    $asc = isset($_GET['ordem']) && $_GET['ordem'] === 'asc';
+    if (isset($_GET['temporada'])) {
+        $t = (int)$_GET['temporada'];
+        $temporada = $t > 0 ? $t : null;
+    }
+    if (isset($_GET['pos'])) {
+        $p = (int)$_GET['pos'];
+        $posicao = $p > 0 ? $p : null;
+    }
+    if ($ehTime && $op !== 'time_posicao') $posicao = null;
+    if ($op === 'time_posicao' && $posicao === null) $posicao = 1;
+}
+
 $resposta = ['success' => true, 'entendi' => false, 'pergunta' => $qBruto,
              'league' => $league, 'sugestoes' => statsSugestoes()];
 
@@ -76,13 +135,18 @@ try {
     /* ─── Perguntas de TIME ────────────────────────────────────────── */
     if ($ehTime || $posicao !== null) {
         $tipo = null;
-        foreach (statsPerguntasDeTime() as $chave => $meta) {
-            foreach ($meta['palavras'] as $p) {
-                if (str_contains($q, statsNormalizar($p))) { $tipo = $chave; break 2; }
+        if ($op !== '') {
+            // Veio da lista: nada a adivinhar.
+            $tipo = $op === 'time_posicao' ? 'vezes_posicao' : substr($op, 5);
+        } else {
+            foreach (statsPerguntasDeTime() as $chave => $meta) {
+                foreach ($meta['palavras'] as $p) {
+                    if (str_contains($q, statsNormalizar($p))) { $tipo = $chave; break 2; }
+                }
             }
+            if ($posicao !== null) $tipo = 'vezes_posicao';
+            if ($tipo === null)    $tipo = 'titulos';
         }
-        if ($posicao !== null) $tipo = 'vezes_posicao';
-        if ($tipo === null)    $tipo = 'titulos';
 
         /* Mesma régua do resto da página: a edição em andamento. Misturar
            edições soma o campeão de um jogo que já foi desmontado. */
@@ -147,7 +211,7 @@ try {
     }
 
     /* ─── OVR, que mora no log histórico ───────────────────────────── */
-    if (preg_match('/\b(ovr|overall|geral|melhor jogador|melhores jogadores)\b/', $q)) {
+    if ($ehOvr) {
         $ordem = $asc ? 'ASC' : 'DESC';
         $filtroT = $temporada !== null ? 'AND l.season_number = :t' : '';
         /* SÓ A EDIÇÃO EM ANDAMENTO. O log guarda a liga inteira desde o
@@ -188,8 +252,9 @@ try {
 
     /* ─── Perguntas de JOGADOR ─────────────────────────────────────── */
     $metricas = statsMetricasJogador();
-    $achada = null;
+    $achada = $metricaForcada;
     foreach ($metricas as $chave => $meta) {
+        if ($achada !== null) break;
         foreach ($meta['palavras'] as $p) {
             if (preg_match('/\b' . preg_quote(statsNormalizar($p), '/') . '\b/', $q)) { $achada = $chave; break 2; }
         }
