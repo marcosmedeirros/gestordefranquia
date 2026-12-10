@@ -636,7 +636,34 @@
 
   /* ─── Carregar e trocar ───────────────────────────────────────────── */
 
+  /* SÓ A ELITE TEM GRÁFICO (10/12/2026).
+   *
+   * Decisão da liga: se todo mundo tem tudo, ninguém batalha pra subir. A
+   * história do time vira uma das coisas que se ganha chegando na principal.
+   *
+   * O painel não some: fica o aviso dizendo que é da ELITE. Sumir em silêncio
+   * não premeia ninguém — quem está na NEXT precisa ver o que está perdendo
+   * pra querer subir. E os rankings e o "Perguntar à liga" continuam valendo
+   * pras quatro ligas. */
+  const LIGA_COM_GRAFICO = 'ELITE';
+
+  function mostrarAviso(liga) {
+    const bloqueada = liga !== LIGA_COM_GRAFICO;
+    const so = $('gxSoElite'), corpo = $('gxCorpo');
+    if (so)    so.hidden = !bloqueada;
+    if (corpo) corpo.hidden = bloqueada;
+    /* O título fica — é ele que mostra o que se ganha subindo. O seletor de
+       time, não: escolher um time pra ver um gráfico que não vai aparecer. */
+    const sel = document.querySelector('#gxPainel .gx-sel');
+    if (sel) sel.style.display = bloqueada ? 'none' : '';
+    return bloqueada;
+  }
+
   async function carregar(liga, teamId) {
+    ligaAtual = liga;
+    /* Nem chega a pedir o histórico: liga sem gráfico não gasta consulta. */
+    if (mostrarAviso(liga)) { DADOS = null; comparados = []; return; }
+
     const alvo = $('gxTrajetoria');
     if (alvo) alvo.innerHTML = '<div class="gx-vazio">Carregando…</div>';
     try {

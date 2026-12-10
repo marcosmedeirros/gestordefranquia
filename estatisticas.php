@@ -576,6 +576,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
 /* O PAINEL DE GRÁFICOS — a história de um time, antes dos rankings.
    Os 29 quadros abaixo dizem quem é o maior em cada coisa; nenhum conta se
    um time subiu, caiu ou ficou no meio a vida toda. */
+.gx-so-elite{display:flex;gap:13px;align-items:flex-start;background:var(--bg);border:1px dashed var(--border-md);border-radius:12px;padding:16px 18px;margin-top:14px}
+.gx-so-elite .bi{font-size:19px;color:var(--yellow,#fbbf24);margin-top:2px;flex:0 0 auto}
+.gx-so-elite b{display:block;font-size:14px;margin-bottom:4px}
+.gx-so-elite span{display:block;font-size:12.5px;color:var(--text-2);line-height:1.55}
+@media(max-width:560px){.gx-so-elite{padding:14px}.gx-so-elite span{font-size:12px}}
 .gx-painel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px 18px 10px;margin-bottom:22px}
 .gx-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .gx-top h2{font-family:'Oswald',sans-serif;font-size:17px;font-weight:700;margin:0;letter-spacing:.3px}
@@ -774,6 +779,17 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
     <div class="gx-sub">Onde terminou cada temporada e quanto pontuou, dentro desta edição.</div>
   </div>
 
+  <div class="gx-so-elite" id="gxSoElite" hidden>
+    <i class="bi bi-lock-fill"></i>
+    <div>
+      <b>A história do time é exclusiva da ELITE.</b>
+      <span>Os gráficos de trajetória, ranking, elenco e pontos existem só na liga principal — é
+      mais uma coisa que se ganha subindo. Os rankings e o <i>Perguntar à liga</i> abaixo valem
+      para todas.</span>
+    </div>
+  </div>
+
+  <div class="gx-corpo" id="gxCorpo">
   <div class="gx-chips" id="gxCmp"></div>
 
   <div class="gx-kpis" id="gxResumo"></div>
@@ -819,6 +835,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font
       <span><i style="background:#f87171"></i>Média da liga</span>
     </div>
   </div>
+</div>
 </div>
 <div class="bq-painel" id="bqPainel" data-liga="<?= htmlspecialchars($myTeamLeague ?: $leagues[0]) ?>">
   <h2>Perguntar à liga</h2>
