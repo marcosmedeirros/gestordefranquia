@@ -2286,85 +2286,105 @@ function faResolverLiga(PDO $pdo, string $league, int $adminId): array
     $solto  = [];                       // "rid:time" => o time não persegue mais este jogador
     $abertos = array_keys($pedidos);
 
+    /* NINGUÉM ASSINA ATÉ A DISTRIBUIÇÃO PARAR DE MUDAR.
+
+       Até 15/12 o passo 3 assinava a cada rodada, e uma vaga gasta numa
+       rodada não voltava mais. Foi o que tirou o Victor Alexander do Houston
+       Parfums na ELITE (14/12): o Parfums tinha espaço pra um pivô e marcou
+       Victor como P1 e Fernando Martin como P2. Na 1ª rodada o Victor estava
+       com o Calgary (lance maior), então o Parfums assinou o Fernando — o
+       melhor que segurava naquela hora. Na rodada seguinte o Calgary soltou
+       o Victor, ele caiu pro Parfums, e o Parfums não tinha mais vaga. O P1
+       ficou sem time e o P2 foi contratado.
+
+       Agora as rodadas são só de PROPOSTA: cada time segura o que cabe na
+       ordem dele e solta o resto, e um P1 que chega depois desaloja o P2 que
+       já estava seguro. Quando ninguém solta mais nada, aí sim todo mundo
+       assina de uma vez. Se uma assinatura falhar contra o banco, aquele
+       lance cai e a proposta recomeça com o que sobrou. */
     $guarda = 0;
     while ($abertos && $guarda++ < 500) {
-        /* 1) QUEM ESTÁ SEGURANDO CADA JOGADOR.
-              O melhor lance entre os que ainda têm como assinar. A
-              capacidade é lida do banco a cada rodada, então já vem com as
-              contratações da rodada anterior descontadas. */
+        // A capacidade só muda quando alguém assina; numa fase de proposta
+        // ela é a mesma do começo ao fim.
         $capacidade = [];
-        $segurando = [];
-        $semNinguem = [];
-        foreach ($abertos as $rid) {
-            $escolhido = null;
-            foreach ($disputa[$rid] as $o) {
-                $tid = (int)$o['team_id'];
-                if (isset($solto[$rid . ':' . $tid])) continue;
-                $aindaPendente->execute([$o['id']]);
-                if ($aindaPendente->fetchColumn() !== 'pending') continue;
-                $capacidade[$tid] ??= faCapacidadeDoTime($pdo, $tid);
-                if (!faCapacidadeCobre($capacidade[$tid], $o)) continue;
-                $escolhido = $o;
-                break;
+        $aConfirmar = [];
+        $passos = 0;
+        while ($abertos && $passos++ < 5000) {
+            /* 1) QUEM ESTÁ SEGURANDO CADA JOGADOR: o melhor lance entre os
+                  que ainda têm como assinar. */
+            $segurando = [];
+            $semNinguem = [];
+            foreach ($abertos as $rid) {
+                $escolhido = null;
+                foreach ($disputa[$rid] as $o) {
+                    $tid = (int)$o['team_id'];
+                    if (isset($solto[$rid . ':' . $tid])) continue;
+                    $aindaPendente->execute([$o['id']]);
+                    if ($aindaPendente->fetchColumn() !== 'pending') continue;
+                    $capacidade[$tid] ??= faCapacidadeDoTime($pdo, $tid);
+                    if (!faCapacidadeCobre($capacidade[$tid], $o)) continue;
+                    $escolhido = $o;
+                    break;
+                }
+                if ($escolhido === null) $semNinguem[] = $rid;
+                else $segurando[$rid] = $escolhido;
             }
-            if ($escolhido === null) $semNinguem[] = $rid;
-            else $segurando[$rid] = $escolhido;
-        }
 
-        /* Sem nenhum lance de pé, o jogador fecha sem vencedor. Não é o
-           mesmo que "ninguém quis": pode ser que todo mundo que quis já
-           tenha enchido o elenco ou a folha. */
-        foreach ($semNinguem as $rid) {
-            $recusarResto->execute([$rid]);
-            $fecharPedido->execute([$rid]);
-            $semVencedor[] = $pedidos[$rid]['nome'];
-        }
-        $abertos = array_values(array_diff($abertos, $semNinguem));
-        if (!$segurando) break;
+            /* Sem nenhum lance de pé, o jogador fecha sem vencedor. Não é o
+               mesmo que "ninguém quis": pode ser que todo mundo que quis já
+               tenha enchido o elenco ou a folha. E é definitivo: lance solto
+               não volta, e a capacidade só diminui. */
+            foreach ($semNinguem as $rid) {
+                $recusarResto->execute([$rid]);
+                $fecharPedido->execute([$rid]);
+                $semVencedor[] = $pedidos[$rid]['nome'];
+            }
+            $abertos = array_values(array_diff($abertos, $semNinguem));
+            if (!$segurando) { $aConfirmar = []; break; }
 
-        /* 2) CADA TIME GASTA O QUE TEM NA ORDEM DELE.
-              É aqui que a prioridade manda: P1 primeiro, e entre iguais o
-              lance maior, e depois o mais antigo. O que não couber é solto
-              — e solto é definitivo, senão a rodada seguinte devolveria o
-              mesmo jogador pro mesmo time e o laço nunca fecharia. */
-        $porTime = [];
-        foreach ($segurando as $rid => $o) $porTime[(int)$o['team_id']][] = $rid;
+            /* 2) CADA TIME GASTA O QUE TEM NA ORDEM DELE: P1 primeiro, e entre
+                  iguais o lance maior, depois o mais antigo. O que não couber
+                  é solto — de vez, senão o laço devolveria o mesmo jogador pro
+                  mesmo time pra sempre. */
+            $porTime = [];
+            foreach ($segurando as $rid => $o) $porTime[(int)$o['team_id']][] = $rid;
 
-        $aConfirmar = []; $soltouAlgo = false;
-        foreach ($porTime as $tid => $rids) {
-            usort($rids, function ($a, $b) use ($segurando) {
-                $oa = $segurando[$a]; $ob = $segurando[$b];
-                if ($oa['priority'] !== $ob['priority']) return $oa['priority'] <=> $ob['priority'];
-                if ($oa['amount']   !== $ob['amount'])   return $ob['amount']   <=> $oa['amount'];
-                return strcmp((string)$oa['created_at'], (string)$ob['created_at']);
-            });
-            $cap = $capacidade[$tid];
-            foreach ($rids as $rid) {
-                $o = $segurando[$rid];
-                if (faCapacidadeCobre($cap, $o)) {
-                    $aConfirmar[$rid] = $o;
-                    $cap = faCapacidadeGasta($cap, $o);
-                } else {
-                    $solto[$rid . ':' . $tid] = true;
-                    $soltouAlgo = true;
+            $aConfirmar = []; $soltouAlgo = false;
+            foreach ($porTime as $tid => $rids) {
+                usort($rids, function ($a, $b) use ($segurando) {
+                    $oa = $segurando[$a]; $ob = $segurando[$b];
+                    if ($oa['priority'] !== $ob['priority']) return $oa['priority'] <=> $ob['priority'];
+                    if ($oa['amount']   !== $ob['amount'])   return $ob['amount']   <=> $oa['amount'];
+                    return strcmp((string)$oa['created_at'], (string)$ob['created_at']);
+                });
+                $cap = $capacidade[$tid];
+                foreach ($rids as $rid) {
+                    $o = $segurando[$rid];
+                    if (faCapacidadeCobre($cap, $o)) {
+                        $aConfirmar[$rid] = $o;
+                        $cap = faCapacidadeGasta($cap, $o);
+                    } else {
+                        $solto[$rid . ':' . $tid] = true;
+                        $soltouAlgo = true;
+                    }
                 }
             }
+            if (!$soltouAlgo) break;   // estável: ninguém solta mais nada
         }
+        if (!$aConfirmar) break;
 
-        // 3) O que coube assina de verdade — e aí as regras valem contra o banco.
-        $assinouAlgo = false;
+        // 3) Parou de mudar: agora assina de verdade, contra o banco.
+        $falhou = false;
         foreach ($aConfirmar as $rid => $o) {
             $r = faAtribuirOferta($pdo, (int)$o['id'], $adminId);
             if ($r['ok']) {
                 $contratados[] = $r['message'];
                 $detalhes[] = $r;
                 $abertos = array_values(array_diff($abertos, [$rid]));
-                $assinouAlgo = true;
                 continue;
             }
-            /* Não coube na hora H (uma assinatura desta mesma rodada comeu o
-               espaço, por exemplo). O lance cai, o jogador continua aberto e
-               a próxima rodada entrega ele pro próximo da fila.
+            /* Não coube na hora H. O lance cai, o jogador continua aberto e
+               a proposta recomeça sem ele.
 
                O motivo vai ESTRUTURADO além da frase pronta: o anúncio no
                Gameplay monta a linha do jeito dele, e a mensagem de erro já
@@ -2372,13 +2392,12 @@ function faResolverLiga(PDO $pdo, string $league, int $adminId): array
                duas vezes na mesma linha. */
             $recusarOferta->execute([$o['id']]);
             $solto[$rid . ':' . (int)$o['team_id']] = true;
-            $soltouAlgo = true;
+            $falhou = true;
             $recusados[] = "{$pedidos[$rid]['nome']} — {$o['team_name']}: {$r['erro']}";
             $recusadosDet[] = ['jogador' => $pedidos[$rid]['nome'], 'time' => $o['team_name'],
                                'valor' => (int)$o['amount'], 'motivo' => $r['erro']];
         }
-
-        if (!$assinouAlgo && !$soltouAlgo) break;   // estável: ninguém assina nem solta
+        if (!$falhou) break;   // todo mundo que segurava assinou
     }
 
     /* Sobrou aberto com o laço travado (não deve acontecer, mas se

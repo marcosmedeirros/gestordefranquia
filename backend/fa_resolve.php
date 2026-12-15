@@ -181,7 +181,13 @@ function resolveFreeAgencyForLeague(PDO $pdo, string $league): array
                 }
             }
 
-            // 3) commit dos confirmados
+            /* 3) SÓ ASSINA QUANDO NINGUÉM SOLTA MAIS NADA. Assinar a cada rodada
+               gastava a vaga num P2 antes de o P1 voltar pro time — foi o que
+               tirou o Victor Alexander do Houston Parfums em 14/12. Enquanto
+               alguém solta, é só proposta. @see faResolverLiga */
+            if ($removedRound) continue;
+
+            // commit dos confirmados
             foreach ($confirmRound as $rid => $o) {
                 faAssign($pdo, $requests[$rid], $o);
                 $teamCoins[$o['team_id']] -= $o['amount'];
