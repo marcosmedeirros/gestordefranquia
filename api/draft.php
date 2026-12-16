@@ -514,6 +514,9 @@ if ($method === 'GET') {
             $sid = (int)($_GET['draft_session_id'] ?? 0);
             if (!$sid) { echo json_encode(['success' => true, 'no_ar' => false]); exit; }
             garantirTabelaTransmissao($pdo);
+            // A tabela da ordem mudou depois da cerimônia? Então a cerimônia
+            // é desfeita e quem assiste vê a loteria voltar a "a sortear".
+            loteriaSeguirTabela($pdo, $sid);
             $st = $pdo->prepare('SELECT ordem, ajustes, reveladas, atualizado_em
                                    FROM lottery_broadcast WHERE draft_session_id = ?');
             $st->execute([$sid]);
@@ -2528,6 +2531,8 @@ if ($method === 'POST') {
                     json_encode($data['ajustes'] ?? [], JSON_UNESCAPED_UNICODE),
                 ]);
             }
+            // Anota qual ordem da tabela esta cerimônia usou. @see loteriaSeguirTabela
+            loteriaRegistrarAplicada($pdo, (int)$sid);
             echo json_encode(['success' => true, 'mesma_ordem' => $mesmaOrdem,
                               'reveladas_mantidas' => $mesmaOrdem ? (string)$atual['reveladas'] : '']);
             break;

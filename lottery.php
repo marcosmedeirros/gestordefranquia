@@ -147,6 +147,11 @@ if ($ensaio) {
     if (!$ensaioOrdem) $ensaio = false;
 }
 
+/* A tabela da ordem mudou depois da cerimônia? Desfaz antes de desenhar,
+   pra tela já abrir com a loteria a sortear. @see loteriaSeguirTabela */
+foreach (($ligaAtual ? $buscarSessoes([$ligaAtual]) : []) as $sSeg) {
+    loteriaSeguirTabela($pdo, (int)$sSeg['id']);
+}
 $setupSessions = $ligaAtual ? $buscarSessoes([$ligaAtual]) : [];
 
 // Ordem já confirmada (via "Confirmar e aplicar ao draft") da liga aberta na

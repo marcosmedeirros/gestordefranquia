@@ -1169,11 +1169,130 @@ function loteriaRefazerSorteio(PDO $pdo, int $seasonId, string $motivo = '', boo
             ->execute([(int)$sessao['id']]);
         $pdo->prepare("DELETE FROM draft_order WHERE draft_session_id = ?")
             ->execute([(int)$sessao['id']]);
+        loteriaEsquecerAplicada($pdo, (int)$sessao['id']);
 
         return ['ok' => true, 'erro' => '', 'ordem_antiga' => $ordemAntiga,
                 'ordem_nova' => $ordemNova, 'tentativas' => $tentativas];
     } catch (Throwable $e) {
         error_log('[loteria/refazer] ' . $e->getMessage());
         return $falha('Erro ao refazer: ' . $e->getMessage());
+    }
+}
+
+
+/* ═════════════════════════════════════════════════════════════════════
+ * A LOTERIA SEGUE A TABELA.
+ *
+ * Pedido do Marcos em 16/12/2026: "se mudar algo na ordem lá, mude na
+ * loteria". A ordem sorteada mora em loteria_ordem_travada, mas ela só é
+ * LIDA no momento da cerimônia: depois que a cerimônia publicou e revelou,
+ * editar a tabela não mudava nada — a ELITE T16 tem hoje na tabela uma ordem
+ * (Anchorage em 2º, Spiders em 4º) que não é a que foi para o draft
+ * (Anchorage em 16º, Athens em 3º), e nada avisou.
+ *
+ * Agora a cerimônia anota QUAL ordem da tabela ela usou, na hora em que
+ * publica (tabela nova, loteria_ordem_aplicada — a do jogo não se mexe). Toda
+ * vez que alguém abre a loteria ou a transmissão, as duas são comparadas: se
+ * a tabela mudou, a cerimônia antiga é desfeita do mesmo jeito que o Refazer
+ * sorteio desfaz — backup no histórico, transmissão e draft_order apagados —
+ * e a loteria volta a "a sortear". A próxima cerimônia lê a tabela nova.
+ *
+ * Só enquanto é seguro, com as MESMAS travas do Refazer (loteriaPodeRefazer):
+ * draft em setup, nenhuma escolha feita, nenhuma proteção resolvida. Depois
+ * disso a ordem já produziu efeito fora dela, e a tabela editada fica só
+ * registrada como divergente.
+ *
+ * Não sorteia nada: a ordem nova é exatamente a que está na tabela. O piso
+ * dos 3 piores e as travas antitanking continuam valendo por cima dela, como
+ * em qualquer cerimônia.
+ * ═════════════════════════════════════════════════════════════════════ */
+
+function loteriaGarantirAplicada(PDO $pdo): void
+{
+    static $ok = false;
+    if ($ok) return;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS loteria_ordem_aplicada (
+            draft_session_id INT NOT NULL PRIMARY KEY,
+            season_id INT NOT NULL,
+            ordem TEXT NOT NULL,
+            registrada_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $ok = true;
+    } catch (Throwable $e) {
+        error_log('[loteria/aplicada] esquema: ' . $e->getMessage());
+    }
+}
+
+/** A cerimônia publicou: anota a ordem da tabela que ela usou. */
+function loteriaRegistrarAplicada(PDO $pdo, int $draftSessionId): void
+{
+    if ($draftSessionId <= 0) return;
+    try {
+        loteriaGarantirAplicada($pdo);
+        $st = $pdo->prepare("SELECT season_id FROM draft_sessions WHERE id = ?");
+        $st->execute([$draftSessionId]);
+        $seasonId = (int)($st->fetchColumn() ?: 0);
+        $ordem = loteriaOrdemTravada($pdo, $seasonId);
+        if (!$ordem) return;   // cerimônia sem urna travada (prévia antiga): nada a seguir
+        $pdo->prepare("INSERT INTO loteria_ordem_aplicada (draft_session_id, season_id, ordem)
+                       VALUES (?,?,?) ON DUPLICATE KEY UPDATE season_id = VALUES(season_id), ordem = VALUES(ordem)")
+            ->execute([$draftSessionId, $seasonId, json_encode($ordem)]);
+    } catch (Throwable $e) {
+        error_log('[loteria/aplicada] registrar: ' . $e->getMessage());
+    }
+}
+
+function loteriaEsquecerAplicada(PDO $pdo, int $draftSessionId): void
+{
+    try {
+        loteriaGarantirAplicada($pdo);
+        $pdo->prepare("DELETE FROM loteria_ordem_aplicada WHERE draft_session_id = ?")->execute([$draftSessionId]);
+    } catch (Throwable $e) {
+        error_log('[loteria/aplicada] esquecer: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Se a tabela mudou desde a cerimônia, desfaz a cerimônia pra ela seguir.
+ *
+ * @return array{mudou:bool, bloqueado:string}  bloqueado = por que não pôde
+ */
+function loteriaSeguirTabela(PDO $pdo, int $draftSessionId): array
+{
+    $nada = ['mudou' => false, 'bloqueado' => ''];
+    if ($draftSessionId <= 0) return $nada;
+    try {
+        loteriaGarantirAplicada($pdo);
+        $st = $pdo->prepare("SELECT season_id, ordem FROM loteria_ordem_aplicada WHERE draft_session_id = ?");
+        $st->execute([$draftSessionId]);
+        $ap = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$ap) return $nada;   // cerimônia ainda não publicada, ou de antes disto existir
+
+        $seasonId = (int)$ap['season_id'];
+        $usada = array_values(array_map('intval', json_decode((string)$ap['ordem'], true) ?: []));
+        $agora = loteriaOrdemTravada($pdo, $seasonId);
+        if (!$agora || $agora === $usada) return $nada;
+
+        $check = loteriaPodeRefazer($pdo, $seasonId);
+        if (!$check['pode']) return ['mudou' => false, 'bloqueado' => $check['motivo']];
+
+        loteriaGarantirHistorico($pdo);
+        $st = $pdo->prepare("SELECT round, pick_position, team_id, original_team_id, traded_from_team_id
+                               FROM draft_order WHERE draft_session_id = ? ORDER BY round, pick_position");
+        $st->execute([$draftSessionId]);
+        $pdo->prepare("INSERT INTO loteria_ordem_historico (season_id, league, ordem, draft_order_json, motivo)
+                       SELECT ?, league, ?, ?, ? FROM draft_sessions WHERE id = ?")
+            ->execute([$seasonId, json_encode($usada), json_encode($st->fetchAll(PDO::FETCH_ASSOC)),
+                       'ordem editada em loteria_ordem_travada depois da cerimônia: ' . json_encode($agora),
+                       $draftSessionId]);
+
+        $pdo->prepare("DELETE FROM lottery_broadcast WHERE draft_session_id = ?")->execute([$draftSessionId]);
+        $pdo->prepare("DELETE FROM draft_order WHERE draft_session_id = ?")->execute([$draftSessionId]);
+        loteriaEsquecerAplicada($pdo, $draftSessionId);
+        return ['mudou' => true, 'bloqueado' => ''];
+    } catch (Throwable $e) {
+        error_log('[loteria/seguir-tabela] ' . $e->getMessage());
+        return $nada;
     }
 }
