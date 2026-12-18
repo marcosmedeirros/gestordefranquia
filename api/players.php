@@ -915,6 +915,9 @@ if ($method === 'PUT') {
             if ($mime === 'image/webp') { $ext = 'webp'; }
             $binary = base64_decode($base64);
             if ($binary === false) { throw new Exception('Falha ao decodificar imagem.'); }
+            // Reduz antes de gravar: print de celular chegava com 10 MB. @see imagemOtimizar
+            require_once __DIR__ . '/../backend/imagem_otimizar.php';
+            $binary = imagemOtimizar($binary, $ext);
 
             $dirFs = __DIR__ . '/../uploads/players';
             if (!is_dir($dirFs)) { @mkdir($dirFs, 0775, true); }
@@ -1093,6 +1096,14 @@ if ($method === 'PUT') {
     $values = array_values($fields);
     $values[] = $playerId;
     $upd->execute($values);
+
+    // A foto foi trocada: a anterior vira lixo no disco, a menos que alguém
+    // ainda a use (o quiz reaproveita). @see imagemApagarSeOrfa
+    if ($hasFotoAdicional && $hasFotoAdicionalField
+        && (string)($player['foto_adicional'] ?? '') !== (string)$fotoAdicional) {
+        require_once __DIR__ . '/../backend/imagem_otimizar.php';
+        imagemApagarSeOrfa($pdo, $player['foto_adicional'] ?? null);
+    }
 
     // Registrar que o time mexeu no elenco nesta temporada. Isto é o que faz o
     // painel do admin contar o time como atualizado.

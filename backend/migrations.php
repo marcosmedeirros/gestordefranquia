@@ -537,7 +537,8 @@ function runMigrations() {
             // Executar a migração
             $pdo->exec($migration['sql']);
             $executed++;
-            error_log("[MIGRATION] ✓ {$name} executada com sucesso");
+            // Sucesso não vai pro log: isto roda a cada minuto e eram 35 linhas
+            // por vez — 99% do error_log da conta em 18/12/2026 (656 mil linhas).
         } catch (PDOException $e) {
             $errors[] = "{$name}: " . $e->getMessage();
             error_log("[MIGRATION] ✗ {$name} falhou: " . $e->getMessage());

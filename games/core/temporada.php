@@ -102,6 +102,33 @@ function temporadaCriar(int $uid, string $liga, int $fbaTeamId, string $gmNome):
     }
 }
 
+/**
+ * O LANCE A LANCE SÓ FICA NOS JOGOS DO SEU TIME.
+ *
+ * O motor grava o play-by-play de toda partida simulada, e a liga tem 1.400
+ * por temporada: cada save chegava a 46 MB, quase tudo texto de jogo que
+ * ninguém ia assistir. Em 18/12/2026 eram 2,1 GB na Hostinger, que cobra
+ * cota. A tela só reproduz os jogos do time do GM; os outros mostram o box
+ * score, que mora em `box_scores` e não é tocado aqui.
+ *
+ * Roda depois de cada ação que simula. O espaço liberado vira página livre
+ * do SQLite e é reaproveitado pelos próximos jogos, então o arquivo para de
+ * crescer em vez de encolher — quem encolhe os saves antigos é o VACUUM.
+ */
+function temporadaPodarLances(): void
+{
+    try {
+        $gm = (int) Database::meta('gm_team', '0');
+        if ($gm <= 0) return;
+        $st = Database::conn()->prepare(
+            "UPDATE games SET pbp = NULL
+              WHERE pbp IS NOT NULL AND home_id <> ? AND away_id <> ?");
+        $st->execute([$gm, $gm]);
+    } catch (Throwable $e) {
+        error_log('[temporada] podar lances: ' . $e->getMessage());
+    }
+}
+
 function temporadaApagar(int $uid): void
 {
     if ($uid > 0) @unlink(temporadaArquivo($uid));

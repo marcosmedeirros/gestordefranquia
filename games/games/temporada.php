@@ -93,6 +93,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (temporadaAbrir($user_id)) {
+        // Toda ação daqui termina em exit; a poda roda logo depois dela.
+        // @see temporadaPodarLances
+        register_shutdown_function('temporadaPodarLances');
+
         /* ASSISTIR E SIMULAR SÃO O MESMO JOGO, dois jeitos de ver.
            O motor roda igual nos dois; o que muda é se a tela reproduz lance a
            lance ou vai direto pro resultado. Quem simula não fica sem nada:
