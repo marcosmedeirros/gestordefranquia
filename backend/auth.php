@@ -18,6 +18,22 @@ if (session_status() === PHP_SESSION_NONE) {
     ]);
 
     session_start();
+
+    /* SESSÃO VAZIA NÃO FICA NO DISCO.
+       Toda chamada sem login — o bot puxando a fila a cada poucos segundos,
+       o relay do webhook, robô de busca, preview de link — abria uma sessão
+       e deixava um arquivo vazio pra trás. Em 18/12/2026 eram 362 mil deles
+       (8 mil por hora), a conta da Hostinger estourou a cota de arquivos e
+       o site parou de gravar sessão: o bot caiu, o MCP caiu.
+
+       Se a requisição termina sem nada na sessão, o arquivo é apagado. Não
+       desloga ninguém: quem está logado tem user_id lá dentro, e quem acabou
+       de logar também. */
+    register_shutdown_function(static function () {
+        if (session_status() === PHP_SESSION_ACTIVE && empty($_SESSION)) {
+            @session_destroy();
+        }
+    });
 }
 
 function requireAuth() {
