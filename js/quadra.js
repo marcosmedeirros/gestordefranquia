@@ -286,6 +286,7 @@
     desenhar();
 
     let erro = '';
+    let posicoesNovas = {};
     try {
       const r = await fetch('/api/players.php', {
         method: 'POST',
@@ -294,6 +295,7 @@
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.success) erro = d.error || 'Não deu pra salvar a escalação.';
+      else posicoesNovas = d.posicoes || {};
     } catch (e) {
       erro = 'Não deu pra salvar a escalação. Confira a conexão e tente de novo.';
     }
@@ -311,6 +313,15 @@
         if (!j) return;
         const lugar = normRole(j.role) === 'Titular' ? lugarBruto(id) : '';
         j.lineup_slot = lugar || null;
+      });
+      /* Escalado na secundária, ela virou a primária no servidor (SF/SG de SG
+         vira SG/SF) e o lugar avulso sumiu. @see set_lineup em api/players.php */
+      Object.entries(posicoesNovas || {}).forEach(([id, p]) => {
+        const j = porId(id);
+        if (!j) return;
+        j.position = p.position;
+        j.secondary_position = p.secondary_position;
+        j.lineup_slot = null;
       });
       aviso('ok', '<i class="bi bi-check2-circle"></i> Salvo.');
     }

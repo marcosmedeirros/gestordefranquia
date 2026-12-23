@@ -606,6 +606,7 @@ if ($method === 'POST') {
             }
         }
 
+        $trocadas = [];
         try {
             $pdo->beginTransaction();
             $up = $pdo->prepare('UPDATE players SET role = ? WHERE id = ? AND team_id = ?');
@@ -615,6 +616,27 @@ if ($method === 'POST') {
                 $up->execute([$role, $pid, $teamId]);
                 $n++;
             }
+            /* ESCALOU NA SECUNDÁRIA, ELA VIRA A PRIMÁRIA.
+               Pedido do Marcos em 23/12/2026: o Alex English, SF/SG, foi posto
+               de SG e continuou SF/SG — e a liga lê a posição pela primária.
+               Colocar o jogador numa posição é dizer que ele É daquela
+               posição; então SF/SG escalado de SG passa a ser SG/SF, e o
+               lugar avulso (lineup_slot) some, porque agora ele joga na
+               principal. A mudança vai pro retrato da tática, pro card do
+               admin acender igual quando a posição muda pelo Meu Elenco. */
+            $upPos = $pdo->prepare('UPDATE players SET position = ?, secondary_position = ? WHERE id = ? AND team_id = ?');
+            foreach ($lugarFinal as $pid => $lugar) {
+                if ($lugar === null) continue;
+                $pri = strtoupper(trim((string)$elenco[$pid]['position']));
+                $sec = strtoupper(trim((string)($elenco[$pid]['secondary_position'] ?? '')));
+                if ($lugar !== $sec) continue;
+                taticaGuardarPosicaoAnterior($pdo, $teamId, $pid, taticaPosicaoTexto($pri, $sec));
+                $upPos->execute([$sec, $pri, $pid, $teamId]);
+                $trocadas[$pid] = ['position' => $sec, 'secondary_position' => $pri];
+                $lugarFinal[$pid] = null;
+                $n++;
+            }
+
             if ($temLugar) {
                 // grava o lugar de quem mudou e limpa o de quem saiu do quinteto
                 $upLugar = $pdo->prepare('UPDATE players SET lineup_slot = ? WHERE id = ? AND team_id = ?');
@@ -622,7 +644,7 @@ if ($method === 'POST') {
                     $antes = strtoupper(trim((string)($elenco[$pid]['lineup_slot'] ?? ''))) ?: null;
                     if ($antes === $lugar) continue;
                     $upLugar->execute([$lugar, $pid, $teamId]);
-                    if (!isset($pedidas[$pid])) $n++;
+                    if (!isset($pedidas[$pid]) && !isset($trocadas[$pid])) $n++;
                 }
             }
             $pdo->commit();
@@ -631,7 +653,7 @@ if ($method === 'POST') {
             error_log('[players/set_lineup] ' . $e->getMessage());
             jsonResponse(500, ['error' => 'Não deu pra salvar a escalação. Nada foi alterado.']);
         }
-        jsonResponse(200, ['success' => true, 'alterados' => $n]);
+        jsonResponse(200, ['success' => true, 'alterados' => $n, 'posicoes' => (object)$trocadas]);
     }
 
     if ($action === 'bulk_update_skill_grades') {
