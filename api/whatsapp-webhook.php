@@ -552,10 +552,9 @@ foreach ($mensagens as $m) {
                não existe mais em lugar nenhum: texto sem barra aqui é ignorado
                igual ao do grupo.
 
-               Em troca, QUALQUER GM cadastrado passou a poder usar TODOS os
-               comandos no privado — pedido do dono da liga em 20/10/2026. É o
-               mesmo atendimento do grupo, com a liga do cadastro no lugar da
-               liga do grupo.
+               Em troca, o GM cadastrado usa os comandos no privado (20/10/2026),
+               com a liga do cadastro no lugar da liga do grupo. Desde 23/12/2026
+               as CONSULTAS aqui são só de quem tem time na ELITE.
 
                Comando de admin não escapa por aqui: botAdminGrupoLiberado()
                recusa na primeira linha quando o jid não é de grupo, então /ok,
@@ -578,11 +577,28 @@ foreach ($mensagens as $m) {
                 continue;
             }
 
+            /* CONSULTA AQUI É SÓ DA ELITE; os demais ficam com os comandos de
+               ação. O aviso tem nome próprio na fila e não gasta o teto do dia:
+               errar um /jogador não pode tirar de ninguém o /atualizarelenco.
+               @see WC_PRIVADO_TODAS_LIGAS */
+            if (!wcPodeNoPrivado($pdo, $jidPv, wcNomeDoComando($texto))) {
+                $stAviso = $pdo->prepare("SELECT COUNT(*) FROM whatsapp_fila
+                                           WHERE tipo = 'comando' AND destino = ? AND comando = 'so-elite'
+                                             AND created_at >= CURDATE()");
+                $stAviso->execute([$de]);
+                if ((int)$stAviso->fetchColumn() >= WC_PRIVADO_AVISOS_DIA) continue;
+                if (!wcMensagemInedita($pdo, (string)($m['key']['id'] ?? ''))) continue;
+                whatsappEnfileirar($pdo, $de, wcAvisoPrivadoElite(), false, 'comando', null, null, $jidPv, 'so-elite');
+                $respondidas++;
+                continue;
+            }
+
             /* O TETO DO DIA, por pessoa. Conta as respostas já enfileiradas
                pra este número hoje: uma resposta por comando atendido.
                @see WC_PRIVADO_LIMITE_DIA */
             $stDia = $pdo->prepare("SELECT COUNT(*) FROM whatsapp_fila
                                      WHERE tipo = 'comando' AND destino = ?
+                                       AND COALESCE(comando, '') <> 'so-elite'
                                        AND created_at >= CURDATE()");
             $stDia->execute([$de]);
             $hoje = (int)$stDia->fetchColumn();

@@ -74,6 +74,50 @@ function wcLigaDeQuemPerguntou(PDO $pdo, string $deQuem): ?string
     return count($ligas) === 1 && $ligas[0] !== '' ? $ligas[0] : null;
 }
 
+/**
+ * CONSULTA NO PRIVADO É SÓ DA ELITE — pedido do dono da liga em 23/12/2026.
+ *
+ * /jogador, /time, /comparar e qualquer outro comando que só lê ficam, no
+ * privado, pra quem tem time na ELITE. No grupo nada muda, em liga nenhuma.
+ *
+ * Esta é a lista do que os DEMAIS continuam podendo no privado: os comandos em
+ * que a pessoa FAZ algo do próprio time. É lista do que PODE, e não do que não
+ * pode, pra comando de consulta novo já nascer fechado. /leilao e /oferta não
+ * estão aqui porque o webhook os atende antes.
+ */
+const WC_PRIVADO_TODAS_LIGAS = [
+    'aceitar', 'recusar',
+    'atualizarelenco', 'atualizar-elenco', 'elencofoto', 'ok', 'confirmar', 'cancelar',
+    'escala', 'verescala', 'sair',
+];
+
+/** Quantas vezes por dia o bot explica a regra acima antes de só ficar quieto. */
+const WC_PRIVADO_AVISOS_DIA = 3;
+
+/** Pode usar este comando no privado? Basta UM time na ELITE. */
+function wcPodeNoPrivado(PDO $pdo, string $deQuem, string $comando): bool
+{
+    if (in_array(mb_strtolower(ltrim($comando, '/')), WC_PRIVADO_TODAS_LIGAS, true)) return true;
+    $digitos = preg_replace('/\D+/', '', explode('@', $deQuem)[0] ?? '');
+    if (strlen($digitos) < 8) return false;
+    foreach (wcAcharPeloTelefone(wcGmsComTelefone($pdo), $digitos) as $t) {
+        if (strtoupper((string)($t['league'] ?? '')) === 'ELITE') return true;
+    }
+    return false;
+}
+
+/** O que o GM das outras ligas lê ao tentar uma consulta (ou /ajuda) no privado. */
+function wcAvisoPrivadoElite(): string
+{
+    return "🔒 *Consulta no privado é exclusiva da ELITE.*\n\n"
+         . "Por aqui você continua usando:\n"
+         . "• */leilao* e */oferta*\n"
+         . "• */aceitar* e */recusar*\n"
+         . "• */atualizarelenco*\n"
+         . "• */escala*, */verescala* e */sair*\n\n"
+         . "_As consultas (/jogador, /time, /ranking...) seguem liberadas no grupo da sua liga._";
+}
+
 /** Quem mandou tem cadastro de GM? (o privado só atende quem tem). */
 function wcEhGmCadastrado(PDO $pdo, string $deQuem): bool
 {
