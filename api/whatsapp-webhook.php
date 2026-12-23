@@ -579,7 +579,7 @@ foreach ($mensagens as $m) {
 
             /* CONSULTA AQUI É SÓ DA ELITE; os demais ficam com os comandos de
                ação. O aviso tem nome próprio na fila e não gasta o teto do dia:
-               errar um /jogador não pode tirar de ninguém o /atualizarelenco.
+               errar um /jogador não pode tirar de ninguém o /aceitar.
                @see WC_PRIVADO_TODAS_LIGAS */
             if (!wcPodeNoPrivado($pdo, $jidPv, wcNomeDoComando($texto))) {
                 $stAviso = $pdo->prepare("SELECT COUNT(*) FROM whatsapp_fila

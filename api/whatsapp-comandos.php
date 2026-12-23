@@ -82,12 +82,12 @@ function wcLigaDeQuemPerguntou(PDO $pdo, string $deQuem): ?string
  *
  * Esta é a lista do que os DEMAIS continuam podendo no privado: os comandos em
  * que a pessoa FAZ algo do próprio time. É lista do que PODE, e não do que não
- * pode, pra comando de consulta novo já nascer fechado. /leilao e /oferta não
- * estão aqui porque o webhook os atende antes.
+ * pode, pra comando de consulta novo já nascer fechado. /atualizarelenco (com o
+ * /ok e o /cancelar dele) também é só ELITE, @see EF_LIGAS. /leilao e /oferta
+ * não estão aqui porque o webhook os atende antes.
  */
 const WC_PRIVADO_TODAS_LIGAS = [
     'aceitar', 'recusar',
-    'atualizarelenco', 'atualizar-elenco', 'elencofoto', 'ok', 'confirmar', 'cancelar',
     'escala', 'verescala', 'sair',
 ];
 
@@ -113,7 +113,6 @@ function wcAvisoPrivadoElite(): string
          . "Por aqui você continua usando:\n"
          . "• */leilao* e */oferta*\n"
          . "• */aceitar* e */recusar*\n"
-         . "• */atualizarelenco*\n"
          . "• */escala*, */verescala* e */sair*\n\n"
          . "_As consultas (/jogador, /time, /ranking...) seguem liberadas no grupo da sua liga._";
 }
