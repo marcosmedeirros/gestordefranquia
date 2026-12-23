@@ -633,6 +633,12 @@ function _regPtsAutosaveServidor() {
         api('seasons.php?action=salvar_rascunho', {
             method: 'POST',
             body: JSON.stringify({ season_id: seasonAlvo, dados })
+        }).then(r => {
+            const el = document.getElementById('pontosAoVivo');
+            if (el && r?.pontos_ao_vivo) {
+                el.innerHTML = '<i class="bi bi-broadcast me-1"></i>Ranking atualizado às '
+                    + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            }
         }).catch(() => { /* o rascunho local continua valendo */ });
     }, 1500);
 }
@@ -1405,9 +1411,9 @@ async function showRegistroPontuacao(league) {
             <p style="color:var(--text-2);margin:0;font-size:12.5px;line-height:1.6"><i class="bi bi-info-circle me-2" style="color:#3b82f6"></i>
                 O registro tem <b>dois salvamentos</b>, pra acompanhar como a temporada acontece de verdade.
                 Na <b>etapa 1</b> entram os prêmios${isElite ? ', a NBA Cup, os prêmios estendidos' : ''} e a classificação —
-                salvar aqui já <b>atualiza a Tabela</b>, <b>libera a loteria</b> e <b>monta o chaveamento</b>.
-                Na <b>etapa 2</b>, com os playoffs decididos, o chaveamento é preenchido e o segundo salvamento
-                soma tudo (seeds + prêmios + playoffs) e registra a pontuação.
+                salvar aqui já <b>pontua no ranking</b>, <b>atualiza a Tabela</b>, <b>libera a loteria</b> e <b>monta o chaveamento</b>.
+                Na <b>etapa 2</b>, cada vencedor marcado no chaveamento atualiza o ranking na hora,
+                e o segundo salvamento registra a pontuação final e fecha a temporada.
                 Tudo que for digitado fica guardado como rascunho, mesmo fechando a página.
             </p>
         </div>
@@ -1454,7 +1460,7 @@ async function showRegistroPontuacao(league) {
                             onclick="salvarTemporadaRegular(${season.id}, '${league}')">
                         <i class="bi bi-save me-1"></i> ${naEtapaPlayoffs ? 'Atualizar a temporada regular' : 'Salvar temporada regular'}
                     </button>
-                    <span style="font-size:11.5px;color:var(--text-3)">Atualiza a Tabela, libera a loteria e monta o chaveamento.</span>
+                    <span style="font-size:11.5px;color:var(--text-3)">Pontua no ranking, atualiza a Tabela, libera a loteria e monta o chaveamento.</span>
                 </div>
             </div>
 
@@ -1476,6 +1482,7 @@ async function showRegistroPontuacao(league) {
                         Salve a etapa 1 primeiro — o chaveamento nasce da classificação.
                     </p>`}
                 </div>
+                ${naEtapaPlayoffs ? '<div id="pontosAoVivo" style="font-size:12px;color:#22c55e;margin-top:10px"></div>' : ''}
                 ${finalsMvpHtml}
             </div>
 

@@ -303,7 +303,10 @@ function cicloCortesDeGm(PDO $pdo, string $liga): array
             SELECT COUNT(*) FROM team_season_points tsp
               JOIN seasons s ON s.id = tsp.season_id
              WHERE tsp.team_id = ? AND s.league = ? AND s.season_number = ?
-               AND tsp.created_at <= ?");
+               AND tsp.created_at <= ?
+               -- parcial ao vivo não é temporada pontuada
+               AND (EXISTS (SELECT 1 FROM playoff_results pr WHERE pr.season_id = s.id)
+                    OR NOT EXISTS (SELECT 1 FROM season_registro_rascunho rr WHERE rr.season_id = s.id AND rr.etapa = 'playoffs'))");
 
         // A ordenação acima deixa o mais recente por último: ele sobrescreve.
         $ultimo = [];

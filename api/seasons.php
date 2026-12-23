@@ -7,6 +7,7 @@ require_once dirname(__DIR__) . '/backend/helpers.php'; // congelarRankingDaSpri
 require_once dirname(__DIR__) . '/backend/checklist_temporada.php';
 require_once dirname(__DIR__) . '/backend/playoff_series.php';   // salvarPlayoffSeries()
 require_once dirname(__DIR__) . '/backend/pontuacao_ranking.php'; // a régua de pontos do ranking
+require_once dirname(__DIR__) . '/backend/pontos_parciais.php';   // pontuação ao vivo da temporada em andamento
 require_once dirname(__DIR__) . '/backend/loteria_grupos.php';    // colunas e grupos da loteria
 require_once dirname(__DIR__) . '/backend/draft_swaps.php';       // draftAbertoDaLiga()
 require_once dirname(__DIR__) . '/backend/power_projecao.php';    // powerProjecaoGravar(): a projeção de cada temporada, guardada
@@ -2389,7 +2390,9 @@ try {
             // A etapa NÃO vem do autosave: quem a muda é o salvamento da
             // campanha. Assim um autosave atrasado não desfaz o avanço.
             salvarRegistroRascunho($pdo, $seasonId, (string)$lgRasc, null, $input['dados'] ?? null);
-            echo json_encode(['success' => true]);
+            // Regular já salva: a rodada marcada no chaveamento entra no ranking agora.
+            $aoVivo = pontosParciaisLancar($pdo, $seasonId);
+            echo json_encode(['success' => true, 'pontos_ao_vivo' => $aoVivo]);
             break;
         }
 
@@ -2517,8 +2520,7 @@ try {
                                           ON DUPLICATE KEY UPDATE position = VALUES(position), conference = VALUES(conference)");
                 // Só a POSIÇÃO é gravada aqui, não os pontos dela. Quem lança
                 // pontuação é o segundo salvamento, que soma seeds, prêmios e
-                // playoffs de uma vez — assim uma temporada preenchida pela
-                // metade nunca aparece no ranking com pontuação parcial.
+                // playoffs (parciais incluídos, @see backend/pontos_parciais.php).
                 $vistos = [];
                 $gravaConf = function (array $lista, string $conf) use ($stmtStd, $seasonId, &$vistos) {
                     $pos = 1;
@@ -2739,15 +2741,13 @@ try {
                 throw $e;
             }
 
-            /* Os pontos da campanha ficam gravados, mas o ranking só é
-               recalculado na etapa 2. A temporada ainda está em curso: somar
-               agora colocaria no ranking uma pontuação pela metade, sem
-               playoffs nem prêmios. Quando a etapa 2 fecha, o sync soma tudo
-               de uma vez.
+            /* O RANKING ANDA JÁ NESTE BOTÃO: posição, prêmios e NBA Cup.
+               Até 23/12/2026 ele esperava o registro final, pra não mostrar
+               temporada pela metade; o Marcos pediu ao vivo. A conta é refeita
+               inteira a cada gravação, então corrigir e salvar de novo não
+               soma duas vezes. @see backend/pontos_parciais.php */
+            $aoVivo = pontosParciaisLancar($pdo, $seasonId);
 
-               O que esta etapa NÃO fazia era gravar os pontos de posição —
-               e como ninguém mais os gravava, o total da temporada saía sem
-               eles, com playoffs e prêmios apenas. */
             /* A urna fecha aqui. @see loteriaTravarOrdem, em
                backend/loteria_grupos.php — grava uma vez e nunca mais, então
                a correção de dias depois não reabre o sorteio. Fora da
@@ -2824,6 +2824,7 @@ try {
                 'message'   => $ehCorrecao
                     ? 'Classificação atualizada. A Tabela e a loteria já leem os novos números.'
                     : 'Temporada regular salva. A tabela e a loteria já enxergam esta classificação.',
+                'pontos_ao_vivo' => $aoVivo,
             ]);
             break;
         }
@@ -2920,6 +2921,10 @@ try {
             // transacao aberta — na primeira gravacao o INSERT nao acharia a tabela.
             ensurePlayoffSeriesTable($pdo);
 
+            // Uma conta ao vivo ainda rodando não pode gravar por cima deste
+            // registro. Solta sozinha no fim da requisição se algo falhar.
+            pontosTrancar($pdo, $seasonId);
+
             $pdo->beginTransaction();
             $stmtSeason2 = $pdo->prepare("SELECT s.league, s.season_number, s.year, COALESCE(sp.sprint_number, 1) AS sprint_number FROM seasons s LEFT JOIN sprints sp ON s.sprint_id = sp.id WHERE s.id = ?");
             $stmtSeason2->execute([$seasonId]);
@@ -2984,6 +2989,16 @@ try {
                 $teamStats2[$nbaCupTeamId2]['awards_count'] += 1;
                 $teamStats2[$nbaCupTeamId2]['awards_points'] += PONTOS_NBA_CUP;
             }
+
+            /* ZERA O PARCIAL ANTES. O upsert abaixo só passa por quem tem
+               playoff ou prêmio no registro final: um prêmio trocado de time
+               depois do 1º botão continuaria contando pro time antigo. A
+               posição fica — ela não é escrita aqui. */
+            $pdo->prepare("UPDATE team_ranking_points
+                              SET playoff_champion = 0, playoff_runner_up = 0, playoff_conference_finals = 0,
+                                  playoff_second_round = 0, playoff_first_round = 0, playoff_points = 0,
+                                  awards_count = 0, awards_points = 0
+                            WHERE season_id = ?")->execute([$seasonId]);
 
             $stmtRk2 = $pdo->prepare("INSERT INTO team_ranking_points (team_id,season_id,league,playoff_champion,playoff_runner_up,playoff_conference_finals,playoff_second_round,playoff_first_round,playoff_points,awards_count,awards_points) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE playoff_champion=VALUES(playoff_champion),playoff_runner_up=VALUES(playoff_runner_up),playoff_conference_finals=VALUES(playoff_conference_finals),playoff_second_round=VALUES(playoff_second_round),playoff_first_round=VALUES(playoff_first_round),playoff_points=VALUES(playoff_points),awards_count=VALUES(awards_count),awards_points=VALUES(awards_points)");
             foreach ($teamStats2 as $tid => $s2) $stmtRk2->execute([$tid,$seasonId,$league2,$s2['playoff_champion'],$s2['playoff_runner_up'],$s2['playoff_conference_finals'],$s2['playoff_second_round'],$s2['playoff_first_round'],$s2['playoff_points'],$s2['awards_count'],$s2['awards_points']]);
@@ -3084,6 +3099,12 @@ try {
             // O log desta temporada acabou de ser gravado: agora a conta fecha.
             recalcularTemporadasNaLiga($pdo, $league2);
             syncTeamSeasonPoints($pdo, $seasonId, $league2, $sprintNumber2, $seasonNumber2);
+            // A hora em que a temporada foi pontuada é ESTA, não a do parcial:
+            // o ranking por GM compara com ela pra saber de quem são os pontos.
+            if (!$jaRegistrada2) {
+                $pdo->prepare('UPDATE team_season_points SET created_at = NOW() WHERE season_id = ?')->execute([$seasonId]);
+            }
+            pontosDestrancar($pdo, $seasonId);
             // O registro fechou: o rascunho cumpriu o papel dele e sai de
             // cena, senão reabrir a tela mostraria o formulário meio cheio
             // de uma temporada que já está lançada.
@@ -3197,6 +3218,9 @@ try {
             $relatorio = [];
             foreach ($temporadas as $t) {
                 $sid = (int)$t['id'];
+                // No meio dos playoffs, prêmio e chave ainda moram no rascunho:
+                // recalcular pelo registrado zeraria os dois.
+                if (pontosParciaisEmAndamento($pdo, $sid)) { pontosParciaisLancar($pdo, $sid); continue; }
                 $stmtStd->execute([$sid]);
                 $linhas = $stmtStd->fetchAll(PDO::FETCH_ASSOC);
                 $somaAntes = (int)$pdo->query("SELECT COALESCE(SUM(COALESCE(regular_season_points,0) + COALESCE(playoff_points,0) + COALESCE(awards_points,0)),0) FROM team_ranking_points WHERE season_id = {$sid}")->fetchColumn();

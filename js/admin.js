@@ -10536,11 +10536,13 @@ async function showPointsManagement(league) {
               <i class="bi bi-trophy-fill" style="color:var(--red);margin-right:6px"></i>${escapeHtml(title)}
             </div>
             <div class="d-flex gap-2 align-items-center flex-shrink-0">
-              <span class="pun-badge" style="background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.3)">Registrado</span>
-              <button class="btn-ghost" style="padding:3px 10px;font-size:11px" onclick="toggleEditPtsForm(${s.season_id})">
+              ${s.parcial
+                ? `<span class="pun-badge" style="background:rgba(245,158,11,.1);color:#f59e0b;border-color:rgba(245,158,11,.3)" title="Os pontos seguem o card Pontuação até o registro final">Em andamento</span>`
+                : `<span class="pun-badge" style="background:rgba(34,197,94,.1);color:#22c55e;border-color:rgba(34,197,94,.3)">Registrado</span>`}
+              <button class="btn-ghost" style="padding:3px 10px;font-size:11px${s.parcial ? ';display:none' : ''}" onclick="toggleEditPtsForm(${s.season_id})">
                 <i class="bi bi-pencil me-1"></i>Editar
               </button>
-              <button class="btn-ghost" style="padding:3px 10px;font-size:11px;color:#ef4444"
+              <button class="btn-ghost" style="padding:3px 10px;font-size:11px;color:#ef4444${s.parcial ? ';display:none' : ''}"
                 onclick="deletePtsMgmt(${s.season_id}, '${escapeHtml(league)}')">
                 <i class="bi bi-trash3 me-1"></i>Limpar
               </button>

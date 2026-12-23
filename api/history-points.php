@@ -876,6 +876,7 @@ try {
             $stmtLT->execute([$league]);
             $leagueTeams = $stmtLT->fetchAll(PDO::FETCH_ASSOC);
 
+            require_once dirname(__DIR__) . '/backend/pontos_parciais.php';
             $overview = [];
             foreach ($allSeasons as $row) {
                 $sid  = (int)$row['season_id'];
@@ -905,6 +906,8 @@ try {
                     'year'              => $row['year'] ?? $row['start_year'] ?? null,
                     'status'            => $row['status'] ?? null,
                     'points_registered' => $isReg,
+                    // tem pontos, mas os playoffs ainda estão rolando
+                    'parcial'           => $isReg && pontosParciaisEmAndamento($pdo, $sid),
                     'teams'             => $teams,
                 ];
             }
