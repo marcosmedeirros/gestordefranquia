@@ -11941,10 +11941,9 @@ async function showAdminDraft(league) {
       const draftSid = draft.id;
       const draftSeasonId = draft.season_id;
       const importBtns = `
-        <div class="d-flex gap-2 align-items-center flex-wrap" id="draftPoolBtns_${draftSid}">
+        <div class="d-flex gap-2 align-items-center flex-wrap" id="draftPoolBtns_${draftSid}" style="min-width:0;max-width:100%">
           <select id="draftClassBankSelect_${draftSid}"
-            style="background:var(--panel-2);border:1px solid var(--border-md);color:var(--text);border-radius:var(--radius-sm);padding:5px 10px;font-size:12px;min-width:180px"
-            onchange="">
+            style="background:var(--panel-2);border:1px solid var(--border-md);color:var(--text);border-radius:var(--radius-sm);padding:5px 10px;font-size:12px;min-width:min(180px,100%);max-width:100%;text-overflow:ellipsis">
             <option value="">Carregando classes…</option>
           </select>
           <button class="btn-ghost" style="padding:5px 11px;font-size:12px;color:#a855f7"
@@ -12958,7 +12957,7 @@ function _adminDraftImportModal(draftSessionId, seasonId, league) {
         <div id="draftImportBankSection" style="margin-bottom:14px">
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-3);margin-bottom:8px">Usar classe do banco</div>
           <div class="d-flex gap-2 align-items-center">
-            <select id="draftImportBankSelect" class="form-select form-select-sm" style="flex:1">
+            <select id="draftImportBankSelect" class="form-select form-select-sm" style="flex:1;min-width:0">
               <option value="">Carregando…</option>
             </select>
             <button class="btn-ghost" style="color:#a855f7;white-space:nowrap" onclick="_adminDraftUseClassFromBank(${draftSessionId},'${league}')">
