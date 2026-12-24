@@ -1402,7 +1402,7 @@ if ($method === 'POST') {
             echo json_encode(['success' => true, 'draft_session_id' => $draftSessionId]);
             break;
 
-        // ADMIN: Adicionar time à ordem de draft (sem "via", permite repetição)
+        // ADMIN: Pôr um time na ordem, na posição pedida. Um time, uma vaga por rodada.
         case 'add_to_order':
             if (!$isAdmin) {
                 http_response_code(403);
@@ -1425,13 +1425,42 @@ if ($method === 'POST') {
                 exit;
             }
 
-            $stmtCount = $pdo->prepare('SELECT COALESCE(MAX(pick_position), 0) as max_pos FROM draft_order WHERE draft_session_id = ? AND round = 1');
+            $stmtLigaTime = $pdo->prepare('SELECT league FROM teams WHERE id = ?');
+            $stmtLigaTime->execute([(int)$teamId]);
+            if ((string)$stmtLigaTime->fetchColumn() !== (string)$session['league']) {
+                echo json_encode(['success' => false, 'error' => 'Esse time não é da liga deste draft']);
+                exit;
+            }
+
+            /* UM TIME, UMA VAGA POR RODADA — a mesma trava de set_draft_order.
+               Aqui entra o time de ORIGEM da pick, não quem escolhe: o dono é
+               resolvido sozinho a partir de `picks`. Em 23/12/2026 a ordem da
+               ELITE foi remontada por esta tela repetindo quem escolhia, e 13
+               picks da 1ª rodada perderam a vaga. */
+            $stmtRep = $pdo->prepare('SELECT MIN(pick_position) FROM draft_order WHERE draft_session_id = ? AND original_team_id = ?');
+            $stmtRep->execute([(int)$draftSessionId, (int)$teamId]);
+            $jaEsta = (int)($stmtRep->fetchColumn() ?: 0);
+            if ($jaEsta > 0) {
+                $nomes = draftNomesDosTimes($pdo, [(int)$teamId]);
+                echo json_encode(['success' => false, 'error' =>
+                    ($nomes[(int)$teamId] ?? 'Esse time') . ' já está na ordem, na ' . $jaEsta . 'ª posição. '
+                    . 'Cada time entra uma vez só, na vaga da pick dele. Se a pick foi trocada, '
+                    . 'coloque o time de origem: o sistema mostra sozinho quem escolhe.']);
+                exit;
+            }
+
+            $stmtCount = $pdo->prepare('SELECT COALESCE(MAX(pick_position), 0) as max_pos FROM draft_order WHERE draft_session_id = ?');
             $stmtCount->execute([$draftSessionId]);
             $maxPos = (int)($stmtCount->fetch()['max_pos'] ?? 0);
-            $newPos = $maxPos + 1;
+            $pedida = (int)($data['position'] ?? 0);
+            $newPos = ($pedida >= 1 && $pedida <= $maxPos) ? $pedida : $maxPos + 1;
 
             try {
                 $pdo->beginTransaction();
+                // Abre espaço de baixo pra cima: há índice único em (sessão, rodada, posição).
+                $pdo->prepare('UPDATE draft_order SET pick_position = pick_position + 1
+                                WHERE draft_session_id = ? AND pick_position >= ? ORDER BY pick_position DESC')
+                    ->execute([(int)$draftSessionId, $newPos]);
                 for ($round = 1; $round <= (int)$session['total_rounds']; $round++) {
                     $pdo->prepare(
                         'INSERT INTO draft_order (draft_session_id, team_id, original_team_id, pick_position, round, traded_from_team_id)
@@ -3086,6 +3115,42 @@ if ($method === 'POST') {
             if ($orderCount === 0) {
                 echo json_encode(['success' => false, 'error' => 'Defina a ordem do draft antes de iniciar']);
                 exit;
+            }
+
+            /* NÃO COMEÇA COM TIME REPETIDO. Cada time é origem de uma vaga por
+               rodada, e depois da primeira escolha o conserto é na mão: a hora
+               de barrar é esta. */
+            $stmtRep = $pdo->prepare('SELECT DISTINCT original_team_id FROM (
+                                          SELECT original_team_id FROM draft_order WHERE draft_session_id = ?
+                                        GROUP BY round, original_team_id HAVING COUNT(*) > 1) x');
+            $stmtRep->execute([(int)$draftSessionId]);
+            $repetidos = array_map('intval', $stmtRep->fetchAll(PDO::FETCH_COLUMN));
+            if ($repetidos) {
+                echo json_encode(['success' => false, 'error' => 'O draft não pode começar com time repetido na ordem: '
+                    . implode(', ', draftNomesDosTimes($pdo, $repetidos))
+                    . '. Cada time entra uma vez por rodada, na vaga da pick dele.']);
+                exit;
+            }
+
+            /* TIME FALTANDO É PERGUNTA, NÃO TRAVA: a RISE tem 31 times e drafta
+               com 30. Só conta quem tem pick de 1ª nesta classe. */
+            if (empty($data['confirmar_faltando'])) {
+                $stmtFalta = $pdo->prepare('SELECT DISTINCT t.id FROM teams t
+                                              JOIN picks p ON p.original_team_id = t.id AND p.round = 1
+                                                          AND CAST(p.season_year AS UNSIGNED) = ?
+                                             WHERE t.league = ?
+                                               AND NOT EXISTS (SELECT 1 FROM draft_order o
+                                                                WHERE o.draft_session_id = ? AND o.round = 1
+                                                                  AND o.original_team_id = t.id)');
+                $stmtFalta->execute([draftAnoDasPicks($pdo, (int)$session['season_id']),
+                                     (string)$session['league'], (int)$draftSessionId]);
+                $faltam = array_map('intval', $stmtFalta->fetchAll(PDO::FETCH_COLUMN));
+                if ($faltam) {
+                    $nomes = implode(', ', draftNomesDosTimes($pdo, $faltam));
+                    echo json_encode(['success' => false, 'faltando' => $nomes,
+                        'error' => 'Fora da ordem do draft: ' . $nomes . '.']);
+                    exit;
+                }
             }
 
             /* AS PUNIÇÕES DE RECUO SÃO COBRADAS AQUI (09/12/2026).

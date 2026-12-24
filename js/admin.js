@@ -11861,13 +11861,17 @@ async function showAdminDraft(league) {
 
       if (draftStatus === 'setup') {
         const round1 = order.filter(o => parseInt(o.round) === 1);
-        const teamsOptions = leagueTeams.map(t => `<option value="${t.id}">${escapeHtml(t.city)} ${escapeHtml(t.name)}</option>`).join('');
+        /* Só quem ainda não está na ordem: cada time é ORIGEM de uma vaga por
+           rodada, e repetir desliga a pick da vaga. @see add_to_order */
+        const jaNaOrdem = new Set(round1.map(o => parseInt(o.original_team_id)));
+        const teamsOptions = leagueTeams.filter(t => !jaNaOrdem.has(parseInt(t.id))).map(t => `<option value="${t.id}">${escapeHtml(t.city)} ${escapeHtml(t.name)}</option>`).join('');
 
         const orderRows = round1.map((o, i) => `
           <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:6px;background:var(--panel-2);margin-bottom:5px">
             <div style="display:flex;align-items:center;gap:8px">
               <span style="font-size:11px;color:var(--text-3);width:18px;text-align:right;flex-shrink:0">${i + 1}.</span>
-              <span style="font-size:13px;color:var(--text)">${escapeHtml(o.team_city)} ${escapeHtml(o.team_name)}</span>
+              <img src="${escapeHtml(o.team_photo || '/img/default-team.png')}" alt="" onerror="this.style.visibility='hidden'" style="width:22px;height:22px;border-radius:50%;object-fit:cover;flex-shrink:0">
+              <span style="font-size:13px;color:var(--text)">${escapeHtml(o.team_city)} ${escapeHtml(o.team_name)}${parseInt(o.team_id) !== parseInt(o.original_team_id) ? ` <span style="font-size:11px;color:var(--text-3)">via ${escapeHtml(o.original_name || '')}</span>` : ''}</span>
             </div>
             <button class="btn-ghost" style="padding:2px 7px;font-size:11px;color:#ef4444" onclick="_adminDraftRemoveFromOrder(${o.id}, ${draft.id}, '${league}')">
               <i class="bi bi-x"></i>
@@ -11881,9 +11885,14 @@ async function showAdminDraft(league) {
                 <option value="">Selecione o time…</option>
                 ${teamsOptions}
               </select>
+              <select id="draftOrderPosSelect" aria-label="Posição" style="background:var(--panel-2);color:var(--text);border:1px solid var(--panel-border);border-radius:6px;padding:6px 10px;font-size:13px">
+                <option value="">No fim</option>
+                ${round1.map((o, i) => `<option value="${i + 1}">Na ${i + 1}ª</option>`).join('')}
+              </select>
               <button class="btn-ghost" onclick="_adminDraftAddToOrder(${draft.id}, '${league}')" style="white-space:nowrap"><i class="bi bi-plus me-1"></i>Adicionar</button>
               ${round1.length > 0 ? `<button class="btn-ghost" style="color:#ef4444;font-size:11px" onclick="_adminDraftClearOrder(${draft.id}, '${league}')"><i class="bi bi-trash me-1"></i>Limpar tudo</button>` : ''}
             </div>
+            <p style="font-size:11px;color:var(--text-3);margin:0 0 10px">Coloque o time de <strong>origem</strong> da pick, uma vez cada. Se ela foi trocada, o dono aparece sozinho. A punição de recuo é aplicada quando o draft começa, então deixe o time na vaga do sorteio.</p>
             ${orderRows}
           </div>`;
 
@@ -12469,13 +12478,16 @@ async function _adminDraftCreateSession(league, seasonId) {
   }
 }
 
-async function _adminDraftStart(draftSessionId, league) {
-  if (!await confirmarSite('Iniciar o draft? Verifique se a ordem dos times está definida antes de continuar.')) return;
+async function _adminDraftStart(draftSessionId, league, semTodos) {
+  if (!semTodos && !await confirmarSite('Iniciar o draft? Verifique se a ordem dos times está definida antes de continuar.')) return;
   try {
-    await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'start_draft', draft_session_id: draftSessionId }) });
+    await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'start_draft', draft_session_id: draftSessionId, confirmar_faltando: !!semTodos }) });
     showAlert('success', 'Draft iniciado!');
     showAdminDraft(league);
   } catch(e) {
+    if (e && e.faltando && await confirmarSite('Estes times estão FORA da ordem e as picks deles não vão valer neste draft:\n\n' + e.faltando + '\n\nComeçar assim mesmo?')) {
+      return _adminDraftStart(draftSessionId, league, true);
+    }
     showAlert('danger', e.error || 'Erro ao iniciar draft');
   }
 }
@@ -12624,7 +12636,7 @@ async function _adminDraftAddToOrder(draftSessionId, league) {
   const teamId = sel?.value;
   if (!teamId) { showAlert('warning', 'Selecione um time.'); return; }
   try {
-    await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'add_to_order', draft_session_id: draftSessionId, team_id: parseInt(teamId) }) });
+    await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'add_to_order', draft_session_id: draftSessionId, team_id: parseInt(teamId), position: parseInt(document.getElementById('draftOrderPosSelect')?.value) || 0 }) });
     showAdminDraft(league);
   } catch(e) {
     showAlert('danger', e.error || 'Erro ao adicionar time à ordem');
@@ -12632,6 +12644,7 @@ async function _adminDraftAddToOrder(draftSessionId, league) {
 }
 
 async function _adminDraftRemoveFromOrder(pickId, draftSessionId, league) {
+  if (!await confirmarSite('Tirar este time da ordem do draft?\n\nEle sai das duas rodadas e todos abaixo sobem uma posição. Dá pra colocar de volta escolhendo a posição.')) return;
   try {
     await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'remove_from_order', pick_id: pickId, draft_session_id: draftSessionId }) });
     showAdminDraft(league);
@@ -12641,7 +12654,7 @@ async function _adminDraftRemoveFromOrder(pickId, draftSessionId, league) {
 }
 
 async function _adminDraftClearOrder(draftSessionId, league) {
-  if (!await confirmarSite('Limpar toda a ordem do draft?')) return;
+  if (!await confirmarSite('Limpar toda a ordem do draft?\n\nA ordem do sorteio sai daqui inteira e os times precisam ser colocados de novo, um por um.')) return;
   try {
     await api('draft.php', { method: 'POST', body: JSON.stringify({ action: 'clear_order', draft_session_id: draftSessionId }) });
     showAdminDraft(league);
