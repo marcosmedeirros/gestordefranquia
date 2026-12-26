@@ -146,8 +146,25 @@ if ($visionKey && $visionKey !== 'API_KEY') {
 
 if ($detected === null && $geminiKey !== '') {
     $detected = ocrSkillsGemini($imageData, $imageMime, $geminiKey, $erroGemini);
-    if ($detected !== null) $motor = 'gemini';
-    else $porques[] = $erroGemini;
+    if ($detected !== null) {
+        $motor = 'gemini';
+        /* O Gemini devolve a letra com o nome da coluna no jogo ('IN', '3PT',
+           'POST') e a tela só conhece as chaves do parseSkillTable ('in',
+           'pt3', 'post_d'). Sem esta tradução a tela descartava TODAS as
+           letras calada: idade e OVR entravam e as letras ficavam velhas. */
+        $chaves = ['IN' => 'in', 'MID' => 'mid', '3PT' => 'pt3', 'POST' => 'post_d', 'PER' => 'per_d',
+                   'PLAY' => 'play', 'REB' => 'reb', 'ATHL' => 'athl', 'IQ' => 'iq', 'POT' => 'pot'];
+        foreach ($detected as &$det) {
+            $letras = [];
+            foreach ($det['grades'] as $col => $nota) {
+                if (isset($chaves[$col])) $letras[$chaves[$col]] = $nota;
+            }
+            $det['grades'] = $letras;
+        }
+        unset($det);
+    } else {
+        $porques[] = $erroGemini;
+    }
 }
 
 // O uso e contado assim que a leitura acontece. Contar so no sucesso

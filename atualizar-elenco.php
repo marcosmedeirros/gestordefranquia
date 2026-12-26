@@ -669,7 +669,9 @@ if (PODE_FOTO) {
     const det = (d.detected || []).filter(x => x.player_id);
     if (!det.length) { msg($('msgSkills'), 'err', 'Nenhum jogador do seu elenco foi reconhecido na imagem.'); return; }
     let aplicados = 0;
+    const faltouLetra = [];
     det.forEach(x => {
+      let letras = 0;
       const tr = document.querySelector(`#tblSkills tbody tr[data-pid="${x.player_id}"]`);
       if (!tr) return;
       aplicados++;
@@ -678,15 +680,17 @@ if (PODE_FOTO) {
                        per_d:'skill_per_d', play:'skill_play', reb:'skill_reb', athl:'skill_athl',
                        iq:'skill_iq', pot:'skill_pot' };
         const sel = tr.querySelector(`[data-f="${mapa[k]}"]`);
-        if (sel && v) { sel.value = v; sel.style.borderColor = 'var(--amber)'; }
+        if (sel && v) { sel.value = v; sel.style.borderColor = 'var(--amber)'; letras++; }
       });
+      if (letras < 10) faltouLetra.push(`${esc(x.matched_name || x.name)} (${letras} de 10)`);
       if (x.rating) { const i = tr.querySelector('[data-f="ovr"]'); i.value = x.rating; i.style.borderColor = 'var(--amber)'; }
       if (x.age)    { const i = tr.querySelector('[data-f="age"]'); i.value = x.age;    i.style.borderColor = 'var(--amber)'; }
     });
     msg($('msgSkills'), 'warn',
       `<strong>${aplicados} jogador(es) preenchidos na tabela abaixo</strong>, destacados em amarelo.
        Confira antes de salvar — o reconhecimento erra, principalmente em OVR e idade.
-       Nada foi gravado ainda.`);
+       Nada foi gravado ainda.` + (faltouLetra.length
+        ? `<br><strong>Letras que não consegui ler:</strong> ${faltouLetra.join(', ')}. Complete à mão.` : ''));
   });
 
   $('btnLerStats').addEventListener('click', async () => {
